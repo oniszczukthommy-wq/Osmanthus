@@ -17,18 +17,19 @@ export function createRangePlayer(audio,getRange,report=()=>{}){
   let active=false,timer=null,version=0;
   const clear=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
   const stop=()=>{version++;clear();if(active){active=false;audio.pause();}report('');};
-  const tick=()=>{clear();if(!active)return;const range=getRange();if(!range){stop();report('请选择有效的起止时间');return;}if(audio.currentTime>=range.end-.015||audio.ended){audio.pause();audio.currentTime=range.start;active=false;report('已试听选中片段');return;}timer=setTimeout(tick,Math.max(80,Math.min(1000,(range.end-audio.currentTime)*1000)));};
+  const tick=()=>{clear();if(!active)return;const range=getRange();if(!range){stop();report('请选择有效的起止时间');return;}if(audio.currentTime>=range.end-.015||audio.ended){active=false;audio.pause();audio.currentTime=range.start;report('已试听选中片段');return;}timer=setTimeout(tick,Math.max(80,Math.min(1000,(range.end-audio.currentTime)*1000)));};
   const onTime=()=>tick();const onEnded=()=>tick();
-  audio.addEventListener('timeupdate',onTime);audio.addEventListener('ended',onEnded);
+  const onPause=()=>{if(!active||!audio.paused)return;version++;active=false;clear();report('已停止试听');};
+  audio.addEventListener('timeupdate',onTime);audio.addEventListener('ended',onEnded);audio.addEventListener('pause',onPause);
   async function toggle(){
     if(active){stop();report('已停止试听');return;}
     const range=getRange();if(!range){report('请选择歌曲范围内有效的起止时间');return;}
     if(!audio.src&&!audio.currentSrc){report('请先选择可用的音乐');return;}
     const run=++version;active=true;
-    try{audio.currentTime=range.start;await audio.play();if(run!==version){audio.pause();return;}report('正在试听选中片段');tick();}
+    try{audio.currentTime=range.start;await audio.play();if(run!==version){if(!active)audio.pause();return;}report('正在试听选中片段');tick();}
     catch{if(run===version){active=false;clear();report('无法播放该音频，请检查文件后重试');}}
   }
-  function dispose(){stop();audio.removeEventListener('timeupdate',onTime);audio.removeEventListener('ended',onEnded);}
+  function dispose(){stop();audio.removeEventListener('timeupdate',onTime);audio.removeEventListener('ended',onEnded);audio.removeEventListener('pause',onPause);}
   return {toggle,stop,dispose,isActive:()=>active};
 }
 
