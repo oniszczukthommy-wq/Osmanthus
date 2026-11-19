@@ -1,10 +1,11 @@
 """Resolve the current full lead vocal independently of mixer gates and gains."""
+from json_compat import read_json_text
 import json,re,hashlib
 from pathlib import Path
 
 def lead_vocal_source(directory):
- directory=Path(directory);meta=json.loads((directory/'preparation.json').read_text())
- state=json.loads((directory/'project.json').read_text()) if (directory/'project.json').exists() else {}
+ directory=Path(directory);meta=json.loads(read_json_text(directory/'preparation.json'))
+ state=json.loads((directory/'project.json').read_text(encoding='utf-8')) if (directory/'project.json').exists() else {}
  variant=state.get('tracks',{}).get('vocals',{}).get('voice_variant','original')
  original=next(t for t in meta['tracks'] if t['id']=='vocals')
  if variant=='original':return {'id':'original','file':original['file'],'sha256':original['sha256'],'corrections_file':'vocal-score-corrections.json','basis':'original_complete_lead_vocal'}

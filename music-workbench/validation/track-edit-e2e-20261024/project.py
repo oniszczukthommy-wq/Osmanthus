@@ -1,5 +1,6 @@
 """Canonical project state and sample-accurate, non-destructive segment edits."""
 from __future__ import annotations
+from json_compat import read_json_text
 from copy import copy,deepcopy
 import hashlib, json, math, os, re, time, uuid
 from pathlib import Path
@@ -34,7 +35,7 @@ class Project:
         self._preview_cache = {}
         self._preview_disk = None
         self._is_snapshot = False
-        self.meta = json.loads((self.directory/'preparation.json').read_text())
+        self.meta = json.loads(read_json_text(self.directory/'preparation.json'))
         self.sr = self.meta['sample_rate']
         self.audio = {t['id']:sf.read(self.directory/t['file'],dtype='float32',always_2d=True)[0] for t in self.meta['tracks']}
         if (self.directory/'piano.wav').exists() and 'piano' not in self.audio:
@@ -92,7 +93,7 @@ class Project:
             for asset in manifest['variants']:
                 if not re.fullmatch(r'vocal_[a-f0-9]{12}',asset['id']) or asset['file']!=asset['id']+'.wav':raise ValueError('主唱候选文件标识无效')
                 self.vocal_assets[asset['id']]=asset
-        if self.file.exists(): self.state = json.loads(self.file.read_text())
+        if self.file.exists(): self.state = json.loads(self.file.read_text(encoding='utf-8'))
         else:
             self.state = {'id':self.meta.get('project_id') or str(uuid.uuid4()),'revision':0,'title':self.meta['song_title'],
                           'source_sha256':self.meta['source_sha256'],'cursor':0,'history':[],'track_switches_version':1,
@@ -394,7 +395,7 @@ class Project:
                 # A solo on another track would mask the restored part. Add
                 # this track to the solo set without changing any other track.
                 if any(x['solo'] for k,x in after.items() if k!=name and not x.get('removed')):t['solo']=True
-            action='静音' if mode=='mute' else ('恢复原音量' if mode=='restore' else f'设为 {db:g} dB')
+            action='静音' if mode=='mute' else ('恢复原音量' if mode=='restore' else f'音量 {round(gain*100)}%')
             label=f'{name} {start:g}–{end:g}秒 {action}'
         elif command.get('type')=='track_enabled':
             enabled=command.get('enabled')

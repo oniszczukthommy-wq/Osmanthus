@@ -58,12 +58,25 @@ class GenerationDrafts:
             draft={**fields,'id':identifier,'title':fields.get('title','新歌曲'),'version':1,'created_at':time.time(),
                    'request_fingerprint':digest(fields),'stage':'writing','error':None,'batch_id':None,'events':[],
                    'requested_title':fields.get('title')}
-            self.drafts[identifier]=draft;self.save_state(draft);self.launch(draft)
+            # Do not publish an in-memory draft if the initial durable write
+            # fails; a retry must be able to create and launch it normally.
+            self.save_state(draft);self.drafts[identifier]=draft
+            self.launch_or_error(draft)
             return self.public(draft)
 
     def require_capacity(self):
         if len(self.running)>=setting('MUSIC_DRAFT_MAX_WORKERS',2):
             raise PaidUsageError('已有歌词草稿正在处理，暂未创建新任务；请完成当前草稿后重试',retry_after=5)
+
+    def launch_or_error(self,draft):
+        try:self.launch(draft)
+        except Exception:
+            # The durable draft exists, but no worker started. Leave an
+            # explicit recoverable state instead of an endless spinner.
+            draft.update(stage='error',error='歌词任务未能启动，请重试')
+            try:self.save_state(draft)
+            except OSError:pass
+            raise
 
     def launch(self,draft):
         if draft['id'] in self.running:return
@@ -94,7 +107,13 @@ class GenerationDrafts:
             draft=self.read(identifier)
             if draft['stage']=='confirmed':return self.confirm(identifier,{'version':draft['version'],'fingerprint':digest(self.content(draft))})
             if draft['stage']=='error':
-                self.require_capacity();draft.update(stage='writing',error=None);self.save_state(draft);self.launch(draft)
+                self.require_capacity();previous=copy.deepcopy(draft)
+                draft.update(stage='writing',error=None)
+                try:self.save_state(draft)
+                except OSError:
+                    draft.clear();draft.update(previous)
+                    raise
+                self.launch_or_error(draft)
             return self.public(draft)
 
     def update(self,identifier,body):
@@ -139,9 +158,11 @@ class GenerationDrafts:
         with self.lock:
             for draft in self.drafts.values():
                 if draft['stage']=='writing':
-                    try:self.launch(draft)
-                    except PaidUsageError as error:
-                        draft.update(stage='error',error=str(error));self.save_state(draft)
+                    # The earlier provider request may already have been billed.
+                    # A server restart is not consent to send it again.
+                    draft.update(stage='error',error='服务重启前的写词结果尚未确认，已停止自动重试；原创作内容已保留，请先核对任务。')
                 elif draft['stage']=='confirmed':
-                    try:self.start_approved(draft)
-                    except (RuntimeError,ValueError):pass
+                    if draft.get('batch_id') not in self.pairs.batches:
+                        # Approval was persisted before a batch was created.
+                        # Never create a new paid task solely because we restarted.
+                        draft.update(generation_error='未找到已确认歌词对应的生成任务，已停止自动提交；请先核对原任务。')
