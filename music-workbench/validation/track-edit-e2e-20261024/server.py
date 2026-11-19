@@ -159,6 +159,7 @@ def export_audio(body,started):
         return export_parts(snapshot,body,directory,FFMPEG)
     # Expensive rendering and encoding use frozen settings outside the edit lock.
     mix=snapshot.mix();revision=snapshot.state['revision'];fingerprint=snapshot.fingerprint()
+    if not np.isfinite(mix).all():raise ValueError('混音包含无效音频数据，无法导出；请重新准备受影响的音轨')
     peak=float(np.max(np.abs(mix)))
     if peak>1:raise ValueError('当前混音峰值超过0dBFS，请降低轨道音量后导出，避免削波')
     stem=f'song-r{revision}-{fingerprint[:10]}'

@@ -342,20 +342,13 @@ window.osmanthusStudio={engine,api,openProject,openDetails,dialog,status,refresh
 fetch('/style-library.js',{cache:'no-store'}).then(response=>response.ok?import('./style-library.js'):null).then(module=>{
  if(!module)return;
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/style-library.css';document.head.append(stylesheet);
- const originalPresets=[...module.STYLE_LIBRARY.map(style=>`【已选风格：${style.name}】${style.prompt}`),...(module.LEGACY_STYLE_PRESETS||[])];
  styleLibrary=module.initStyleLibrary({root,icons,onPreviewPlay:()=>{
   startingStylePreview=true;
   try{generationAutoplay?.cancel();player?.pause();window.pauseGenerationPreview?.();window.pauseScorePreview?.();window.pauseVocalPreview?.();window.pauseVoiceLibraryPreview?.();}
   finally{startingStylePreview=false;}
  },onSelect:style=>{
   const field=$('studio-custom-style');if(!field)return;
-  // Strip an intact old preset, preserving additions; if its contents were edited, keep the line.
-  const existing=field.value.split(/\r?\n/).map(line=>{
-   const preset=originalPresets.find(value=>line.startsWith(value));
-   return preset?line.slice(preset.length).replace(/^[\s，,、；;。]+/u,''):line;
-  }).filter(Boolean).join('\n').trim();
-  const line=`【已选风格：${style.name}】${style.prompt}`;
-  const next=existing?`${existing}\n${line}`:line;
+  const next=module.applyStylePreset(field.value,style);
   if(next.length>field.maxLength){status('已有风格描述接近长度上限，请先精简后再选择。',true);return;}
   showCreate();setMode('advanced');field.value=next;
   field.dispatchEvent(new Event('input',{bubbles:true}));

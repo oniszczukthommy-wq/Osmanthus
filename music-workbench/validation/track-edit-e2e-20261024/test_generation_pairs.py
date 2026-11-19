@@ -34,6 +34,25 @@ class PairTests(unittest.TestCase):
         self.launch.reset_mock()
         return batch
 
+    def test_draft_thread_start_failure_does_not_block_all_creation(self):
+        with patch('generation_pairs.threading.Thread.start',side_effect=OSError('thread unavailable')):
+            with self.assertRaises(OSError):self.service.start(self.body)
+        self.assertNotIn(self.body['request_id'],self.service.drafting)
+        self.assertNotIn(self.body['request_id'],self.work.running)
+        batch=self.service.read(self.body['request_id'])
+        self.assertEqual(batch['stage'],'error')
+        self.assertTrue(self.service.public(batch)['can_resume_batch'])
+        saved=json.loads((self.root/'batches'/batch['id']/'state.json').read_text(encoding='utf-8'))
+        self.assertEqual(saved['stage'],'error')
+        with patch.object(self.service,'launch_draft') as launch:self.service.resume(batch['id']);launch.assert_called_once()
+
+    def test_queue_thread_start_failure_clears_busy_marker(self):
+        batch=self.batch()
+        with patch('generation_pairs.threading.Thread.start',side_effect=OSError('thread unavailable')):
+            with self.assertRaises(OSError):gp.GenerationPairs.launch_sequence(self.service,batch)
+        self.assertNotIn(batch['id'],self.service.waiting)
+        self.assertNotIn('pair-queue:'+batch['id'],self.work.running)
+
     def ready(self,batch,slot):
         j=self.work.jobs[batch['candidate_ids'][slot]]
         j.update(stage='awaiting_selection',status='done',download_ready=True,submission_started=True,task_id='provider-'+slot)

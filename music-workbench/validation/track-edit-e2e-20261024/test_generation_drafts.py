@@ -51,6 +51,37 @@ class GenerationDraftTests(unittest.TestCase):
         manager=gd.GenerationDrafts(pairs,self.root/'drafts')
         return work,pairs,manager
 
+    def test_failed_first_save_can_retry_without_a_phantom_draft(self):
+        with patch.object(self.manager,'save_state',side_effect=OSError('temporary write failure')):
+            with self.assertRaises(OSError):self.manager.start(self.body)
+        self.assertNotIn(self.body['request_id'],self.manager.drafts)
+        self.draft_launch.assert_not_called()
+        result=self.manager.start(self.body)
+        self.assertEqual(result['stage'],'writing')
+        self.draft_launch.assert_called_once()
+        self.assertTrue((self.root/'drafts'/result['id']/'state.json').exists())
+
+    def test_worker_start_failure_marks_draft_as_resumable(self):
+        with patch.object(self.manager,'launch',side_effect=OSError('cannot start worker')):
+            with self.assertRaises(OSError):self.manager.start(self.body)
+        draft=self.manager.read(self.body['request_id'])
+        self.assertEqual(draft['stage'],'error')
+        self.assertTrue(self.manager.public(draft)['can_resume'])
+        self.assertEqual(json.loads((self.root/'drafts'/draft['id']/'state.json').read_text(encoding='utf-8'))['stage'],'error')
+        self.manager.resume(draft['id'])
+        self.draft_launch.assert_called_once()
+
+    def test_resume_save_failure_keeps_draft_resumable(self):
+        with patch.object(self.manager,'launch',side_effect=OSError('cannot start worker')):
+            with self.assertRaises(OSError):self.manager.start(self.body)
+        draft=self.manager.read(self.body['request_id'])
+        with patch.object(self.manager,'save_state',side_effect=OSError('temporary write failure')):
+            with self.assertRaises(OSError):self.manager.resume(draft['id'])
+        self.assertEqual(draft['stage'],'error')
+        self.assertTrue(self.manager.public(draft)['can_resume'])
+        self.manager.resume(draft['id'])
+        self.draft_launch.assert_called_once()
+
     def test_draft_generation_and_edits_never_start_song_or_provider(self):
         draft=self.ready()
         self.manager.update(draft['id'],{'version':1,'lyrics':'[VERSE]\n我改好的歌词','title':'核对后的名字'})

@@ -43,6 +43,19 @@ const STYLE_PROMPTS = {
 
 export const STYLE_LIBRARY = LEGACY_STYLE_LIBRARY.map(style=>({...style,prompt:STYLE_PROMPTS[style.id] || style.prompt}));
 
+export function applyStylePreset(text, selected) {
+  const presets = [...STYLE_LIBRARY.map(style=>`【已选风格：${style.name}】${style.prompt}`), ...LEGACY_STYLE_PRESETS];
+  const existing = text.split(/\r?\n/).map(line=>{
+    const preset=presets.find(value=>line.startsWith(value));
+    return preset?line.slice(preset.length).replace(/^[\s，,、；;。]+/u,''):line;
+  }).filter(Boolean).join('\n').trim();
+  // An unlabelled copy can be an older saved draft or user text: leave it intact.
+  const compact=value=>value.replace(/\s+/gu,'');
+  if(existing.split(/\r?\n/).some(line=>compact(line)===compact(selected.prompt)))return existing;
+  const line=`【已选风格：${selected.name}】${selected.prompt}`;
+  return existing?`${existing}\n${line}`:line;
+}
+
 // Each excerpt keeps its original credit and licence alongside the player.
 const PREVIEW_CREDITS = {
   "chinese-pop": {

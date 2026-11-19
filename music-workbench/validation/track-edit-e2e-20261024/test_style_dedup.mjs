@@ -1,0 +1,17 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const source = await fs.readFile(new URL('./style-library.js',import.meta.url),'utf8');
+const {STYLE_LIBRARY,applyStylePreset} = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const [first,second]=STYLE_LIBRARY;
+const marked=`【已选风格：${first.name}】${first.prompt}`;
+assert.equal(applyStylePreset('',first),marked);
+assert.equal(applyStylePreset(marked,first),marked);
+assert.equal(applyStylePreset(first.prompt,first),first.prompt);
+const noSpaces=first.prompt.replace(/\s+/gu,'');
+assert.equal(applyStylePreset(noSpaces,first),noSpaces);
+assert.equal(applyStylePreset(`自己的内容\n${first.prompt}`,first),`自己的内容\n${first.prompt}`);
+assert.equal(applyStylePreset(`自己的内容\n${marked}`,second),`自己的内容\n【已选风格：${second.name}】${second.prompt}`);
+assert.equal(applyStylePreset(`自己的内容\n${first.prompt}`,second),`自己的内容\n${first.prompt}\n【已选风格：${second.name}】${second.prompt}`);
+const edited=marked.replace('真诚','克制');
+assert.ok(applyStylePreset(edited,second).startsWith(edited));
+console.log('8 style selection cases passed');
