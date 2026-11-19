@@ -1,5 +1,6 @@
 """Resumable song creation -> streaming -> separation -> canonical project."""
 from __future__ import annotations
+from json_compat import read_json_text
 import hashlib, importlib.util, json, os, re, shutil, subprocess, sys, threading, time, uuid
 import urllib.error, urllib.request
 from math import isfinite
@@ -315,7 +316,7 @@ class Workflow:
             with (RUNS/job['id']/'preparation.log').open('ab') as log:
                 result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,timeout=1200)
             if result.returncode:raise RuntimeError('分轨未完成，完整歌曲已保留；可只重试分轨，不重新生歌')
-            meta=json.loads((directory/'preparation.json').read_text())
+            meta=json.loads(read_json_text(directory/'preparation.json'))
             if job.get('instrumental'):
                 meta['instrumental']=True;save_json(directory/'preparation.json',meta)
             # Instantiate once to persist the canonical job ID as project ID.

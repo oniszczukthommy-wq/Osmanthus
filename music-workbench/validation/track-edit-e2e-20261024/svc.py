@@ -1,4 +1,5 @@
 """Full-song voice conversion candidates, independent of the live project edits."""
+from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
 import argparse, hashlib, json, os, subprocess, threading, time, uuid
@@ -47,13 +48,13 @@ class Conversions:
         if stage in ('error','interrupted'):result['error']=state.get('error','本地换声任务已停止，原歌曲保留，可以重试')
         return result
     def latest(self,directory):
-        meta=json.loads((directory/'preparation.json').read_text())
+        meta=json.loads(read_json_text(directory/'preparation.json'))
         states=[json.loads(p.read_text()) for p in JOBS.glob('*/state.json')]
         states=[s for s in states if s['project_id']==meta['project_id'] and s['source_sha256']==meta['source_sha256']]
         file=directory/'vocal-variants.json';manifest=json.loads(file.read_text()) if file.exists() else {'variants':[]}
         candidates=[a for a in manifest['variants'] if a.get('engine')==ENGINE and not a.get('rejected_by_user')]
         return {'job':self.public(max(states,key=lambda s:s['created_at'])) if states else None,'candidates':list(reversed(candidates)),
-                'supported_voice_ids':[VOICE],'current_variant':json.loads((directory/'project.json').read_text())['tracks'].get('vocals',{}).get('voice_variant','original')}
+                'supported_voice_ids':[VOICE],'current_variant':json.loads((directory/'project.json').read_text(encoding='utf-8'))['tracks'].get('vocals',{}).get('voice_variant','original')}
     def start(self,project,body):
         with self.lock:
             if 'vocals' not in project.state['tracks'] or project.state['tracks']['vocals'].get('removed'):raise ValueError('请先恢复人声轨道，再制作换声候选')
@@ -99,7 +100,7 @@ def work(identifier):
     try:
         with (ROOT/'score-jobs/.engine.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
-            source=data/state['source_file'];meta=json.loads((data/'preparation.json').read_text())
+            source=data/state['source_file'];meta=json.loads(read_json_text(data/'preparation.json'))
             if digest(source)!=state['vocal_sha256'] or meta['source_sha256']!=state['source_sha256']:raise ValueError('固定原唱来源已改变')
             child=None;engine_pid=state.get('external_pid')
             stage('converting')

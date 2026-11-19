@@ -1,4 +1,5 @@
 """Prepare a real YinChao song for the shared-project audio edit acceptance."""
+from json_compat import read_json_text
 from runtime_support import file_lock as fcntl, media_binary, acquire_demucs_lock
 from pathlib import Path
 import argparse, subprocess, os
@@ -28,7 +29,7 @@ def main():
     fcntl.flock(guard,fcntl.LOCK_EX)
     digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
     existing = DATA / 'preparation.json'
-    try:prepared=json.loads(existing.read_text()) if existing.exists() else {}
+    try:prepared=json.loads(read_json_text(existing)) if existing.exists() else {}
     except ValueError:prepared={}
     if prepared_assets_valid(DATA,prepared,digest,model=args.model):
         print('Prepared song already exists; no repeated separation.', flush=True)
@@ -92,7 +93,7 @@ def main():
               'limitations':['Estimated separated stems, not provider-native tracks.',
                              'Other combines piano/guitar/strings; separation quality needs listening.']}
     if args.project_id:report.update(project_id=args.project_id,generation_job_id=args.project_id)
-    temporary=existing.with_suffix('.tmp');temporary.write_text(json.dumps(report,ensure_ascii=False,indent=2));temporary.replace(existing)
+    temporary=existing.with_suffix('.tmp');temporary.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');temporary.replace(existing)
     print(json.dumps(report,ensure_ascii=False),flush=True)
 
 if __name__ == '__main__': main()

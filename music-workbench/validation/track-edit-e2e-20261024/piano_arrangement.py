@@ -3,6 +3,7 @@
 Audio-derived chords/tempo are candidates, not a transcription ground truth.
 Original stems and saved user edits are never overwritten.
 """
+from json_compat import read_json_text
 from runtime_support import file_lock as fcntl
 from pathlib import Path
 import argparse, hashlib, itertools, json, os, subprocess, tempfile, time
@@ -13,7 +14,7 @@ from project import Project, ROOT, save_json
 NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B']
 
 def analyze(directory,start,end):
-    meta=json.loads((directory/'preparation.json').read_text())
+    meta=json.loads(read_json_text(directory/'preparation.json'))
     if not 0<=start<end<=meta['duration_seconds'] or end-start<1:raise ValueError('选区需在歌曲内，且至少1秒')
     drums,sr=sf.read(directory/'drums.wav',dtype='float32',always_2d=True)
     step=round(sr/100);mono=np.mean(drums,axis=1);length=len(mono)//step
@@ -84,7 +85,7 @@ def analyze(directory,start,end):
     for score,bpm in candidates:
         if all(abs(bpm-v['bpm'])>3 for v in separated):separated.append({'bpm':round(bpm,2),'score':score})
         if len(separated)==4:break
-    return {'source_project':json.loads((directory/'project.json').read_text())['id'],'range':[start,end],
+    return {'source_project':json.loads((directory/'project.json').read_text(encoding='utf-8'))['id'],'range':[start,end],
             'tempo_estimate':round(tempo,2),'tempo_candidates':separated,'beat_phase_seconds':phase,
             'key_hypothesis':key_scores[0][1],'key_alternatives':key_scores[:3],'chords':chords,
             'limitations':['Tempo can have half/double-time ambiguity; phase is not a verified downbeat.',

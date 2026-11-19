@@ -1,5 +1,6 @@
 """Loopback-only shared audio project; dialogue and manual edit share one reducer."""
 from __future__ import annotations
+from json_compat import read_json_text
 from runtime_support import media_binary
 import errno, hashlib, json, mimetypes, os, re, subprocess, tempfile, threading, time, uuid
 import urllib.error, urllib.request
@@ -46,7 +47,7 @@ PORT=int(os.environ.get('MUSIC_EDITOR_PORT','8603'))
 MV_PORT=int(os.environ.get('MUSIC_MV_PORT','8792'))
 DATA=Path(os.environ.get('MUSIC_EDITOR_DATA_DIR',str(DATA)))
 LEGACY_DATA=DATA
-LEGACY_ID=json.loads((LEGACY_DATA/'project.json').read_text())['id'] if (LEGACY_DATA/'project.json').is_file() else None
+LEGACY_ID=json.loads((LEGACY_DATA/'project.json').read_text(encoding='utf-8'))['id'] if (LEGACY_DATA/'project.json').is_file() else None
 ACTIVE_FILE=(DATA.parent if os.environ.get('MUSIC_EDITOR_DATA_DIR') else ROOT)/'active-project.json'
 
 def project_directory(identifier):
@@ -54,7 +55,7 @@ def project_directory(identifier):
     if not valid_id(identifier):raise ValueError('工程标识无效')
     directory=PROJECTS/identifier/'data'
     if not (directory/'project.json').exists():raise ValueError('该歌曲的工程尚未准备好')
-    saved=json.loads((directory/'project.json').read_text())
+    saved=json.loads((directory/'project.json').read_text(encoding='utf-8'))
     if saved.get('id')!=identifier:raise ValueError('工程标识不匹配')
     return directory
 
@@ -114,7 +115,7 @@ def artwork_reference(identifier):
         if not file.is_file():raise ValueError('歌曲完整音频尚未准备好')
         return {'project_id':identifier,'title':job['title'],'lyrics':job.get('lyrics',''),'style':job.get('style','中文流行'),
                 'source_sha256':hashlib.sha256(file.read_bytes()).hexdigest()}
-    directory=project_directory(identifier);meta=json.loads((directory/'preparation.json').read_text());state=json.loads((directory/'project.json').read_text())
+    directory=project_directory(identifier);meta=json.loads(read_json_text(directory/'preparation.json'));state=json.loads((directory/'project.json').read_text(encoding='utf-8'))
     source=WORKFLOW.jobs.get(meta.get('generation_job_id'),{})
     return {'project_id':identifier,'title':state['title'],'lyrics':source.get('lyrics',''),'style':source.get('style','中文流行'),'source_sha256':meta['source_sha256']}
 

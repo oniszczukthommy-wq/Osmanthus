@@ -1,4 +1,5 @@
 """Local immutable singer candidates; creation never modifies the live mixer."""
+from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, subprocess, threading, time, uuid
@@ -96,7 +97,7 @@ def work(identifier):
  stage('queued',pid=os.getpid())
  try:
   with (JOBS/'.engine.lock').open('a') as lock:
-   fcntl.flock(lock,fcntl.LOCK_EX);ref=state['reference'];data=Path(state['data_dir']);meta=json.loads((data/'preparation.json').read_text())
+   fcntl.flock(lock,fcntl.LOCK_EX);ref=state['reference'];data=Path(state['data_dir']);meta=json.loads(read_json_text(data/'preparation.json'))
    if meta['source_sha256']!=state['source_sha256']:raise ValueError('歌曲来源已改变')
    for path,key in [('score_file','score_sha256'),('vocal_file','vocal_sha256'),('textgrid_file','textgrid_sha256')]:
     if digest(ref[path])!=ref[key]:raise ValueError('固定旋律、人声或音素输入发生变化')

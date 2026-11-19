@@ -1,5 +1,6 @@
 """Local, isolated upload-to-stems jobs. No provider calls or project mutation."""
 from __future__ import annotations
+from json_compat import read_json_text
 import argparse, json, os, re, shutil, subprocess, sys, threading, time, uuid
 from pathlib import Path
 from project import ROOT, save_json
@@ -119,7 +120,7 @@ def worker(root, identifier):
         result=subprocess.run(command,stdout=sys.stdout,stderr=subprocess.STDOUT,timeout=7200 if quality=='fine' else 1200,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if result.returncode: raise RuntimeError('分轨处理失败，请检查模型与依赖后重试')
         if not all((output/(name+'.wav')).is_file() for name in LABELS): raise RuntimeError('分轨结果不完整，请重试')
-        report=json.loads((output/'preparation.json').read_text())
+        report=json.loads(read_json_text(output/'preparation.json'))
         update('ready',finished_at=time.time(),processing_seconds=report.get('separation_seconds'))
     except Exception as exc:
         update('error',error=(str(exc) if isinstance(exc,(ValueError,RuntimeError)) else '分轨处理失败，请重试')[:300],finished_at=time.time())
