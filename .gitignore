@@ -12,7 +12,7 @@
 *.part
 
 # The original showcase videos are distributed as a private Release asset.
-/mv-studio/public/assets/oiioii-mv/*.mp4
+/mv-studio/public/assets/showcase-mv/*.mp4
 
 # Future browser captures and temporary QA artifacts stay local.
 **/qa-data/
@@ -64,5 +64,8 @@
 
 # Local reference-film reverse-engineering output (15MB of extracted stills).
 /mv-studio/public/reverse-analysis/
+
+# Share snapshots embed user covers and rendered songs (private content).
+/music-workbench/validation/track-edit-e2e-20261024/shares/
 
 

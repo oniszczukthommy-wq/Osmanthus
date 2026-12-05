@@ -329,6 +329,14 @@ function preserveChangedReview(next){if(!reviewDraftDirty||draftConfirming||!dra
 function renderReviewRecovery(){let button=$('studio-reopen-lyrics');if(!button){button=document.createElement('button');button.id='studio-reopen-lyrics';button.type='button';button.textContent='继续核对上次歌词';$('studio-create-status').after(button);button.onclick=()=>{const draft=drafts.find(d=>d.id===lyricDraftId);if(draft?.stage==='ready')showDraftReview(draft);};}button.hidden=!drafts.some(d=>d.id===lyricDraftId&&d.stage==='ready');}
 root.addEventListener('input',e=>{if(e.target.id==='studio-full-lyrics-input'&&$('studio-custom-lyrics')){$('studio-custom-lyrics').value=e.target.value;saveFormDraft();updateGenerateButton();}if(e.target.matches('#studio-simple-prompt,#studio-custom-lyrics'))updateGenerateButton();if(e.target.matches('#rs-suno-idea,#studio-simple-prompt,#studio-custom-lyrics,#studio-custom-title,#studio-custom-style,#studio-custom-voice,#studio-lyric-instruction'))saveFormDraft();if(e.target.matches('#studio-review-title,#studio-review-lyrics'))saveLyricReviewDraft();if(e.target.matches('#rs-suno-idea,#studio-simple-prompt,#studio-custom-lyrics,#studio-custom-title,#studio-custom-style,#studio-custom-voice,#studio-review-title,#studio-review-lyrics'))clearCreationFormError();});
 initStemSplitter({root,icons});
+const videoScoreNav=document.createElement('button');
+videoScoreNav.type='button';
+videoScoreNav.title='视频配乐';
+videoScoreNav.setAttribute('aria-label','视频配乐');
+videoScoreNav.innerHTML='<i data-lucide="clapperboard" aria-hidden="true"></i><span>视频配乐</span>';
+videoScoreNav.onclick=()=>location.assign('/video-scoring');
+root.querySelector('.studio-sidebar-nav').append(videoScoreNav);
+icons();
 root.addEventListener('click',event=>{const b=event.target.closest('button');if(!b||b.disabled)return;const nav=b.dataset.studioNav;if(nav==='home')home();if(nav==='library')home(true);if(nav==='create')showCreate();if(nav==='stems')navigate('stems');if(nav==='editor'){const id=player.state.id||engine.getProject().id;if(songMetadata(id))void guarded(()=>openProject(id));else showCreate();}if(b.hasAttribute('data-studio-sidebar-collapse'))root.classList.toggle('is-sidebar-collapsed');if(!nav&&b.dataset.rs==='home')home();if(!nav&&b.dataset.rs==='library')home(true);if(b.dataset.rs==='create'){void guarded(()=>generate(true),'creation');saveFormDraft();}if(b.hasAttribute('data-instrumental-toggle')){setInstrumental(!instrumental);saveFormDraft();}if(b.dataset.createMode){setMode(b.dataset.createMode);saveFormDraft();}if(b.id==='studio-generate-song')void guarded(()=>generate(),'creation');if(b.id==='studio-write-lyrics')void guarded(writeLyrics);if(b.id==='studio-lyrics-expand')expandLyrics();if(b.id==='studio-clear-create'){if(creating||lyricsRequest)return;for(const id of ['studio-simple-prompt','studio-custom-lyrics','studio-custom-style','studio-custom-voice','studio-custom-title','studio-lyric-instruction'])if($(id))$(id).value='';setInstrumental(false);saveFormDraft();}
  if(b.dataset.rs==='options'){const options=q('[data-rs-options]');if(options)options.hidden=!options.hidden;}if(b.dataset.songPlay)void guarded(()=>playSong(b.dataset.songPlay));if(b.dataset.songDetail)openDetails(b.dataset.songDetail);if(b.dataset.songFavorite)toggleFavorite(b.dataset.songFavorite);if(b.dataset.songMore)songMore(b.dataset.songMore);if(b.dataset.shareProject)void guarded(()=>openShare(b.dataset.shareProject));if(b.dataset.projectOpen)void guarded(()=>openProject(b.dataset.projectOpen));if(b.dataset.songDownload)void guarded(()=>downloadSong(b.dataset.songDownload));if(b.dataset.mvSong)void guarded(()=>openMV(b.dataset.mvSong));if(b.hasAttribute('data-studio-video'))void guarded(()=>openMV(engine.getProject().id));if(b.dataset.studioPanel)dialog(b.dataset.studioPanel);if(b.hasAttribute('data-close-drawers'))closeDrawers();if(b.dataset.queueRemove){queueOmitted.add(b.dataset.queueRemove);closeDrawers();openQueue();}if(b.hasAttribute('data-studio-share-current'))void guarded(()=>openShare(engine.getProject().id));if(b.dataset.songScore)void guarded(async()=>{await prepareProject(b.dataset.songScore);dialog('score');});if(b.dataset.historyCursor!==undefined)void guarded(async()=>{await engine.mutate('/api/history/restore',{cursor:Number(b.dataset.historyCursor)},'已恢复所选状态。',{preservePlayback:true});renderEditor(true);});if(b.hasAttribute('data-studio-sidebar'))q('.ux-work').classList.toggle('sidebar-closed');if(b.dataset.sectionId){const s=validSections()?.sections.find(s=>s.id===b.dataset.sectionId);if(s){engine.setSelection(null,s.start_seconds,s.end_seconds);void guarded(()=>engine.transport.seek(engine.getProject().id,s.start_seconds));}}if(b.hasAttribute('data-studio-navigation'))dialog('navigation');});
 q('[data-tl-search]').oninput=e=>{query=e.target.value.trim();lastLibrary='';renderLibrary();};if($('studio-batch-search'))$('studio-batch-search').oninput=filterWorkspace;if($('studio-batch-sort'))$('studio-batch-sort').onchange=orderWorkspace;
@@ -342,20 +350,13 @@ window.osmanthusStudio={engine,api,openProject,openDetails,dialog,status,refresh
 fetch('/style-library.js',{cache:'no-store'}).then(response=>response.ok?import('./style-library.js'):null).then(module=>{
  if(!module)return;
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/style-library.css';document.head.append(stylesheet);
- const originalPresets=[...module.STYLE_LIBRARY.map(style=>`【已选风格：${style.name}】${style.prompt}`),...(module.LEGACY_STYLE_PRESETS||[])];
  styleLibrary=module.initStyleLibrary({root,icons,onPreviewPlay:()=>{
   startingStylePreview=true;
   try{generationAutoplay?.cancel();player?.pause();window.pauseGenerationPreview?.();window.pauseScorePreview?.();window.pauseVocalPreview?.();window.pauseVoiceLibraryPreview?.();}
   finally{startingStylePreview=false;}
  },onSelect:style=>{
   const field=$('studio-custom-style');if(!field)return;
-  // Strip an intact old preset, preserving additions; if its contents were edited, keep the line.
-  const existing=field.value.split(/\r?\n/).map(line=>{
-   const preset=originalPresets.find(value=>line.startsWith(value));
-   return preset?line.slice(preset.length).replace(/^[\s，,、；;。]+/u,''):line;
-  }).filter(Boolean).join('\n').trim();
-  const line=`【已选风格：${style.name}】${style.prompt}`;
-  const next=existing?`${existing}\n${line}`:line;
+  const next=module.applyStylePreset(field.value,style);
   if(next.length>field.maxLength){status('已有风格描述接近长度上限，请先精简后再选择。',true);return;}
   showCreate();setMode('advanced');field.value=next;
   field.dispatchEvent(new Event('input',{bubbles:true}));

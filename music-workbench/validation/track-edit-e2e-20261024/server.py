@@ -1,5 +1,6 @@
 """Loopback-only shared audio project; dialogue and manual edit share one reducer."""
 from __future__ import annotations
+from json_compat import read_json_text
 from runtime_support import media_binary
 import errno, hashlib, json, mimetypes, os, re, subprocess, tempfile, threading, time, uuid
 import urllib.error, urllib.request
@@ -21,6 +22,7 @@ from workflow import Workflow, STREAM, PROJECTS, valid_id
 from generation_pairs import GenerationPairs
 from generation_drafts import GenerationDrafts
 from create_flow import CreationFlow, fields as creation_fields
+from video_score_music import start_video_score_music
 from mv_bridge import MVHandoffs, proxy_mv, attach_metadata_fingerprint
 from speech import SpeechInput,MAX_BYTES as MAX_SPEECH_BYTES
 from stem_split import StemSplit, MAX_BYTES as MAX_STEM_BYTES
@@ -46,7 +48,7 @@ PORT=int(os.environ.get('MUSIC_EDITOR_PORT','8603'))
 MV_PORT=int(os.environ.get('MUSIC_MV_PORT','8792'))
 DATA=Path(os.environ.get('MUSIC_EDITOR_DATA_DIR',str(DATA)))
 LEGACY_DATA=DATA
-LEGACY_ID=json.loads((LEGACY_DATA/'project.json').read_text())['id'] if (LEGACY_DATA/'project.json').is_file() else None
+LEGACY_ID=json.loads((LEGACY_DATA/'project.json').read_text(encoding='utf-8'))['id'] if (LEGACY_DATA/'project.json').is_file() else None
 ACTIVE_FILE=(DATA.parent if os.environ.get('MUSIC_EDITOR_DATA_DIR') else ROOT)/'active-project.json'
 
 def project_directory(identifier):
@@ -54,7 +56,7 @@ def project_directory(identifier):
     if not valid_id(identifier):raise ValueError('工程标识无效')
     directory=PROJECTS/identifier/'data'
     if not (directory/'project.json').exists():raise ValueError('该歌曲的工程尚未准备好')
-    saved=json.loads((directory/'project.json').read_text())
+    saved=json.loads((directory/'project.json').read_text(encoding='utf-8'))
     if saved.get('id')!=identifier:raise ValueError('工程标识不匹配')
     return directory
 
@@ -114,7 +116,7 @@ def artwork_reference(identifier):
         if not file.is_file():raise ValueError('歌曲完整音频尚未准备好')
         return {'project_id':identifier,'title':job['title'],'lyrics':job.get('lyrics',''),'style':job.get('style','中文流行'),
                 'source_sha256':hashlib.sha256(file.read_bytes()).hexdigest()}
-    directory=project_directory(identifier);meta=json.loads((directory/'preparation.json').read_text());state=json.loads((directory/'project.json').read_text())
+    directory=project_directory(identifier);meta=json.loads(read_json_text(directory/'preparation.json'));state=json.loads((directory/'project.json').read_text(encoding='utf-8'))
     source=WORKFLOW.jobs.get(meta.get('generation_job_id'),{})
     return {'project_id':identifier,'title':state['title'],'lyrics':source.get('lyrics',''),'style':source.get('style','中文流行'),'source_sha256':meta['source_sha256']}
 
@@ -158,6 +160,7 @@ def export_audio(body,started):
         return export_parts(snapshot,body,directory,FFMPEG)
     # Expensive rendering and encoding use frozen settings outside the edit lock.
     mix=snapshot.mix();revision=snapshot.state['revision'];fingerprint=snapshot.fingerprint()
+    if not np.isfinite(mix).all():raise ValueError('混音包含无效音频数据，无法导出；请重新准备受影响的音轨')
     peak=float(np.max(np.abs(mix)))
     if peak>1:raise ValueError('当前混音峰值超过0dBFS，请降低轨道音量后导出，避免削波')
     stem=f'song-r{revision}-{fingerprint[:10]}'
@@ -566,6 +569,10 @@ class Handler(BaseHTTPRequestHandler):
             return STREAM.Handler.send_stream(self,job,kind='preview_complete') if match[2]=='preview-complete' else STREAM.Handler.send_stream(self,job) if match[2]=='stream' else STREAM.Handler.send_complete(self,job)
         if path in ('/','/studio','/studio/'):
             return self.serve(ROOT/'studio.html')
+        if path in ('/video-scoring','/video-scoring/'):
+            return self.serve(ROOT/'video-scoring.html')
+        if path in ('/video-scoring.js','/video-scoring.css'):
+            return self.serve(ROOT/path[1:])
         if path in ('/legacy','/legacy/'):
             return self.serve(ROOT/'index.html')
         if path=='/assets/brand/osmanthus-logo.png':
@@ -682,6 +689,11 @@ class Handler(BaseHTTPRequestHandler):
             match=re.fullmatch(r'/api/lyrics/song/([a-f0-9-]+)',path)
             if match:return self.json(202,song_lyrics(match[1],True))
             if path=='/api/lyrics/jobs':return self.json(202,LYRICS.start(project_directory(body.get('project_id'))))
+            if path=='/api/video-score/music':
+                identifier=body.get('request_id')
+                if isinstance(identifier,str) and any(identifier in records for records in (CREATE_FLOW.requests,GENERATION_PAIRS.batches,GENERATION_DRAFTS.drafts)):
+                    raise RuntimeError('这条请求已用于其他创作内容')
+                return self.json(202,start_video_score_music(WORKFLOW,body))
             if path=='/api/creation/jobs':
                 if body.get('instrumental') is not True and body.get('request_id') not in CREATE_FLOW.requests:raise ValueError('请先展示并确认歌词，再生成歌曲；请刷新页面使用新的创作流程')
                 return self.json(202,CREATE_FLOW.start(body))

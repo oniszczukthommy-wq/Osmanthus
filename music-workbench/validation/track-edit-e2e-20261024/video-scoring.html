@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>视频配乐 · 桂花音乐</title>
+  <link rel="stylesheet" href="/video-scoring.css">
+  <script src="/studio-icons.js" defer></script>
+  <script src="/video-scoring.js" type="module"></script>
+</head>
+<body>
+  <header class="bar"><div class="bar-inner">
+    <a class="brand" href="/" aria-label="桂花音乐首页"><img src="/assets/brand/osmanthus-logo.png" alt=""><span>Osmanthus</span></a>
+    <a class="home" href="/"><i data-lucide="arrow-left"></i>返回音乐工作台</a>
+  </div></header>
+  <main>
+    <h1>视频配乐</h1>
+    <p class="lead">上传一段视频，根据画面的变化，为它创作一段纯音乐。</p>
+    <div class="work">
+      <section aria-labelledby="footage-title">
+        <div class="section-head"><h2 id="footage-title">视频预览</h2><button type="button" class="quiet" id="replace" hidden>更换视频</button></div>
+        <div id="drop">
+          <input id="file" type="file" accept=".mp4,.mov,.webm" hidden>
+          <button type="button" class="dropzone" id="choose"><i data-lucide="film"></i><strong>选择或拖入视频</strong><small>MP4、MOV、WebM · 最大 80 MB</small></button>
+          <video id="video" controls playsinline preload="metadata" hidden></video>
+        </div>
+        <p id="file-info" class="meta"></p>
+        <div class="mix" id="mix" hidden>
+          <strong><i data-lucide="music-2"></i>配乐试听</strong>
+          <label><input type="checkbox" id="original">保留视频原声</label>
+          <label>配乐音量 <input type="range" id="gain" min="0" max="1" step=".05" value=".8"></label>
+          <a id="download" download="桂花视频配乐.mp3">下载配乐</a>
+        </div>
+        <audio id="score" preload="auto"></audio>
+        <p id="media-status" class="meta" role="status"></p>
+        <div id="export-panel" hidden>
+          <button type="button" id="render" class="secondary">合成 MP4</button>
+          <a id="movie" download="桂花视频配乐.mp4" hidden>下载 MP4</a>
+          <p id="export-status" class="meta" role="status"></p>
+        </div>
+        <section id="timeline" hidden><h2>画面时间线</h2><ol id="cues"></ol></section>
+      </section>
+      <section class="panel" aria-labelledby="plan-title">
+        <h2 id="plan-title">配乐方案</h2>
+        <label for="direction">创作方向 <span>选填</span></label>
+        <textarea id="direction" rows="3" maxlength="1000" placeholder="比如前半段保留旅行的松弛感，转场后加入轻快鼓点"></textarea>
+        <button type="button" id="analyze" class="secondary" disabled><i data-lucide="scan-line"></i>分析视频</button>
+        <div class="prompt-area"><label for="prompt">配乐提示词</label>
+          <textarea id="prompt" rows="8" maxlength="3000" placeholder="使用分析方案，或直接写下想要的情绪、乐器和节奏。" disabled></textarea>
+        </div>
+        <button type="button" id="generate" class="primary" disabled><i data-lucide="music-2"></i>生成纯音乐</button>
+        <button type="button" id="check" class="quiet" hidden>查询原任务</button>
+        <button type="button" id="resubmit" class="quiet" hidden>继续提交原任务</button>
+        <button type="button" id="recover" class="quiet" hidden>恢复原任务</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

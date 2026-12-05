@@ -44,6 +44,16 @@ function fixture(t,{budget=100,videoBudget=budget,brokenModel=false,duration=16}
   const d=createMVDirector(options);t.after(()=>d.close());return{data,p,d,options,calls,audio,video,clips};
 }
 async function execute(f,session,kind,input){const j=f.d.start({session_id:session.id,revision:session.revision,request_id:crypto.randomUUID(),kind,input});await f.d.refresh(j.id);const result=f.d.job(j.id);assert.equal(result.status,'ready',result.message);return f.d.get(session.id);}
+test('编辑歌词后，选段和分镜规划使用同一版歌词；任务执行时不允许并发修改',async t=>{
+ const f=fixture(t);let s=f.d.open(f.p);
+ s=f.d.setLyrics(s.id,{lines:[{start:2,end:4,text:'新歌词第一句'},{start:6,end:9,text:'新歌词第二句'}]});
+ const j=f.d.start({session_id:s.id,revision:s.revision,request_id:crypto.randomUUID(),kind:'prepare',input:{selection:{mode:'lyrics',from:0,to:1},idea:'测试',ratio:'16:9',references:[]}});
+ assert.throws(()=>f.d.setLyrics(s.id,{lines:[{start:1,end:2,text:'并发修改'}]}),/等待当前制作完成/);
+ await f.d.refresh(j.id);assert.equal(f.d.job(j.id).status,'ready');
+ s=f.d.get(s.id);assert(s.range.start>=1.8&&s.range.start<=2);assert(s.range.end>=9);
+ assert(s.plan.shots.some(shot=>JSON.stringify(shot).includes('新歌词')));
+ assert(!s.plan.shots.some(shot=>JSON.stringify(shot).includes('测试歌词')));
+});
 test('仅明确失败的单镜可在确认预算后重试，幂等并恢复原成片任务',async t=>{
  const f=fixture(t);let s=f.d.open(f.p);
  s=await execute(f,s,'prepare',{selection:{mode:'full'},idea:'海边旅行',ratio:'16:9',references:[]});

@@ -1,4 +1,5 @@
 """Durable, read-only lead-vocal score jobs, independent of mixer state."""
+from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
 import argparse, hashlib, json, math, os, re, shutil, subprocess, threading, time, uuid
@@ -11,7 +12,7 @@ def valid_id(value):
  except (ValueError,TypeError,AttributeError):return False
 
 def source_context(directory):
- meta=json.loads((directory/'preparation.json').read_text());identifier=meta.get('generation_job_id')
+ meta=json.loads(read_json_text(directory/'preparation.json'));identifier=meta.get('generation_job_id')
  if not valid_id(identifier):raise ValueError('这首歌尚未关联原始歌词，无法可靠进行词音对照')
  file=ROOT/'workflow/runs'/identifier/'state.json'
  if not file.exists():raise ValueError('找不到原始歌词记录')
@@ -240,7 +241,7 @@ def work(identifier):
   with (JOBS/'.engine.lock').open('a') as lock:
    fcntl.flock(lock,fcntl.LOCK_EX);source=Path(state['data_dir']);context,lyrics=source_context(source)
    if any(state[k]!=v for k,v in context.items()):raise ValueError('原始人声或歌词已改变，请重新生成')
-   duration=float(json.loads((source/'preparation.json').read_text())['duration_seconds']);step_timeout('game_onnx.py',duration)
+   duration=float(json.loads(read_json_text(source/'preparation.json'))['duration_seconds']);step_timeout('game_onnx.py',duration)
    vocal_path=source/lead_vocal_source(source)['file']
    if hashlib.sha256(vocal_path.read_bytes()).hexdigest()!=state['vocal_sha256']:raise ValueError('当前人声文件校验失败')
    # Reuse already measured analysis only if BOTH the audio and original text match.

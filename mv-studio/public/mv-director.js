@@ -6,7 +6,7 @@ import {startPromptSuggestions} from './prompt-suggestions.js';
 const $=id=>document.getElementById(id),esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=n=>`${Math.floor(n/60)}:${(n%60).toFixed(1).padStart(4,'0')}`;
 const api=async(route,body)=>{const res=await fetch(localUrl(route),body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await res.json();if(!res.ok)throw Error(result.error||'操作未完成');return result;};
-let session=null,step='range',selection={mode:'full'},idea='',ratio='16:9',references=[],currentJob=null,jobChain=[],jobChainError='',poll=null,submitting=false,quoting=false,previewEnd=null,editTarget=null,subtitles=false;
+let session=null,step='range',selection={mode:'full'},idea='',ratio='16:9',productionMode='legacy',references=[],currentJob=null,jobChain=[],jobChainError='',poll=null,submitting=false,quoting=false,previewEnd=null,editTarget=null,subtitles=false;
 let cost=null,costKey='',costLoadingKey='',costError='';
 let ideaSuggestions=null;
 const audio=$('music');const done=new Set(['ready','failed','uncertain']);
@@ -18,6 +18,7 @@ function notice(message){$('notice').textContent=message;$('notice').hidden=fals
 function range(){return selectMusicRange(project(),selection);}
 function chosen(){try{return range();}catch{return null;}}
 const sessionStamp=()=>session?session.id+':'+session.updatedAt:'';
+const shotVideoUrl=(s,id)=>'/files/'+(s.productionMode==='lip-sync'?'wan3-tasks':s.productionMode?'seedance25-video':'aliyun-video')+'/'+id+'/video.mp4';
 const money=n=>Number.isFinite(n)?'¥'+n.toFixed(2):'未设置';
 function renderCost(){
   const host=$('cost-overview');if(!host)return;
@@ -41,7 +42,7 @@ async function refreshCost(force=false){
 }
 function heading(){return `<nav class="steps" aria-label="MV 创作步骤">${[['range','音乐与想法'],['plan','画面方案'],['result','预览与导出']].map(([key,label],index)=>`<button data-step="${key}" aria-current="${step===key?'step':'false'}" ${busy()||key!=='range'&&!session.plan?'disabled':''}><span class="step-number">${index+1}</span><span class="step-label">${label}</span></button>`).join('')}</nav>`;}
 const SHOT_STATE={queued:'等待中',submitting:'提交中',pending:'等待处理',running:'生成中',processing:'生成中',downloading:'下载中',ready:'已完成',failed:'失败',uncertain:'待核对',unknown:'状态未知',canceled:'已取消',download_failed:'恢复下载'};
-let shotRetryEnabled=false;
+let shotRetryEnabled=false,multimodelEnabled=false;
 const IDEA_PRESETS={direction:[['叙事','创意方向：围绕人物经历和故事发展组织镜头。'],['概念','创意方向：围绕歌曲情绪和视觉意象组织镜头。']],style:[['电影感','视觉风格：电影质感、自然光影和细腻构图。'],['动画感','视觉风格：精致动画质感、柔和色彩和连贯场景。'],['复古','视觉风格：复古胶片质感、温暖色调和柔和颗粒。']]};
 function presetButtons(type){const lines=new Set(idea.split(/\r?\n/));return IDEA_PRESETS[type].map(([label,value],i)=>`<button type="button" data-preset="${type}" data-preset-index="${i}" aria-pressed="${lines.has(value)}">${esc(label)}</button>`).join('');}
 function syncIdeaPresets(){$('app').querySelectorAll('[data-preset]').forEach(button=>{const preset=IDEA_PRESETS[button.dataset.preset]?.[Number(button.dataset.presetIndex)];button.setAttribute('aria-pressed',String(!!preset&&idea.split(/\r?\n/).includes(preset[1])));});}
@@ -81,7 +82,7 @@ function renderProgress(){
       if(visual&&!visual.querySelector('video')){
         visual.querySelector('img,.placeholder')?.remove();
         const video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='metadata';
-        video.src=localUrl('/files/aliyun-video/'+shot.taskId+'/video.mp4');video.setAttribute('aria-label','镜头视频预览');visual.prepend(video);
+        video.src=localUrl(shotVideoUrl(session,shot.taskId));video.setAttribute('aria-label','镜头视频预览');visual.prepend(video);
       }
     }
   });
@@ -89,6 +90,7 @@ function renderProgress(){
 function render(){
   if(!session)return;const disabled=busy()?'disabled':'';
   document.body.classList.add('has-song');$('nav-current-mv').hidden=false;$('nav-current-mv').href=localUrl('/director.html')+'?session='+session.id+'#app';$('nav-current-mv').setAttribute('aria-current','page');$('nav-mv-library').removeAttribute('aria-current');$('view-title').textContent='创作 MV';
+  const creativeCanvas=$('nav-mv-canvas');if(creativeCanvas)creativeCanvas.href=localUrl('/mv-workspace.html')+'?session='+encodeURIComponent(session.id);
   $('advanced').hidden=false;$('advanced').disabled=!!busy();$('song-bar').hidden=false;$('song-title').textContent=session.title;$('song-info').textContent=`${time(session.source.duration)} · MV 配乐`;player.setDuration(session.source.duration);
   let content='';
   if(step==='range'){
@@ -98,7 +100,7 @@ function render(){
     ${!lines.length&&selection.mode!=='lyrics'?'<p class="hint">这首歌还没有可用的歌词时间轴，可以手动填入，或按时间选段。</p>':''}
     ${selection.mode!=='full'?`<div class="range-fields"><label>开始（秒）<input name="start" type="number" step="0.1" min="0" value="${r?.start??selection.start??0}" ${disabled}></label><label>结束（秒）<input name="end" type="number" step="0.1" max="${session.source.duration}" value="${r?.end??selection.end??Math.min(15,session.source.duration)}" ${disabled}></label></div>`:''}
     <div class="actions"><button data-action="listen-range" ${!r?'disabled':''}>${icon('play')}试听选段</button><span id="range-summary">${r?`${time(r.start)}—${time(r.end)} · ${r.duration.toFixed(1)} 秒`:'请选择连续歌词或有效时间范围'}</span></div></section>
-    <section class="panel"><h2>画面想法</h2><div class="idea-presets"><span>创意方向</span><div role="group" aria-label="创意方向快捷选项">${presetButtons('direction')}</div><span>视觉风格</span><div role="group" aria-label="视觉风格快捷选项">${presetButtons('style')}</div></div><label>你想看到怎样的 MV？<textarea name="idea" maxlength="3000" rows="5" placeholder="例如：雨夜重逢的故事，电影感，温暖的结尾。也可以留空，让 AI 自由发挥。" ${disabled}>${esc(idea)}</textarea></label><div class="range-fields"><label>画面比例<select name="ratio" ${disabled}>${DIRECTOR_RATIOS.map(r=>`<option ${r===ratio?'selected':''}>${r}</option>`).join('')}</select></label><label>参考图片（可选，最多 3 张）<input id="reference-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple ${disabled}></label></div><div class="references">${references.map((r,i)=>`<div><img src="${esc(localUrl(r.url))}" alt="参考图 ${i+1}"><button data-remove-reference="${i}" ${disabled}>移除</button></div>`).join('')}</div><div class="actions"><button class="primary" data-action="prepare" ${disabled||!r?'disabled':''}>设计 MV 方案</button></div><p class="hint">先设计方案，再确认图片与视频的制作消耗。</p></section></div>`;
+    <section class="panel"><h2>画面想法</h2><label>创作模式<select name="productionMode" ${disabled}>${(multimodelEnabled?[['legacy','原有视频制作'],['narrative','叙事 MV'],['concept','概念 MV'],['lip-sync','对口型 MV']]:[['legacy','原有视频制作']]).map(([mode,label])=>`<option value="${mode}" ${productionMode===mode?'selected':''}>${label}</option>`).join('')}</select></label><p class="hint">视频模型：${productionMode==='legacy'?'万相 2.6（原有流程）':productionMode==='lip-sync'?'万相 3.0':'Seedance 2.5'}。是否能制作取决于服务是否已配置。</p><div class="idea-presets"><span>创意方向</span><div role="group" aria-label="创意方向快捷选项">${presetButtons('direction')}</div><span>视觉风格</span><div role="group" aria-label="视觉风格快捷选项">${presetButtons('style')}</div></div><label>你想看到怎样的 MV？<textarea name="idea" maxlength="3000" rows="5" placeholder="例如：雨夜重逢的故事，电影感，温暖的结尾。也可以留空，让 AI 自由发挥。" ${disabled}>${esc(idea)}</textarea></label><div class="range-fields"><label>画面比例<select name="ratio" ${disabled}>${DIRECTOR_RATIOS.map(r=>`<option ${r===ratio?'selected':''}>${r}</option>`).join('')}</select></label><label>参考图片（可选，最多 3 张）<input id="reference-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple ${disabled}></label></div><div class="references">${references.map((r,i)=>`<div><img src="${esc(localUrl(r.url))}" alt="参考图 ${i+1}"><button data-remove-reference="${i}" ${disabled}>移除</button></div>`).join('')}</div><div class="actions"><button class="primary" data-action="prepare" ${disabled||!r?'disabled':''}>设计 MV 方案</button></div><p class="hint">先设计方案，再确认图片与视频的制作消耗。</p></section></div>`;
   }else if(step==='plan'&&session.plan){
     const plan=session.plan,all=[...plan.characters,...plan.scenes,...plan.shots],missing=all.filter(x=>!session.previews[x.id]).length;
     const byId=(list,id)=>list.find(item=>item.id===id)?.name||'';
@@ -107,7 +109,7 @@ function render(){
     const card=item=>{
       const isShot=item.start!==undefined, record=isShot?shotRecord(item):null,task=record?.task;
       const readyVideo=task?.status==='ready'&&/^[a-f0-9-]{36}$/i.test(task.taskId||'');
-      const visual=readyVideo?`<video controls playsinline preload="metadata" src="${esc(localUrl('/files/aliyun-video/'+task.taskId+'/video.mp4'))}" aria-label="${esc(item.name)}的视频预览"></video>`:session.previews[item.id]?`<img loading="lazy" src="${esc(localUrl(session.previews[item.id].url))}" alt="${esc(item.name)}">`:`<div class="placeholder">${icon('film')}<span>等待制作预览图</span></div>`;
+      const visual=readyVideo?`<video controls playsinline preload="metadata" src="${esc(localUrl(shotVideoUrl(session,task.taskId)))}" aria-label="${esc(item.name)}的视频预览"></video>`:session.previews[item.id]?`<img loading="lazy" src="${esc(localUrl(session.previews[item.id].url))}" alt="${esc(item.name)}">`:`<div class="placeholder">${icon('film')}<span>等待制作预览图</span></div>`;
       const state=task?(SHOT_STATE[task.status]||task.status||'等待中'):(session.previews[item.id]?'预览图已准备':'待制作预览图');
       const associations=isShot?[byId(plan.scenes,item.sceneId),...(item.characterIds||[]).map(id=>byId(plan.characters,id))].filter(Boolean).join(' · '):'';
       const retry=shotRetryEnabled&&isShot&&record?.job.status==='failed'&&task?.status==='failed'&&!busy()?`<button data-retry-shot="${esc(item.id)}" data-failed-job="${esc(record.job.id)}">核对费用并重试</button>`:'';
@@ -130,7 +132,7 @@ function render(){
 }
 async function detectShotRetry(){
   try{
-    const capabilities=await api('/api/capabilities');shotRetryEnabled=capabilities.mvDirectorShotRetry===true;
+    const capabilities=await api('/api/capabilities');shotRetryEnabled=capabilities.mvDirectorShotRetry===true;multimodelEnabled=capabilities.mvDirectorMultimodel===true;if(session&&step==='range'&&!busy())render();
     if(shotRetryEnabled&&session?.plan&&step==='plan'&&!busy()&&!$('confirm').open&&!$('edit').open&&jobChain.some(job=>['render','retry-shot'].includes(job.kind)))render();
   }catch{shotRetryEnabled=false;}
 }
@@ -168,6 +170,7 @@ $('app').addEventListener('input',event=>{const target=event.target;if(target.na
 $('app').addEventListener('change',async event=>{
   const t=event.target;try{
     if(t.name==='ratio')ratio=t.value;
+    if(t.name==='productionMode'){productionMode=t.value;render();return;}
     if(t.name==='subtitles')subtitles=t.checked;
     if(t.name==='start'||t.name==='end'){selection={...selection,[t.name]:Number(t.value)};const r=chosen();$('range-summary').textContent=r?`${time(r.start)}—${time(r.end)} · ${r.duration.toFixed(1)} 秒`:'选段范围无效';$('app').querySelector('[data-action=prepare]').disabled=!r;}
     if(t.dataset.lyric!==undefined){const i=Number(t.dataset.lyric);selection=selection.from===undefined?{mode:'lyrics',from:i,to:i}:t.checked?{mode:'lyrics',from:Math.min(selection.from,i),to:Math.max(selection.to,i)}:i===selection.from?{mode:'lyrics',...(i<selection.to?{from:i+1,to:selection.to}:{})}:i===selection.to?{mode:'lyrics',from:selection.from,to:i-1}:{mode:'lyrics',from:i,to:i};render();}
@@ -235,7 +238,7 @@ $('app').addEventListener('click',async event=>{
       }catch(e){notice(e.message);}
       return;
     }
-    if(action==='prepare')return await submit('prepare',{selection,idea,ratio,references:references.map(r=>r.id)});
+    if(action==='prepare')return await submit('prepare',{selection,idea,ratio,...(productionMode==='legacy'?{}:{productionMode}),references:references.map(r=>r.id)});
     if(action==='previews'||action==='generate'){
       const complete=(await api(`/api/mv-director/${session.id}/quote?kind=complete`)).estimate;
       cost=complete;costKey=sessionStamp();renderCost();
@@ -270,7 +273,7 @@ try{
   else if(params.get('music')){const imported=await api('/api/music-import',{handoff_id:params.get('music')});session=(await api('/api/mv-director/open',{project_id:imported.project.id})).session;}
   else if(params.get('project'))session=(await api('/api/mv-director/open',{project_id:params.get('project')})).session;
   if(session){
-    history.replaceState(null,'',localUrl('/director.html')+'?session='+session.id);audio.src=localUrl(session.source.url);selection=session.range||selection;idea=session.idea||'';ratio=session.ratio||ratio;
+    history.replaceState(null,'',localUrl('/director.html')+'?session='+session.id);audio.src=localUrl(session.source.url);selection=session.range||selection;idea=session.idea||'';ratio=session.ratio||ratio;productionMode=session.productionMode||'legacy';
     if(session.references?.length){const library=(await api('/api/materials')).materials;references=library.filter(r=>session.references.includes(r.id));}
     subtitles=session.subtitles??session.generated?.subtitles??session.outputs.at(-1)?.subtitles??false;step=session.generated?'result':session.plan?'plan':'range';render();if(session.activeJob||session.lastJob)await receive((await api('/api/mv-director/jobs/'+(session.activeJob||session.lastJob))).job);
   }else{

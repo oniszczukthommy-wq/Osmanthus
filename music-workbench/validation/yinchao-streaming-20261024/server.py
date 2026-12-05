@@ -158,10 +158,16 @@ DOWNLOAD_LOCK=threading.RLock()
 DOWNLOADS={}
 
 def stop_media_process(process):
-    if process and process.poll() is None:
-        process.terminate()
-        try:process.wait(timeout=2)
-        except subprocess.TimeoutExpired:process.kill();process.wait(timeout=2)
+    if process is None:return
+    try:
+        if process.poll() is None:
+            process.terminate()
+            try:process.wait(timeout=2)
+            except subprocess.TimeoutExpired:process.kill();process.wait(timeout=2)
+    finally:
+        for stream in (process.stdout,process.stderr):
+            close=getattr(stream,'close',None)
+            if close:close()
 
 def response_headers(path):
     blocks=re.split(r'\r?\n\r?\n',path.read_text(errors='replace'))

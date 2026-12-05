@@ -193,7 +193,13 @@ class GenerationPairs:
     def launch_draft(self,batch):
         if batch['id'] in self.drafting:return
         self.drafting.add(batch['id']);self.workflow.running.add(batch['id'])
-        threading.Thread(target=self.draft,args=(batch,),daemon=True).start()
+        try:threading.Thread(target=self.draft,args=(batch,),daemon=True).start()
+        except Exception:
+            self.drafting.discard(batch['id']);self.workflow.running.discard(batch['id'])
+            batch.update(stage='error',error='创作任务未能启动，请重试')
+            try:self.save(batch)
+            except OSError:pass
+            raise
 
     def ensure_candidates(self,batch,*,create_ids=()):
         # Creation authority is local to this initial/retry transaction. A saved
@@ -293,7 +299,10 @@ class GenerationPairs:
                 with self.lock:batch.update(error=str(error)[:700]);self.save(batch)
             finally:
                 with self.lock:self.waiting.discard(batch['id']);self.workflow.running.discard(marker)
-        threading.Thread(target=watch,daemon=True).start()
+        try:threading.Thread(target=watch,daemon=True).start()
+        except Exception:
+            self.waiting.discard(batch['id']);self.workflow.running.discard(marker)
+            raise
 
     def launch_candidate(self,job):
         if job.get('submission_started') and not job.get('task_id') and not job.get('download_ready'):

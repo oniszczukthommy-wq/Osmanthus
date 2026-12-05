@@ -4,6 +4,7 @@ No synthesis or alignment is started here. Human boundary corrections are separa
 metadata and never mutate the mixer, waveform files, or its audio revision.
 """
 from __future__ import annotations
+from json_compat import read_json_text
 from runtime_support import file_lock as fcntl
 from collections import Counter
 from copy import deepcopy
@@ -143,7 +144,7 @@ class Sections:
         if self.inputs_provider:return deepcopy(self.inputs_provider(Path(directory)))
         from lyrics import Lyrics
         from scores import Scores
-        directory=Path(directory);meta=json.loads((directory/'preparation.json').read_text())
+        directory=Path(directory);meta=json.loads(read_json_text(directory/'preparation.json'))
         current=Lyrics().latest(directory);context={k:current[k] for k in SOURCE_KEYS}
         job=current.get('job');ready=bool(job and job.get('stage')=='ready')
         if ready and any(job.get(k)!=context[k] for k in ('project_id','vocal_sha256','lyrics_sha256','basis')):raise ValueError('歌词定位与当前人声来源不一致')

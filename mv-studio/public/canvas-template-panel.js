@@ -1,4 +1,4 @@
-import {OII_PROMPT_TEMPLATES,buildTemplatePrompt,extractTemplateParameters} from './oiioii-canvas-catalog.js';
+import {OII_PROMPT_TEMPLATES,buildTemplatePrompt,extractTemplateParameters} from './canvas-prompt-catalog.js';
 import {getOutputFormat} from './output-format.js';
 
 const PAGE_SIZE=30,STORAGE_KEY='osmanthus.canvasTemplates.v1';

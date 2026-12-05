@@ -1,4 +1,5 @@
 """Read-only, durable lyric timing from the actual lead vocal, never mixer gain."""
+from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, media_binary
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, subprocess, threading, time, uuid
@@ -154,7 +155,7 @@ def work(identifier):
             if any(state[k]!=v for k,v in context.items()):raise ValueError('人声或歌词已改变，请重新对齐')
             audio=directory/lead_vocal_source(directory)['file']
             if hashlib.sha256(audio.read_bytes()).hexdigest()!=state['vocal_sha256']:raise ValueError('人声音频校验失败')
-            meta=json.loads((directory/'preparation.json').read_text())
+            meta=json.loads(read_json_text(directory/'preparation.json'))
             characters=None;reused=False
             score_files=([ROOT/'score-jobs'/state['timing_review_score_job_id']/'score.json'] if state.get('timing_review_score_job_id') else (ROOT/'score-jobs').glob('*/score.json'))
             for file in score_files:

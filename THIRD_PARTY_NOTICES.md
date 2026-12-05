@@ -14,7 +14,8 @@ Demucs, Basic Pitch, music21, Mido, FluidSynth, GeneralUser GS, MuseScore, Seed-
 
 MiniMax/YinChao/DeepSeek/Aliyun services require your own accounts, keys and quota. This repository does not provide access to those services or authorize reuse of their voice previews. No archived voice-preview library is included.
 
-External OiiOii media and prompt catalogs are not distributed. Legacy catalog module names remain as empty compatibility interfaces; the current core MV interface does not load preset catalogs. The compilation/helpers around user-provided data remain original software.
+External preset and media catalogs are not distributed. Catalog modules remain empty
+compatibility interfaces; the current core MV interface loads no preset catalogs.
 
 The composition knowledge collection and book-reference archive used during private research are not included in this public snapshot. For optional upstream skills, evaluate the upstream license and exclusions yourself: https://github.com/jtydhr88/music-composition-skills .
 

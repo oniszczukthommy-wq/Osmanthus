@@ -1,4 +1,5 @@
 """Durable local piano jobs; creating a candidate never edits a song project."""
+from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
 import argparse, hashlib, json, math, os, subprocess, threading, time, uuid
@@ -40,7 +41,7 @@ class Arrangements:
 
     def latest(self,directory):
         directory=Path(directory).resolve()
-        project_id=json.loads((directory/'preparation.json').read_text())['project_id']
+        project_id=json.loads(read_json_text(directory/'preparation.json'))['project_id']
         values=[json.loads(p.read_text()) for p in JOBS.glob('*/state.json')]
         values=[v for v in values if v['project_id']==project_id and Path(v.get('data_dir','')).resolve()==directory]
         return self.public(max(values,key=lambda v:v['created_at'])) if values else None
@@ -48,7 +49,7 @@ class Arrangements:
     def catalog(self,directory):
         file=directory/'additional-tracks.json'
         if not file.exists():return []
-        manifest=json.loads(file.read_text());meta=json.loads((directory/'preparation.json').read_text())
+        manifest=json.loads(file.read_text());meta=json.loads(read_json_text(directory/'preparation.json'))
         if manifest.get('source_sha256')!=meta['source_sha256']:raise ValueError('伴奏候选与当前歌曲不匹配')
         return list(reversed(manifest['tracks']))
 
@@ -109,7 +110,7 @@ def work(identifier):
     try:
         with (JOBS/'.engine.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
-            source=Path(state['data_dir']);meta=json.loads((source/'preparation.json').read_text())
+            source=Path(state['data_dir']);meta=json.loads(read_json_text(source/'preparation.json'))
             if meta['source_sha256']!=state['source_sha256']:raise ValueError('歌曲来源已变化，已停止生成')
             if state.get('engine')==ENGINE:
                 from arrangement_adapter import render_piano, render_guitar, dependency_key
