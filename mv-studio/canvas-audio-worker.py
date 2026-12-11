@@ -1,19 +1,52 @@
 """Local-only Whisper worker for owned canvas jobs; no command/lyric prompt bias."""
 import argparse
 import array
-import fcntl
+from contextlib import contextmanager
+import errno
 import json
 import math
 import os
 from pathlib import Path
 import sys
+import time
 import wave
 
 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1",
                   OMP_NUM_THREADS="2", OPENBLAS_NUM_THREADS="1", TOKENIZERS_PARALLELISM="false")
-ENGINE = "faster-whisper-base-1.2.1-cpu-int8"
+ENGINES = {name: f"faster-whisper-{name}-1.2.1-cpu-int8" for name in ("base", "small")}
 MAX_BYTES = 16_000_000
 MAX_SECONDS = 60
+
+
+@contextmanager
+def inference_lock(filename):
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(filename, flags, 0o600), "a+b") as lock:
+        if sys.platform != "win32":
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+            return
+
+        import msvcrt
+        if not os.fstat(lock.fileno()).st_size:
+            lock.write(b"\0")
+            lock.flush()
+        lock.seek(0)
+        deadline = time.monotonic() + 100
+        while True:
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.1)
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def write_result(output, value):
@@ -32,13 +65,16 @@ def main():
     parser.add_argument("--audio", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--variant", choices=tuple(ENGINES), default="base")
     parser.add_argument("--language", choices=("auto", "zh", "en", "ja", "ko"), default="auto")
     parser.add_argument("--lock", required=True)
     args = parser.parse_args()
     audio, output, model = Path(args.audio), Path(args.output), Path(args.model)
     if not model.is_dir() or not all((model / name).is_file() for name in
                                     ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")):
-        raise ValueError("The installed local Whisper base model is required; downloads are disabled")
+        raise ValueError("The installed local Whisper model is required; downloads are disabled")
+    if ((model / "model.bin").stat().st_size == 483546902) != (args.variant == "small"):
+        raise ValueError("Whisper variant does not match the installed weights")
     if audio.is_symlink() or not audio.is_file() or not 0 < audio.stat().st_size <= MAX_BYTES:
         raise ValueError("A local regular WAV of at most 16MB is required")
     with wave.open(str(audio), "rb") as handle:
@@ -55,13 +91,12 @@ def main():
         write_result(output, {"status": "empty"})
         return
     from faster_whisper import WhisperModel
-    lock_descriptor = os.open(args.lock, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(lock_descriptor, "a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with inference_lock(args.lock):
         engine = WhisperModel(str(model), device="cpu", compute_type="int8", cpu_threads=2,
                               num_workers=1, local_files_only=True)
         segments, info = engine.transcribe(str(audio), language=None if args.language == "auto" else args.language,
-                                          beam_size=5, vad_filter=True, condition_on_previous_text=False)
+                                          beam_size=5, vad_filter=True, condition_on_previous_text=False,
+                                          word_timestamps=args.variant == "small")
         cues = []
         for segment in segments:
             text = segment.text.strip()
@@ -79,7 +114,7 @@ def main():
     write_result(output, {"status": "ready", "text": separator.join(cue["text"] for cue in cues),
                           "segments": cues, "language": info.language,
                           "language_probability": float(info.language_probability),
-                          "duration": duration, "engine": ENGINE})
+                          "duration": duration, "engine": ENGINES[args.variant]})
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import numpy as np
 import soundfile as sf
 
 import score_reference
+import score_captions
 
 from media_paths import media_file
 from mv_bridge import atomic, valid_id
@@ -32,7 +33,7 @@ MAX_BYTES = 80_000_000
 MAX_EVENTS = 64
 BASE = '/api/soundtracks/'
 NAMES = {'original': '原声', 'music': '配乐', 'effects': '音效', 'mix': '混音'}
-FLAGS = ('mode', 'zoom', 'light', 'reduced')
+FLAGS = ('mode', 'zoom', 'light', 'reduced', 'captions')
 SLOT = threading.BoundedSemaphore(1)
 
 
@@ -48,6 +49,8 @@ def clean_config(raw, state):
     if not isinstance(raw, dict):
         raise ValueError('配乐设置不完整')
     c = {}
+    if 'captions' in raw:
+        c['captions'] = score_captions.validate(raw['captions'], state['duration'])
     if 'reference' in raw:
         if type(raw['reference']) is not bool:
             raise ValueError('请检查原声参考开关')
@@ -535,13 +538,18 @@ class Soundtracks:
             mix, _ = self._mix(folder, s, s['config'])
             for k in NAMES:
                 write_wave(stage / (k + '.wav'), mix[k], 'PCM_24' if k == 'mix' else 'FLOAT')
-            p2_video.render(folder, stage / 'mix.wav', s['controls'], stage / 'film.mp4', s['duration'])
+            captions = s['config'].get('captions', {})
+            p2_video.render(folder, stage / 'mix.wav', s['controls'], stage / 'film.mp4', s['duration'],
+                            captions=captions if captions.get('burn') else None)
             # A standalone package includes a cue sheet, the dry hit audio and aligned stems.
             with zipfile.ZipFile(
                 stage / 'tracks.zip', 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=2
             ) as z:
                 for k in NAMES:
                     z.write(stage / (k + '.wav'), NAMES[k] + '.wav')
+                if captions.get('rows'):
+                    for ext, content in score_captions.sidecars(captions['rows']).items():
+                        z.writestr('字幕.' + ext, content)
                 for kind in dict.fromkeys(e['kind'] for e in s['config']['events']):
                     if kind in s['samples']:
                         path = self.media(folder, s, kind)
@@ -615,7 +623,7 @@ class Soundtracks:
 
 def handle(h, store, path, post=False):
     try:
-        if not post and path in ('/soundtrack', '/soundtrack.css', '/soundtrack.js'):
+        if not post and path in ('/soundtrack', '/soundtrack.css', '/soundtrack.js', '/score-captions.js', '/caption-editor.js'):
             return h.serve(Path(__file__).parent / ('soundtrack.html' if path == '/soundtrack' else path[1:]))
         if not post and path == '/api/soundtracks':
             return h.json(200, dict(projects=store.library()))
@@ -624,6 +632,18 @@ def handle(h, store, path, post=False):
             s = store.read(value_id(parts[0]))
             if len(parts) == 1:
                 return h.json(200, store.public(s))
+            if len(parts) == 4 and parts[1] == 'caption':
+                if parts[2] != str(s['revision']):
+                    return h.json(409, {'error': '字幕版本已更新'})
+                import p2_video
+                size = p2_video.probe(store.file(s, ['video']))
+                png = score_captions.preview((size['width'], size['height']), s['config']['captions'], int(parts[3]))
+                h.send_response(200)
+                h.send_header('Content-Type', 'image/png')
+                h.send_header('Cache-Control', 'private, no-store')
+                h.send_header('Content-Length', str(len(png)))
+                h.end_headers()
+                return h.wfile.write(png)
             return h.serve(store.file(s, parts[1:]))
         if h.headers.get('X-Osmanthus-Edit') != '1' or h.headers.get('Sec-Fetch-Site') in (
             'same-site',

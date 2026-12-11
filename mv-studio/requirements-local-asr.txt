@@ -1,0 +1,7 @@
+# Optional CPU-only local ASR. Use a separate Python 3.12 environment.
+# PyAV 19 removed the metadata_errors argument used in faster-whisper 1.2.1.
+av==16.1.0
+faster-whisper==1.2.1
+numpy==1.26.4
+onnxruntime==1.32.0
+ctranslate2==4.9.2

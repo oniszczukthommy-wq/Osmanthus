@@ -897,3 +897,240 @@ details p {
     max-width: 59%;
   }
 }
+
+/* Proofread against the frame. Cue blocks share the audio ruler's origin and scale. */
+.tabs {
+  gap: clamp(12px, 1.65vw, 24px);
+  margin-bottom: 16px;
+}
+.tabs button {
+  font-size: 15px;
+}
+#captionOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#captions button,
+#captions select,
+#captions input {
+  font-size: 13px;
+}
+#captions button,
+#captions select {
+  min-height: 32px;
+  padding: 5px 8px;
+}
+#captions .row {
+  gap: 8px;
+}
+#captions .switch {
+  margin: 0;
+  gap: 8px;
+  font-size: 13px;
+}
+#captionOptions {
+  margin: 12px 0;
+}
+#captionOptions .switch {
+  margin-right: auto;
+}
+#captionHelp,
+#captionProposal,
+#captionFeedback:not(:empty) {
+  margin: 12px 0;
+}
+#captionProposal {
+  border-left: 2px solid var(--gold);
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+}
+#captionProposal p {
+  margin-bottom: 8px;
+  color: var(--text);
+}
+#captionList {
+  overflow: auto;
+  max-height: clamp(132px, 22vh, 244px);
+  border-block: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+#captions .captionRow {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  min-height: 44px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid #28282d;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 400;
+}
+#captions .captionRow:last-child {
+  border-bottom: none;
+}
+#captions .captionRow:hover,
+#captions .captionRow.selected {
+  background: #242428;
+}
+#captions .captionRow:focus-visible {
+  outline-offset: -3px;
+}
+.captionRow span:first-child,
+#captionCount {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--muted);
+}
+.captionRow span:nth-child(2) {
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#captions .captionRow.speaking {
+  background: #2c251e;
+  border-left-color: var(--gold);
+}
+.captionRow.speaking span:first-child,
+.captionRow small {
+  color: var(--gold);
+}
+#captionFeedback.problem {
+  color: #ffbfab;
+}
+#captionFiles {
+  margin-top: 12px;
+}
+#captionFiles select {
+  background: transparent;
+}
+#lineForm {
+  padding-top: 12px;
+}
+#lineForm input {
+  width: 76px;
+}
+.captionTime label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.captionTime input {
+  color: var(--text);
+}
+#listenLine {
+  margin-left: auto;
+}
+#captionText {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 8px;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid #45454a;
+  border-radius: 7px;
+}
+#captionRail {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin: -4px 0 12px;
+}
+#captionMarks {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  background: #18181b;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.captionMark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #cdcbd1;
+  background: #313136;
+  box-shadow: inset -1px 0 #171719;
+  font-size: 12px;
+  line-height: 28px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-indent: 8px;
+  text-align: left;
+}
+.captionMark.speaking,
+.captionMark:hover {
+  color: #ffdda9;
+  background: #493824;
+}
+.captionMark:focus-visible {
+  outline-offset: -2px;
+}
+#referenceRow {
+  margin-block: 12px 4px;
+}
+@media (max-width: 420px) {
+  .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .tabs button {
+    font-size: 14px;
+  }
+  #captions .row {
+    gap: 6px;
+  }
+  #captions button,
+  #captions select {
+    padding-inline: 6px;
+  }
+  #lineForm input {
+    width: 68px;
+  }
+}
+#proofDialog {
+  width: min(480px, 92vw);
+  color: var(--text);
+  background: var(--panel);
+  padding: 24px;
+  border: 1px solid #45454a;
+  border-radius: 12px;
+}
+#proofDialog::backdrop {
+  background: #0009;
+}
+#proofDialog p {
+  margin: 12px 0;
+}
+#proofDialog .row {
+  justify-content: flex-end;
+}
+#proofText {
+  display: block;
+  width: 100%;
+  font: inherit;
+  line-height: 1.8;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid #45454a;
+  border-radius: 8px;
+  padding: 12px;
+  resize: vertical;
+}

@@ -452,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         from workshop import ASSETS as WORKSHOP_ASSETS
         path=unquote(urlparse(self.path).path)
-        if path in ('/soundtrack','/soundtrack.js','/soundtrack.css','/api/soundtracks') or path.startswith('/api/soundtracks/'):
+        if path in ('/soundtrack','/soundtrack.js','/soundtrack.css','/score-captions.js','/caption-editor.js','/api/soundtracks') or path.startswith('/api/soundtracks/'):
             return handle_soundtrack(self,SOUNDTRACKS,path)
         if path in WORKSHOP_ASSETS or path.startswith('/api/workshop/'):
             return handle_workshop(self, REFINE, path, parse_qs(urlparse(self.path).query))

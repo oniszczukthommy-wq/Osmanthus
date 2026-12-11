@@ -46,6 +46,46 @@
     bypass = false,
     loop = false,
     playToken = 0;
+  let lineEnd = null,
+    audioStarted = false;
+  // A running P2 server may serve updated static files before it has restarted.
+  // Keep playback and local mixing usable until the new endpoints are available.
+  const captionsAvailable = !!(window.createCaptionEditor && window.ScoreCaptions);
+  if (!captionsAvailable) {
+    document.querySelector('[data-tab="captions"]').hidden = true;
+  }
+  const captionEditor = !captionsAvailable
+    ? {
+        guard: () => true,
+        pending: () => false,
+        load() {},
+        paint() {},
+        capabilities() {},
+        propose: () => notice('请用新版启动器重新打开桂花，再载入字幕', true),
+        importFile: () => notice('请用新版启动器重新打开桂花，再导入字幕', true),
+      }
+    : window.createCaptionEditor({
+        get: () => ({ project, draft, busy, bypass, cloudCaps, dirty, saving }),
+        movie,
+        notice,
+        time,
+        button,
+        tab,
+        stop,
+        seek,
+        post,
+        request,
+        base,
+        edit,
+        paint,
+        listen: (start, end) => {
+          stop();
+          seek(start);
+          lineEnd = end;
+          void play();
+        },
+        download: (text, ext) => downloadText(text, ext, '校对字幕'),
+      });
   function notice(message, error = false) {
     clearTimeout(noticeTimer);
     $('notice').textContent = message;
@@ -142,6 +182,10 @@
   }
   async function locked(fn, message = '') {
     if (busy) return;
+    if (!captionEditor.guard()) {
+      $('library').value = project?.id || '';
+      return;
+    }
     busy = true;
     stop();
     syncStatus();
@@ -164,7 +208,7 @@
     }
   }
   window.addEventListener('beforeunload', (ev) => {
-    if (dirty || saving || busy) {
+    if (dirty || saving || busy || captionEditor.pending()) {
       ev.preventDefault();
       ev.returnValue = '';
     }
@@ -190,6 +234,7 @@
     $('clock').value = time(t);
     $('seek').value = t;
     $('needle').style.left = (t / project.duration) * 100 + '%';
+    captionEditor.paint(t);
     movie.style.transform = `scale(${bypass ? 1 : project.controls.zoom[n]})`;
     movie.style.filter = `brightness(${bypass ? 1 : project.controls.brightness[n]})`;
   }
@@ -201,6 +246,8 @@
     }
   }
   function stop() {
+    lineEnd = null;
+    audioStarted = false;
     playToken++;
     cancelAnimationFrame(raf);
     movie.pause();
@@ -217,6 +264,12 @@
     paint();
   }
   function tick() {
+    if (lineEnd !== null && movie.currentTime >= lineEnd) {
+      const end = lineEnd;
+      stop();
+      seek(end);
+      return;
+    }
     paint();
     if (movie.paused) return;
     // Keep the audio clock uninterrupted. Ease small video drift out over
@@ -243,8 +296,14 @@
       updateAudio();
       if (movie.ended || movie.currentTime >= project.duration - 0.008) seek(0);
       mix.currentTime = movie.currentTime;
-      await Promise.all([movie.play(), mix.play()]);
+      // Seeking fires a transient waiting event. Only pause a running soundtrack,
+      // never a pending play() promise, or the first audition aborts in Chromium.
+      await movie.play();
       if (token !== playToken) return;
+      mix.currentTime = movie.currentTime;
+      await mix.play();
+      if (token !== playToken) return;
+      audioStarted = true;
       $('play').textContent = 'Ⅱ';
       $('play').setAttribute('aria-label', '暂停');
       tick();
@@ -268,16 +327,19 @@
     paint();
   };
   movie.onended = () => {
+    const single = lineEnd !== null;
     stop();
     paint();
-    if (loop && !busy) {
+    if (loop && !busy && !single) {
       seek(0);
       play();
     }
   };
-  movie.onwaiting = () => mix.pause();
+  movie.onwaiting = () => {
+    if (audioStarted) mix.pause();
+  };
   movie.onplaying = () => {
-    if (mix.paused && !movie.paused) {
+    if (audioStarted && mix.paused && !movie.paused) {
       mix.currentTime = movie.currentTime;
       mix.play().catch(failure);
     }
@@ -297,7 +359,12 @@
     if (resume) play();
   };
   document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && project && !busy && !e.target.closest('input,button,a,select,summary')) {
+    if (
+      e.code === 'Space' &&
+      project &&
+      !busy &&
+      !e.target.closest('input,button,a,select,summary,textarea')
+    ) {
       e.preventDefault();
       play();
     }
@@ -593,7 +660,11 @@
     shown('referenceRow', project.meta.has_audio && !!ref);
     $('reference').checked = useSource;
     const label = useSource && ref?.timbre ? ref.timbre.label + '。' : '';
-    $('tempoNote').textContent = from[tempo.beat_source] + ' ' + bpmLabel(tempo.bpm) + ' BPM。' +
+    $('tempoNote').textContent =
+      from[tempo.beat_source] +
+      ' ' +
+      bpmLabel(tempo.bpm) +
+      ' BPM。' +
       (c.style === 'import' ? '导入的音乐保持原速。' : label);
     const stems = stem('drums') || stem('vocals');
     for (const b of document.querySelectorAll('[data-mode]')) {
@@ -637,6 +708,7 @@
   const providerTitle = () => ($('cueProvider').value === 'ark' ? '火山方舟' : '阿里云百炼');
   function assistControls() {
     const caps = cloudCaps;
+    captionEditor.capabilities(caps);
     $('readAction').disabled = cloudPending || !caps[$('cueProvider').value];
     $('transcribe').disabled = cloudPending || !caps.asr || !project.meta.has_audio;
     $('cueProvider').disabled = cloudPending;
@@ -672,10 +744,10 @@
       (srt ? '' : ']')
     );
   }
-  function downloadText(text, ext) {
+  function downloadText(text, ext, suffix = '原声') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-    a.download = project.title + '-原声.' + ext;
+    a.download = project.title + '-' + suffix + '.' + ext;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
@@ -721,6 +793,11 @@
     if (visible !== result.text.replace(/\s/g, '')) note.textContent = '时间戳不全，完整文字请下载 TXT。';
     if (segments.length) {
       files.append(
+        button(
+          '载入字幕校对',
+          () => captionEditor.propose(segments, '百炼转写', visible !== result.text.replace(/\s/g, '')),
+          'file'
+        ),
         button('下载 SRT', () =>
           downloadText(
             segments
@@ -788,6 +865,8 @@
     $('assistStatus').textContent = '';
     shown('actionResult', false);
     shown('speechResult', false);
+    cloudCaps = {};
+    assistControls();
     const caps = await request(cloudRoute).catch(() => ({}));
     if (generation !== assistGeneration) return;
     cloudCaps = caps;
@@ -864,6 +943,7 @@
   }
   for (const b of document.querySelectorAll('[data-tab]'))
     b.onclick = () => {
+      if (b.dataset.tab !== 'captions' && !captionEditor.guard()) return;
       tab(b.dataset.tab);
       if (b.dataset.tab === 'assist' && !cloudPending) {
         if ($('actionResult').hidden) void runAssist('cue', true);
@@ -948,6 +1028,8 @@
       row.className = 'row';
       const note = document.createElement('span');
       note.textContent = `版本 ${i + 1} · ${modes[item.config.mode]} · ${new Date(item.created * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+      if (item.config.captions?.rows.length)
+        note.textContent += item.config.captions.burn ? ' · 含字幕' : ' · 字幕另附';
       row.append(note);
       for (const [file, label] of Object.entries({
         'film.mp4': '成片 MP4',
@@ -995,6 +1077,7 @@
       for (const key of Object.keys(savedGain)) delete savedGain[key];
     }
     updateAudio();
+    captionEditor.load(fresh);
     renderConfig();
     renderSlots();
     renderVersions();
@@ -1071,6 +1154,7 @@
     locked(async () => {
       const response = await post(base() + '/export', { revision: project.revision });
       project = response.project;
+      captionEditor.paint(movie.currentTime);
       renderVersions(response.export.id);
       notice('导出完成，已保留在本机');
     }, '正在合成视频和四条音轨…');
@@ -1116,7 +1200,9 @@
   document.addEventListener('drop', (ev) => {
     ev.preventDefault();
     document.body.classList.remove('over');
-    importVideo(ev.dataTransfer.files[0]);
+    const file = ev.dataTransfer.files[0];
+    if (project && /\.(srt|lrc|vtt)$/i.test(file?.name)) return captionEditor.importFile(file);
+    importVideo(file);
   });
   $('library').onchange = (ev) => {
     const id = ev.target.value;
@@ -1144,6 +1230,11 @@
       $('library').value = project.id;
     } else shown('empty', true);
     await songs();
+    if (captionsAvailable && project && query.get('panel') === 'captions') {
+      tab('captions');
+      const t = Number(query.get('at')) || 0;
+      if (t >= 0 && t < project.duration) seek(t);
+    }
     if (project && query.get('panel') === 'assist') {
       tab('assist');
       const position = Number(query.get('at'));

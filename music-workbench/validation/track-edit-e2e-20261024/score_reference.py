@@ -10,7 +10,7 @@ def timbre(audio, sr, onsets, duration):
     if not count:
         return None
     windows = audio[: count * size].reshape(count, size, -1)
-    windows = windows[::max(1, (count + 239) // 240)]
+    windows = windows[:: max(1, (count + 239) // 240)]
     taper = np.hanning(size)
     spec = np.abs(np.fft.rfft(windows * taper[None, :, None], axis=1)) ** 2
     power = spec.sum(axis=2)
@@ -30,8 +30,9 @@ def timbre(audio, sr, onsets, duration):
         style, label = 'calm', '延音为主，音色柔和'
     else:
         style, label = 'warm', '中频旋律或短音为主'
-    return dict(style=style, label=label, bass=round(bass, 4), bright=round(bright, 4),
-                attacks=round(density, 2))
+    return dict(
+        style=style, label=label, bass=round(bass, 4), bright=round(bright, 4), attacks=round(density, 2)
+    )
 
 
 def reference(original, sr, analysis, duration):
@@ -44,6 +45,11 @@ def reference(original, sr, analysis, duration):
     else:
         period = 60 / 96
         phase = events[0][0] % period if events else 0
-    return dict(timbre=timbre(original, sr, analysis['audio_onsets'], duration),
-                visual=dict(bpm=round(60 / period, 3), beat_offset=round(phase, 5),
-                            beat_source='visual' if fit else 'fallback'))
+    return dict(
+        timbre=timbre(original, sr, analysis['audio_onsets'], duration),
+        visual=dict(
+            bpm=round(60 / period, 3),
+            beat_offset=round(phase, 5),
+            beat_source='visual' if fit else 'fallback',
+        ),
+    )

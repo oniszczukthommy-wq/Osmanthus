@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>分轨与音效 · 桂花</title>
     <link rel="stylesheet" href="/soundtrack.css" />
+    <script defer src="/score-captions.js"></script>
+    <script defer src="/caption-editor.js"></script>
     <script defer src="/soundtrack.js"></script>
   </head>
   <body>
@@ -23,6 +25,24 @@
       </div>
     </header>
     <main class="wrap">
+      <dialog id="proofDialog" aria-labelledby="proofTitle">
+        <form id="proofForm">
+          <h2 id="proofTitle">按原稿改字</h2>
+          <p id="proofHint"></p>
+          <textarea
+            id="proofText"
+            rows="6"
+            maxlength="50000"
+            aria-label="按字幕顺序输入原稿"
+            required
+          ></textarea>
+          <p id="proofStatus" role="status"></p>
+          <div class="row">
+            <button type="button" id="proofCancel">取消</button
+            ><button id="proofApply" class="primary">只替换文字</button>
+          </div>
+        </form>
+      </dialog>
       <dialog id="conflict" aria-labelledby="conflictTitle">
         <h2 id="conflictTitle">另一页保存了新版本</h2>
         <p>可以把本页的音轨和时间轴另存为副本，原项目保持最新版本。直接载入新版会放弃本页未保存的修改。</p>
@@ -65,7 +85,10 @@
         <div class="stage">
           <section class="player" aria-label="同步预览">
             <div id="viewer">
-              <div id="crop"><video id="movie" playsinline muted preload="auto"></video></div>
+              <div id="crop">
+                <video id="movie" playsinline muted preload="auto"></video>
+                <img id="captionOverlay" alt="" hidden />
+              </div>
               <button class="ghost" id="bypass" aria-pressed="false">对比原片</button>
             </div>
             <div class="row transport">
@@ -83,7 +106,8 @@
           <aside>
             <div class="tabs">
               <button data-tab="sound" class="chosen">配乐与音量</button
-              ><button data-tab="visual">画面动效</button><button data-tab="assist">云端辅助</button>
+              ><button data-tab="visual">画面动效</button><button data-tab="captions">字幕校对</button
+              ><button data-tab="assist">云端辅助</button>
             </div>
             <section id="sound">
               <div class="row stretch">
@@ -100,7 +124,9 @@
                   BPM</label
                 >
               </div>
-              <label class="switch" id="referenceRow"><input id="reference" type="checkbox" /> 参考原声的节奏与音色</label>
+              <label class="switch" id="referenceRow"
+                ><input id="reference" type="checkbox" /> 参考原声的节奏与音色</label
+              >
               <p id="tempoNote" class="subtle"></p>
               <div id="levels"></div>
               <label class="switch"><input id="duck" type="checkbox" /> 原声响起时压低配乐</label>
@@ -128,6 +154,72 @@
               <div class="slot" id="drumFile"></div>
               <div class="slot" id="vocalFile"></div>
               <p class="subtle">参考轨只控制画面，不会重复混进成片。请从视频起点对齐，过长的部分会截去。</p>
+            </section>
+            <section id="captions" hidden aria-label="字幕校对">
+              <div class="row captionTools">
+                <button id="importCaptions">导入字幕</button>
+                <input id="captionFile" type="file" accept=".srt,.vtt,.lrc" hidden />
+                <button id="localAsr" disabled>本机转写</button>
+                <span class="spacer"></span>
+                <button id="addCaption" class="quiet">＋ 在此加句</button>
+              </div>
+              <p id="captionHelp">可导入 SRT、LRC 或 VTT，也可以先定位画面，再手动加句。</p>
+              <div id="captionProposal" hidden>
+                <p id="proposalInfo"></p>
+                <div class="row">
+                  <button id="applyProposal">载入校对</button
+                  ><button id="discardProposal" class="quiet">取消</button>
+                </div>
+              </div>
+              <div id="captionOptions" hidden>
+                <div class="row">
+                  <label class="switch"><input id="burnText" type="checkbox" /> 写入成片</label>
+                  <select id="captionStyle" aria-label="字幕样式">
+                    <option value="plain">白字描边</option>
+                    <option value="box">深色衬底</option>
+                  </select>
+                  <select id="captionPosition" aria-label="字幕位置">
+                    <option value="bottom">下方</option>
+                    <option value="top">上方</option>
+                  </select>
+                </div>
+              </div>
+              <div id="captionList" aria-label="逐句定位"></div>
+              <form id="lineForm" hidden>
+                <div class="row captionTime">
+                  <label>开始 <input id="captionStart" type="number" step=".001" min="0" required /></label>
+                  <label>结束 <input id="captionEnd" type="number" step=".001" min="0" required /></label>
+                  <button id="listenLine" type="button">听本句</button>
+                </div>
+                <textarea
+                  id="captionText"
+                  rows="2"
+                  required
+                  aria-label="本句字幕"
+                  placeholder="输入本句字幕，最多两行"
+                ></textarea>
+                <div class="row">
+                  <button id="splitLine" type="button" title="将播放头移到本句中间，在文字处放置光标">
+                    按播放头拆分
+                  </button>
+                  <button id="mergeLine" type="button">合并下句</button>
+                  <button id="removeLine" class="quiet" type="button">删除</button>
+                  <span class="spacer"></span
+                  ><button id="cancelLine" class="quiet" type="button">取消</button>
+                  <button id="saveLine" class="primary" type="submit">保存本句</button>
+                </div>
+              </form>
+              <p id="captionFeedback" role="status"></p>
+              <div id="captionFiles" class="row" hidden>
+                <span id="captionCount"></span><button id="proofOpen" class="quiet">按原稿改字</button
+                ><span class="spacer"></span>
+                <select id="captionFormat" aria-label="字幕文件格式">
+                  <option value="srt">SRT</option>
+                  <option value="lrc">LRC</option>
+                  <option value="vtt">VTT</option>
+                  <option value="txt">TXT</option></select
+                ><button id="saveCaptions" class="quiet">下载字幕</button>
+              </div>
             </section>
             <section id="assist" hidden>
               <div class="row assistTitle">
@@ -168,6 +260,10 @@
               <div id="points"></div>
               <div id="needle"></div>
             </div>
+          </div>
+          <div id="captionRail" hidden>
+            <span>字幕</span>
+            <div id="captionMarks"></div>
           </div>
           <div class="row actions">
             <select id="kind" aria-label="新音效种类"></select>

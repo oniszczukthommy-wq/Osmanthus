@@ -188,7 +188,7 @@ def _curves(controls, count):
     return curves
 
 
-def _transcode(source, size, curves, encode):
+def _transcode(source, size, curves, encode, painter=None):
     # Stream only a single frame at a time. A watchdog covers both blocking
     # reads/writes and process waits, including failure of the other pipe.
     width, height = size
@@ -217,13 +217,19 @@ def _transcode(source, size, curves, encode):
                                stderr=subprocess.DEVNULL)
         processes.append(enc)
         timer.start()
-        for scale, gain in zip(zoom, brightness):
+        for frame, (scale, gain) in enumerate(zip(zoom, brightness)):
             data = dec.stdout.read(nbytes)
             if len(data) != nbytes:
                 raise ValueError('预览帧不足，请重新导入视频')
-            if scale != 1 or gain != 1:
+            overlay = painter.overlay(frame) if painter else None
+            if scale != 1 or gain != 1 or overlay:
                 image = Image.frombytes('RGB', size, data)
-                data = process_frame(image, scale, gain).tobytes()
+                if scale != 1 or gain != 1:
+                    image = process_frame(image, scale, gain)
+                if overlay:
+                    strip, position = overlay
+                    image.paste(strip, position, strip)
+                data = image.tobytes()
             enc.stdin.write(data)
         enc.stdin.close()
         if dec.wait() or enc.wait():
@@ -245,7 +251,7 @@ def _transcode(source, size, curves, encode):
             raise ValueError('视频渲染超时，请缩短片段再试')
 
 
-def render(folder, mix_path, controls, output, duration):
+def render(folder, mix_path, controls, output, duration, *, captions=None):
     """Mux only the chosen mix, without adding the source audio a second time."""
     duration = _duration(duration)
     count = math.ceil(duration * _FPS)
@@ -261,7 +267,11 @@ def render(folder, mix_path, controls, output, duration):
     if output.resolve() in {source, mix, source.parent / 'original.wav'}:
         raise ValueError('导出路径不能覆盖输入媒体')
     output.parent.mkdir(parents=True, exist_ok=True)
-    reuse = preview_count == count and all(np.all(c == 1) for c in curves)
+    painter = None
+    if captions and captions.get('rows'):
+        from score_captions import Painter
+        painter = Painter(size, captions, _FPS)
+    reuse = painter is None and preview_count == count and all(np.all(c == 1) for c in curves)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix='.render-') as tmp:
         target = Path(tmp) / 'video.mp4'
         video_input = (_input(source) if reuse else
@@ -274,7 +284,7 @@ def render(folder, mix_path, controls, output, duration):
         if reuse:
             _run(encode, '无法合成视频，请检查混音文件与磁盘空间')
         else:
-            _transcode(source, size, curves, encode)
+            _transcode(source, size, curves, encode, painter)
         check = probe(target)
         if not check['has_audio'] or abs(check['duration'] - duration) > 1 / _FPS + .001:
             raise ValueError('视频或混音输出不完整')

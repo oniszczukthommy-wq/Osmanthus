@@ -6,6 +6,21 @@ import {spawn,spawnSync} from 'node:child_process';
 
 export const CANVAS_AUDIO_LIMITS=Object.freeze({seconds:60,minSeconds:.2,assetBytes:16_000_000,segments:400,textChars:20000,recordBytes:256_000});
 export const CANVAS_ASR_ENGINE='faster-whisper-base-1.2.1-cpu-int8';
+const SMALL_ENGINE='faster-whisper-small-1.2.1-cpu-int8';
+export function canvasAsrEngine(variant='base'){
+ return variant==='base'?CANVAS_ASR_ENGINE:variant==='small'?SMALL_ENGINE:null;
+}
+// Check the official Systran small config and binary size without hashing a
+// half-gigabyte model for each capability lookup. Older base installs remain valid.
+function matchesVariant(modelPath,variant){
+ try{
+  const config=path.join(modelPath,'config.json');
+  if(fs.statSync(config).size>65536)return false;
+  const smallConfig=hash(fs.readFileSync(config))==='b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828';
+  const smallSize=fs.statSync(path.join(modelPath,'model.bin')).size===483546902;
+  return variant==='small'?smallConfig&&smallSize:variant==='base'&&!smallConfig&&!smallSize;
+ }catch{return false;}
+}
 const SCHEMA='osmanthus-canvas-audio-v1';
 const SPEECH_ROOT=fileURLToPath(new URL('./models/whisper-base/',import.meta.url));
 const DEFAULT_PYTHON=fileURLToPath(new URL('./.venv/bin/python',import.meta.url));
@@ -23,6 +38,9 @@ const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const fingerprint=value=>hash(canonical(value));
 const problem=(message,status=400)=>Object.assign(new Error(message),{status,canvasAudioError:true});
 const content=input=>{const{request_id,...rest}=input;return rest;};
+// Omission identifies original base records. Extraction is independent of ASR.
+const engineFields=(input,engine)=>input.mode==='transcribe'&&engine!==CANVAS_ASR_ENGINE?{asrEngine:engine}:{};
+const jobSignature=(input,source,engine)=>fingerprint({input:content(input),source,...engineFields(input,engine)});
 const localEnv=()=>({...process.env,PYTHONDONTWRITEBYTECODE:'1',HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',HF_DATASETS_OFFLINE:'1',OMP_NUM_THREADS:'2',OPENBLAS_NUM_THREADS:'1',TOKENIZERS_PARALLELISM:'false'});
 function keys(value,allowed,label){if(!value||typeof value!=='object'||Array.isArray(value)||Reflect.ownKeys(value).some(key=>typeof key!=='string'||!allowed.includes(key)))throw problem(`${label}包含不支持的字段`);}
 function finite(value,label,min=0,max=Infinity){if(!Number.isFinite(value)||value<min||value>max)throw problem(`${label}需要有效的范围内数字`);return Number(value.toFixed(6));}
@@ -43,15 +61,15 @@ function fileHash(file,maxBytes=CANVAS_AUDIO_LIMITS.assetBytes){
 }
 function mediaDuration(info,audio){for(const value of [audio?.duration,info?.format?.duration]){const duration=Number(value);if(Number.isFinite(duration)&&duration>0)return duration;}return 0;}
 function cleanText(value,max,label){if(typeof value!=='string'||!value.trim()||value.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value))throw problem(`${label}为空、过长或含无效字符`,502);return value.trim();}
-function normalizeTranscript(raw,duration){
+function normalizeTranscript(raw,duration,engine){
  keys(raw,['status','text','segments','language','language_probability','duration','engine'],'转写结果');
- if(raw.status!=='ready'||raw.engine!==CANVAS_ASR_ENGINE||typeof raw.language!=='string'||!/^[a-z]{2,3}$/.test(raw.language)||!Number.isFinite(raw.language_probability)||raw.language_probability<0||raw.language_probability>1||!Number.isFinite(raw.duration)||Math.abs(raw.duration-duration)>.1)throw problem('本地转写结果未通过模型或时长校验',502);
+ if(raw.status!=='ready'||raw.engine!==engine||typeof raw.language!=='string'||!/^[a-z]{2,3}$/.test(raw.language)||!Number.isFinite(raw.language_probability)||raw.language_probability<0||raw.language_probability>1||!Number.isFinite(raw.duration)||Math.abs(raw.duration-duration)>.1)throw problem('本地转写结果未通过模型或时长校验',502);
  if(!Array.isArray(raw.segments)||!raw.segments.length||raw.segments.length>CANVAS_AUDIO_LIMITS.segments)throw problem('未识别到可用语音，或转写分段超过400条；请缩短选段后重试',422);
  let previous=-1,chars=0;
  const segments=raw.segments.map(segment=>{keys(segment,['start','end','text'],'字幕分段');if(!Number.isFinite(segment.start)||!Number.isFinite(segment.end)||segment.start<0||segment.end<=segment.start||segment.end>duration+.1||segment.start<previous||segment.start>=duration)throw problem('本地转写时间戳超出音频选段或顺序无效',502);previous=segment.start;const text=cleanText(segment.text,2000,'字幕分段');chars+=text.length;return{start:Number(segment.start.toFixed(6)),end:Number(Math.min(segment.end,duration).toFixed(6)),text};});
  const text=cleanText(raw.text,CANVAS_AUDIO_LIMITS.textChars,'转写文字');
  if(chars>CANVAS_AUDIO_LIMITS.textChars||text.replace(/\s/g,'')!==segments.map(segment=>segment.text).join('').replace(/\s/g,''))throw problem('本地转写正文与分段不一致，或超过20000字',502);
- return{text,segments,language:raw.language,language_probability:raw.language_probability,duration,engine:CANVAS_ASR_ENGINE,review_required:true,accuracy:'unverified-asr',segment_time_base:'extracted-audio'};
+ return{text,segments,language:raw.language,language_probability:raw.language_probability,duration,engine,review_required:true,accuracy:'unverified-asr',segment_time_base:'extracted-audio'};
 }
 
 /** Trusted resolveAsset(id) returns {file}, including the existing material-store
@@ -60,28 +78,32 @@ function normalizeTranscript(raw,duration){
  * Optional executor paths/workerRunner are trusted server configuration only.
  * extract/transcribe await a durable ready/failed job; rejected inputs throw.
  */
-export function createCanvasAudioTools({data,ffmpeg,probe,resolveAsset,python=process.env.MV_ASR_PYTHON||DEFAULT_PYTHON,modelPath=process.env.MV_ASR_MODEL||DEFAULT_MODEL,workerPath=process.env.MV_ASR_WORKER||DEFAULT_WORKER,workerRunner}={}){
+export function createCanvasAudioTools({data,ffmpeg,probe,resolveAsset,python=process.env.MV_ASR_PYTHON||DEFAULT_PYTHON,modelPath=process.env.MV_ASR_MODEL||DEFAULT_MODEL,variant=process.env.MV_ASR_VARIANT||'base',workerPath=process.env.MV_ASR_WORKER||DEFAULT_WORKER,workerRunner}={}){
  if(typeof data!=='string'||!data||typeof ffmpeg!=='string'||!ffmpeg||typeof probe!=='function'||typeof resolveAsset!=='function'||typeof python!=='string'||typeof modelPath!=='string'||typeof workerPath!=='string'||(workerRunner!==undefined&&typeof workerRunner!=='function'))throw new TypeError('本地音频工具需要data、ffmpeg、probe与resolveAsset');
  const root=path.resolve(data,'canvas-audio');fs.mkdirSync(root,{recursive:true});const rootStat=fs.lstatSync(root);if(!rootStat.isDirectory()||rootStat.isSymbolicLink())throw problem('音频工具目录不能是符号链接',500);
+ const engine=canvasAsrEngine(variant);
  const working=new Map(),contentWorking=new Map();
  function assertRoot(){const stat=fs.lstatSync(root);if(!stat.isDirectory()||stat.isSymbolicLink()||stat.dev!==rootStat.dev||stat.ino!==rootStat.ino)throw problem('音频工具目录已改变，请重新启动服务',409);}
  function directory(id){if(!UUID.test(id||''))throw problem('音频任务标识无效');return path.join(root,id);}
  function assertDirectory(id){assertRoot();const dir=directory(id),stat=fs.lstatSync(dir);if(!stat.isDirectory()||stat.isSymbolicLink())throw problem('音频任务目录无效',409);return dir;}
  function capabilities(){
-  const present=file=>{try{return fs.statSync(file).isFile();}catch{return false;}},pythonPresent=present(python),modelPresent=['model.bin','config.json','tokenizer.json','vocabulary.txt'].every(name=>present(path.join(modelPath,name))),workerPresent=present(workerPath),extractAvailable=present(ffmpeg);
+  const present=file=>{try{return fs.statSync(file).isFile();}catch{return false;}},pythonPresent=present(python),modelPresent=['model.bin','config.json','tokenizer.json','vocabulary.txt'].every(name=>present(path.join(modelPath,name)))&&matchesVariant(modelPath,variant),workerPresent=present(workerPath),extractAvailable=present(ffmpeg);
   let modulePresent=false;if(pythonPresent){const check=spawnSync(python,['-B','-c',"import importlib.util; print('yes' if importlib.util.find_spec('faster_whisper') else 'no')"],{encoding:'utf8',timeout:3000,maxBuffer:1000,env:localEnv()});modulePresent=check.status===0&&check.stdout.trim()==='yes';}
-  const transcribeAvailable=extractAvailable&&(!!workerRunner||(pythonPresent&&modelPresent&&workerPresent&&modulePresent));
-  return{engine:CANVAS_ASR_ENGINE,provider:'local-whisper',localOnly:true,downloadsAllowed:false,pythonPresent,modelPresent,workerPresent,modulePresent,extractAvailable,transcribeAvailable,available:transcribeAvailable,limits:clone(CANVAS_AUDIO_LIMITS)};
+  const transcribeAvailable=!!engine&&extractAvailable&&(!!workerRunner||(pythonPresent&&modelPresent&&workerPresent&&modulePresent));
+  return{engine,provider:'local-whisper',localOnly:true,downloadsAllowed:false,pythonPresent,modelPresent,workerPresent,modulePresent,extractAvailable,transcribeAvailable,available:transcribeAvailable,limits:clone(CANVAS_AUDIO_LIMITS)};
  }
  function read(id){
   assertRoot();const dir=directory(id),target=path.join(dir,'job.json');let stat;try{assertDirectory(id);stat=fs.lstatSync(target);}catch(cause){if(cause.code==='ENOENT')return null;throw cause;}
   if(!stat.isFile()||stat.isSymbolicLink()||stat.size>CANVAS_AUDIO_LIMITS.recordBytes)throw problem('音频任务记录无效',409);
   let job,fd;try{fd=fs.openSync(target,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));const opened=fs.fstatSync(fd);if(opened.ino!==stat.ino||opened.dev!==stat.dev)throw Error();job=JSON.parse(fs.readFileSync(fd,'utf8'));}catch{throw problem('音频任务记录损坏',409);}finally{if(fd!==undefined)fs.closeSync(fd);}
   try{
-   const input=normalizedStored(job.input);if(canonical(input)!==canonical(job.input)||job.schema!==SCHEMA||job.id!==id||job.id!==input.request_id||job.project_id!==input.project_id||!['pending','extracting','transcribing','ready','failed'].includes(job.status)||job.inputHash!==fingerprint(content(input))||!SHA.test(job.source?.sha256||'')||!Number.isInteger(job.source.bytes)||job.source.bytes<1||job.source.bytes>CANVAS_AUDIO_LIMITS.assetBytes||!Number.isFinite(job.source.duration)||job.source.duration<=0||job.signature!==fingerprint({input:content(input),source:job.source}))throw Error();
+   const input=normalizedStored(job.input);
+   if(job.asrEngine!==undefined&&(input.mode!=='transcribe'||job.asrEngine!==SMALL_ENGINE))throw Error();
+   const recordedEngine=job.asrEngine??CANVAS_ASR_ENGINE;
+   if(canonical(input)!==canonical(job.input)||job.schema!==SCHEMA||job.id!==id||job.id!==input.request_id||job.project_id!==input.project_id||!['pending','extracting','transcribing','ready','failed'].includes(job.status)||job.inputHash!==fingerprint(content(input))||!SHA.test(job.source?.sha256||'')||!Number.isInteger(job.source.bytes)||job.source.bytes<1||job.source.bytes>CANVAS_AUDIO_LIMITS.assetBytes||!Number.isFinite(job.source.duration)||job.source.duration<=0||job.signature!==jobSignature(input,job.source,recordedEngine))throw Error();
    const range=job.selection;if(range.start!==input.start||!Number.isFinite(range.end)||!Number.isFinite(range.duration)||range.duration<CANVAS_AUDIO_LIMITS.minSeconds-.000001||range.duration>CANVAS_AUDIO_LIMITS.seconds+.000001||Math.abs(range.end-range.start-range.duration)>.000001||range.end>job.source.duration+.05||(input.end!==null&&range.end!==input.end))throw Error();
    if(job.audio){const a=job.audio;if(a.url!==`/files/canvas-audio/${id}/audio.wav`||!SHA.test(a.sha256||'')||!Number.isFinite(a.duration)||a.duration<CANVAS_AUDIO_LIMITS.minSeconds-.01||Math.abs(a.duration-range.duration)>.1||a.codec!=='pcm_s16le'||a.sampleRate!==16000||a.channels!==1||a.bits!==16)throw Error();}
-   if(job.status==='ready'){if(!job.audio)throw Error();if(input.mode==='transcribe'){const t=job.transcript;if(canonical(normalizeTranscript({status:'ready',text:t.text,segments:t.segments,language:t.language,language_probability:t.language_probability,duration:t.duration,engine:t.engine},job.audio.duration))!==canonical(t))throw Error();}else if(job.transcript)throw Error();}
+   if(job.status==='ready'){if(!job.audio)throw Error();if(input.mode==='transcribe'){const t=job.transcript;if(canonical(normalizeTranscript({status:'ready',text:t.text,segments:t.segments,language:t.language,language_probability:t.language_probability,duration:t.duration,engine:t.engine},job.audio.duration,recordedEngine))!==canonical(t))throw Error();}else if(job.transcript)throw Error();}
    return job;
   }catch{throw problem('音频任务未通过完整性校验',409);}
  }
@@ -115,10 +137,10 @@ export function createCanvasAudioTools({data,ffmpeg,probe,resolveAsset,python=pr
  });}
  async function transcribeAudio(job,dir){
   job.status='transcribing';job.message='正在使用本机Whisper模型识别语音，结果需要校对';job.updatedAt=new Date().toISOString();save(job);
-  const contract={audioFile:path.join(dir,'audio.wav'),outputFile:path.join(dir,'transcription.json'),python,modelPath,workerPath,language:job.input.language,lockPath:path.join(root,'inference.lock'),maxSeconds:CANVAS_AUDIO_LIMITS.seconds,maxBytes:CANVAS_AUDIO_LIMITS.assetBytes};
-  let result;if(workerRunner)result=await workerRunner(contract);else{await execute(python,['-B',workerPath,'--audio',contract.audioFile,'--output',contract.outputFile,'--model',modelPath,'--language',job.input.language,'--lock',contract.lockPath],dir,'本地语音模型');let fd;try{const stat=fs.lstatSync(contract.outputFile);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>CANVAS_AUDIO_LIMITS.recordBytes)throw Error();fd=fs.openSync(contract.outputFile,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));result=JSON.parse(fs.readFileSync(fd,'utf8'));}catch{throw problem('本地语音模型没有返回可校验的转写结果',502);}finally{if(fd!==undefined)fs.closeSync(fd);}}
+  const contract={audioFile:path.join(dir,'audio.wav'),outputFile:path.join(dir,'transcription.json'),python,modelPath,workerPath,engine,variant,language:job.input.language,lockPath:path.join(root,'inference.lock'),maxSeconds:CANVAS_AUDIO_LIMITS.seconds,maxBytes:CANVAS_AUDIO_LIMITS.assetBytes};
+  let result;if(workerRunner)result=await workerRunner(contract);else{await execute(python,['-B',workerPath,'--audio',contract.audioFile,'--output',contract.outputFile,'--model',modelPath,...(variant==='small'?['--variant','small']:[]),'--language',job.input.language,'--lock',contract.lockPath],dir,'本地语音模型');let fd;try{const stat=fs.lstatSync(contract.outputFile);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>CANVAS_AUDIO_LIMITS.recordBytes)throw Error();fd=fs.openSync(contract.outputFile,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));result=JSON.parse(fs.readFileSync(fd,'utf8'));}catch{throw problem('本地语音模型没有返回可校验的转写结果',502);}finally{if(fd!==undefined)fs.closeSync(fd);}}
   if(result?.status==='empty')throw problem('该选段未识别到清晰语音；可以调整选段或手动填写字幕',422);
-  return normalizeTranscript(result,job.audio.duration);
+  return normalizeTranscript(result,job.audio.duration,engine);
  }
  async function prepare(job,resolved,previous){
   const dir=assertDirectory(job.id);
@@ -135,12 +157,12 @@ export function createCanvasAudioTools({data,ffmpeg,probe,resolveAsset,python=pr
   job.status='ready';job.message=job.input.mode==='transcribe'?'本机语音转写完成，字幕可编辑，请逐句校对':'已提取本地WAV音轨，可下载或加入素材';job.updatedAt=new Date().toISOString();save(job);return publicJob(job,!!previous);
  }
  async function perform(input,inputHash){
-  const resolved=await resolveInput(input),signature=fingerprint({input:content(input),source:resolved.source});
+  const resolved=await resolveInput(input),signature=jobSignature(input,resolved.source,engine);
   if(contentWorking.has(signature))await contentWorking.get(signature);
   const previous=fs.readdirSync(root).filter(name=>UUID.test(name)).map(read).find(job=>job?.status==='ready'&&job.signature===signature);
   if(input.mode==='transcribe'&&!previous&&!capabilities().transcribeAvailable)throw problem('本机Whisper模型或Python环境不可用；未下载或调用远程服务',503);
   const dir=directory(input.request_id);try{assertRoot();fs.mkdirSync(dir);}catch(cause){if(cause.code==='EEXIST')throw problem('该音频请求已登记，请读取原任务',409);throw cause;}
-  const now=new Date().toISOString(),job={schema:SCHEMA,id:input.request_id,project_id:input.project_id,inputHash,signature,input,source:resolved.source,selection:resolved.selection,status:'pending',createdAt:now,updatedAt:now,message:'音频任务已保存，准备本地处理'};save(job);
+  const now=new Date().toISOString(),job={schema:SCHEMA,id:input.request_id,project_id:input.project_id,inputHash,signature,input,...engineFields(input,engine),source:resolved.source,selection:resolved.selection,status:'pending',createdAt:now,updatedAt:now,message:'音频任务已保存，准备本地处理'};save(job);
   const task=(async()=>{try{return await prepare(job,resolved,previous);}catch(cause){job.status='failed';job.error=cause.canvasAudioError?cause.message.slice(0,240):'本地音频处理未完成，请保留原素材并用新请求重试';job.message='音频处理未完成，原始素材保持不变';job.updatedAt=new Date().toISOString();save(job);return publicJob(job);}})();contentWorking.set(signature,task);
   try{return await task;}finally{if(contentWorking.get(signature)===task)contentWorking.delete(signature);}
  }

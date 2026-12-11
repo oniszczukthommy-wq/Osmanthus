@@ -118,7 +118,7 @@ test('opt-in and service-specific keys are required, and global model disable wi
     { MV_SCORE_ASSIST: '1', ARK_API_KEY: 'unrelated', DASHSCOPE_API_KEY: 'unrelated' },
   ]) {
     const api = f.make({ environment });
-    assert.deepEqual(api.capabilities(), { ark: false, ali: false, asr: false });
+    assert.deepEqual(api.capabilities(), { ark: false, ali: false, asr: false, localAsr: false });
     await assert.rejects(api.submit(f.request), { status: 503 });
     await assert.rejects(api.submit({ ...f.request, ...transcript }), { status: 503 });
   }
@@ -126,11 +126,13 @@ test('opt-in and service-specific keys are required, and global model disable wi
     ark: false,
     ali: true,
     asr: true,
+    localAsr: false,
   });
   assert.deepEqual(f.make({ environment: { ...enabled, MV_SCORE_BAILIAN_KEY: '' } }).capabilities(), {
     ark: true,
     ali: false,
     asr: false,
+    localAsr: false,
   });
   assert.equal(f.frames.length + f.audio.length + f.calls.length + f.usage.status().usedTotal, 0);
 });
