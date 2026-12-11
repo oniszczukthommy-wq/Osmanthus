@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -74,6 +75,44 @@ class RefineStoreTests(unittest.TestCase):
 
     def tearDown(self):
         self.network.assert_not_called()
+
+    @needs_encoder
+    def test_untagged_frame_count_does_not_append_undecoded_mp3_tail(self):
+        # Without a Xing frame index the MP3 length can include metadata.
+        # The last read is shorter than the advertised frame count.
+        mp3 = subprocess.check_output(
+            [
+                str(FFMPEG),
+                '-v',
+                'error',
+                '-i',
+                'pipe:0',
+                '-metadata',
+                'comment=' + 'A' * 5450,
+                '-ar',
+                '44100',
+                '-ac',
+                '2',
+                '-c:a',
+                'libmp3lame',
+                '-b:a',
+                '320k',
+                '-write_xing',
+                '0',
+                '-f',
+                'mp3',
+                'pipe:1',
+            ],
+            input=tone(6.5),
+        )
+        expected, rate = sf.read(io.BytesIO(mp3), dtype='float32')
+        key = self.store.create(mp3, 'no-frame-index.mp3')
+        state = self.store.read(key)
+        actual, output_rate = sf.read(self.store.audio(state), dtype='float32')
+        self.assertEqual(output_rate, rate)
+        self.assertEqual(actual.shape, expected.shape)
+        np.testing.assert_allclose(actual, expected, atol=1e-6)
+        self.assertEqual(state['duration'], round(len(expected) / rate, 4))
 
     def request(self, suffix, data=None, headers=None):
         raw = data if isinstance(data, bytes) else json.dumps(data).encode()

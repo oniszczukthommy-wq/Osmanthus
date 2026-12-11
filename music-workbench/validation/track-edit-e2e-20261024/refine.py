@@ -231,10 +231,20 @@ class Refine:
                         sf.SoundFile(reader) as src,
                         sf.SoundFile(path, 'w', src.samplerate, src.channels, subtype='FLOAT') as dst,
                     ):
-                        for block in src.blocks(blocksize=65536, dtype='float32'):
+                        # Some MP3s have no frame index. libsndfile estimates
+                        # their size including metadata, and blocks() can emit
+                        # stale buffer contents past EOF. Write decoded frames only.
+                        while True:
+                            block = src.read(65536, dtype='float32', always_2d=True)
+                            if not len(block):
+                                break
+                            if dst.tell() + len(block) > src.samplerate * 1200:
+                                raise ValueError('歌曲时长不能超过 20 分钟')
                             if not np.isfinite(block).all():
                                 raise ValueError('音频含无效采样')
                             dst.write(block)
+                            if len(block) < 65536:
+                                break
                 duration = wav_info(path)
                 from refine_structure import suggest, parse_lrc
 
