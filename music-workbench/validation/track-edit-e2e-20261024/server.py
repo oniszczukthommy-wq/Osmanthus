@@ -386,6 +386,7 @@ def assistant(body):
 
 from refine import Refine, handle as handle_refine
 from workshop import handle as handle_workshop
+from soundtrack import Soundtracks, handle as handle_soundtrack
 
 
 def refine_source(key):
@@ -398,6 +399,7 @@ def refine_source(key):
 
 
 REFINE = Refine(ROOT, refine_source, MV_HANDOFFS)
+SOUNDTRACKS = Soundtracks(ROOT, REFINE, MV_PORT)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -450,6 +452,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         from workshop import ASSETS as WORKSHOP_ASSETS
         path=unquote(urlparse(self.path).path)
+        if path in ('/soundtrack','/soundtrack.js','/soundtrack.css','/api/soundtracks') or path.startswith('/api/soundtracks/'):
+            return handle_soundtrack(self,SOUNDTRACKS,path)
         if path in WORKSHOP_ASSETS or path.startswith('/api/workshop/'):
             return handle_workshop(self, REFINE, path, parse_qs(urlparse(self.path).query))
         if path in ('/refine','/refine.css','/refine.js','/refine-mv.js') or path=='/api/refine' or path.startswith('/api/refine/'):
@@ -641,6 +645,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global PROJECT
+        if urlparse(self.path).path.startswith('/api/soundtracks/'):
+            return handle_soundtrack(self,SOUNDTRACKS,unquote(urlparse(self.path).path),True)
         if urlparse(self.path).path.startswith('/api/workshop/'):
             return handle_workshop(self, REFINE, unquote(urlparse(self.path).path), parse_qs(urlparse(self.path).query), True)
         if urlparse(self.path).path.startswith('/api/refine/'):

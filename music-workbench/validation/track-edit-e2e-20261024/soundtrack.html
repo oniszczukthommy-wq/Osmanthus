@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>分轨与音效 · 桂花</title>
+    <link rel="stylesheet" href="/soundtrack.css" />
+    <script defer src="/soundtrack.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="back" href="/"
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>桂花</a
+        >
+        <span class="divide"></span><strong>分轨与音效</strong>
+        <div class="spacer"></div>
+        <a href="/video-scoring" class="subtle" id="cloudLink">视频配乐</a>
+        <select id="library" aria-label="打开本机配乐项目">
+          <option value="">最近项目</option>
+        </select>
+        <button id="import">导入视频</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <dialog id="conflict" aria-labelledby="conflictTitle">
+        <h2 id="conflictTitle">另一页保存了新版本</h2>
+        <p>可以把本页的音轨和时间轴另存为副本，原项目保持最新版本。直接载入新版会放弃本页未保存的修改。</p>
+        <div class="row">
+          <button id="reloadLatest">放弃本页修改并载入新版</button>
+          <button id="saveCopy" class="primary">另存副本</button>
+        </div>
+        <p id="conflictError" role="alert" hidden></p>
+      </dialog>
+      <section id="empty" hidden>
+        <div class="emptyState">
+          <svg viewBox="0 0 66 48" aria-hidden="true">
+            <path d="M5 24v4m7-13v20m7-26v32m7-28v24m7-17v9m7-22v36m7-28v20m7-24v27m7-16v5" />
+          </svg>
+          <h1>让声音跟上画面</h1>
+          <p>拖入视频，从原声和镜头变化中找节拍。先听本地配乐，再给动作加上声音。</p>
+          <button class="primary" id="pickFirst">选择一段视频</button>
+          <small>MP4、MOV 或 WebM，最长 60 秒，最大 80 MB<br />本机导出 30 帧每秒，长边最多 1280 像素</small>
+        </div>
+      </section>
+      <div id="editor" hidden>
+        <div class="row heading">
+          <h1 id="title"></h1>
+          <span id="facts"></span>
+          <div class="spacer"></div>
+          <span id="saved" role="status"></span><button id="undo" title="撤回上一次修改">撤销</button>
+          <button id="export" class="primary">导出成片与分轨</button>
+        </div>
+        <div class="stage">
+          <section class="player" aria-label="同步预览">
+            <div id="viewer">
+              <div id="crop"><video id="movie" playsinline muted preload="auto"></video></div>
+              <button class="ghost" id="bypass" aria-pressed="false">对比原片</button>
+            </div>
+            <div class="row transport">
+              <button id="play" aria-label="播放">▶</button><output id="clock">0:00.00</output>
+              <input type="range" id="seek" aria-label="视频播放位置" min="0" max="1" step=".001" /><span
+                id="length"
+              ></span>
+              <button id="loop" aria-label="循环播放" aria-pressed="false" title="循环播放">
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 11V9a4 4 0 0 1 4-4h11m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H5m3 3-3-3 3-3" />
+                </svg>
+              </button>
+            </div>
+          </section>
+          <aside>
+            <div class="tabs">
+              <button data-tab="sound" class="chosen">配乐与音量</button
+              ><button data-tab="visual">画面动效</button>
+            </div>
+            <section id="sound">
+              <div class="row stretch">
+                <label for="style">配乐</label
+                ><select id="style">
+                  <option value="warm">暖调钢琴</option>
+                  <option value="pulse">律动电子</option>
+                  <option value="calm">舒缓铺底</option>
+                  <option value="import" disabled>导入的音乐</option>
+                  <option value="none">不加配乐</option>
+                </select>
+                <label class="tempo"
+                  ><input id="bpm" type="number" min="30" max="240" step=".1" aria-label="配乐速度" />
+                  BPM</label
+                >
+              </div>
+              <p id="tempoNote" class="subtle"></p>
+              <div id="levels"></div>
+              <label class="switch"><input id="duck" type="checkbox" /> 原声响起时压低配乐</label>
+              <div id="musicFile" class="slot"></div>
+              <details id="songChoice">
+                <summary>从桂花歌曲导入</summary>
+                <p>有分轨的歌曲会同时载入可听鼓轨和人声轨。画面从下方设置的音乐位置开始响应。</p>
+                <select id="song" aria-label="桂花歌曲"></select>
+                <div class="row">
+                  <label>音乐起点 <input id="offset" type="number" min="0" value="0" step=".1" /> 秒</label>
+                  <button id="bringSong">载入歌曲</button>
+                </div>
+              </details>
+            </section>
+            <section id="visual" hidden>
+              <div class="modes" aria-label="画面响应方式">
+                <button data-mode="off">关闭</button><button data-mode="mix">整曲音量</button
+                ><button data-mode="stems">分轨驱动</button>
+              </div>
+              <p id="motionNote"></p>
+              <div id="motionLevels"></div>
+              <label class="switch"
+                ><input id="reduced" type="checkbox" /> 低动效，关闭缩放并限制亮度变化</label
+              >
+              <div class="slot" id="drumFile"></div>
+              <div class="slot" id="vocalFile"></div>
+              <p class="subtle">参考轨只控制画面，不会重复混进成片。请从视频起点对齐，过长的部分会截去。</p>
+            </section>
+          </aside>
+        </div>
+        <section class="deck">
+          <div class="row">
+            <h2>声音时间线</h2>
+            <span class="subtle" id="summary"></span>
+            <div class="spacer"></div>
+            <label class="switch"><input id="snap" type="checkbox" /> 吸附节拍</label
+            ><button id="restore" class="quiet">恢复建议</button>
+          </div>
+          <div id="ruler">
+            <div class="legend"><span>原声</span><span>配乐</span><span>音效</span></div>
+            <div class="rail" id="rail">
+              <canvas id="wave" aria-label="三条音轨，点按定位"></canvas>
+              <div id="points"></div>
+              <div id="needle"></div>
+            </div>
+          </div>
+          <div class="row actions">
+            <select id="kind" aria-label="新音效种类"></select>
+            <button id="sample" class="quiet">试听单声</button>
+            <button id="add">＋ 在此添加</button><button id="uploadFx" class="quiet">导入音效</button>
+            <div class="spacer"></div>
+            <span class="subtle">拖动金色标记可移动音效</span>
+          </div>
+          <div id="events"></div>
+          <p id="cueNote">画面切换、局部动作与原声起音用于建议落点。音效类型可自行替换。</p>
+        </section>
+        <section id="exports" hidden>
+          <h2>已导出</h2>
+          <div id="versions"></div>
+        </section>
+      </div>
+      <p id="notice" role="alert" hidden></p>
+    </main>
+    <audio id="mix" preload="auto"></audio><audio id="listen" preload="none"></audio>
+    <input type="file" hidden id="videoFile" accept=".mp4,.mov,.webm" />
+    <input type="file" hidden id="audioFile" accept=".mp3,.flac,.wav,.m4a,.aac" />
+  </body>
+</html>

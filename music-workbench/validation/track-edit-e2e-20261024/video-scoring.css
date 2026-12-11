@@ -46,3 +46,6 @@ textarea::placeholder{color:#80808a}textarea:disabled{opacity:.72}
 #cues time{font:12px/1.4 ui-monospace,monospace;white-space:nowrap;color:#afa8d6}
 #gain{width:72px;accent-color:#c9c2e7}#movie{display:inline-block;color:#d8d1ff;font-weight:600;margin:8px 0}
 @media(max-width:780px){main{padding-top:26px}.work{grid-template-columns:1fr}.bar-inner{min-height:58px}.lead{margin-bottom:18px}.panel{padding:18px}}
+.local-score{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-block:1px solid #323238;padding:15px 0;margin:-10px 0 24px;font-size:14px;color:#aaaab3}
+.local-score a{font-weight:600;color:#d8d1ff}
+.local-score a:hover{text-decoration:underline}

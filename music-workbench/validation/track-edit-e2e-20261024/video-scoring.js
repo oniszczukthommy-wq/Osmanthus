@@ -71,6 +71,7 @@ const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'
 const upload = (blob, name) => request('/mv/api/materials',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(name)},body:blob});
 function drawMaterial() {
   const material = project.material;
+  el('local-score').textContent=material?'用当前视频编辑音效与分轨动效 →':'打开本地配乐与音效 →';
   el('choose').hidden = !!material;
   el('replace').hidden = !material;
   media.hidden = !material;
@@ -143,6 +144,13 @@ async function choose(file) {
   finally { busy = ''; controls(); el('file').value = ''; }
 }
 el('choose').onclick = el('replace').onclick = () => el('file').click();
+el('local-score').onclick=event=>{
+  if(!project.material)return;
+  event.preventDefault();
+  if(project.material.duration>60||project.material.duration<.1){message('本地动效支持 0.1 至 60 秒，先裁短视频再打开。');return;}
+  if(!save()){message('请允许保存本机页面状态，或从本地配乐页重新选择视频。');return;}
+  location.assign('/soundtrack?material='+encodeURIComponent(project.material.id));
+};
 el('file').onchange = event => void choose(event.target.files[0]);
 el('drop').ondragover = event => { event.preventDefault(); el('drop').classList.add('over'); };
 el('drop').ondragleave = () => el('drop').classList.remove('over');
