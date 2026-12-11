@@ -8,8 +8,8 @@ import {execFileSync} from 'node:child_process';
 import {mediaTools} from '../runtime-config.mjs';
 
 test('HTTP 二次口型报价、保留原版、选择新版与合成只通过模拟提供商',async()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mv-relip-http-'));
-  const baseTemp=path.resolve(os.tmpdir())+path.sep;
+  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'mv-relip-http-'));
+  const baseTemp=path.resolve(fs.realpathSync(os.tmpdir()))+path.sep;
   assert(path.resolve(root).startsWith(baseTemp));
   const fixture=path.join(root,'fixture');
   execFileSync(process.execPath,[path.join(process.cwd(),'test','bridge-fixture-20261111.mjs')],{env:{...process.env,BRIDGE_FIXTURE_ROOT:fixture},timeout:30000});

@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib, io, json, subprocess
 import numpy as np
 import soundfile as sf
+from runtime_support import media_binary
 from project import Project, ROOT, DATA, save_json
 
 def read(name):return json.loads((ROOT/name).read_text())
@@ -41,7 +42,7 @@ def main():
         'reload_retains_same_project_and_edits':reopened['project']['id']==manual['project']['id'] and reopened['project']['fingerprint']==manual['project']['fingerprint']}
     project.state['tracks']=saved
     expected=project.mix();checks['export_matches_current_project_with_24bit_quantization']=float(np.max(np.abs(edited-expected)))<=1/2**23
-    probe=ROOT.parent/'audiocraft/conda-env/bin/ffprobe';ffmpeg=probe.with_name('ffmpeg')
+    probe=media_binary('ffprobe');ffmpeg=media_binary('ffmpeg')
     info=json.loads(subprocess.check_output([str(probe),'-v','error','-show_format','-show_streams','-of','json',str(ROOT/'browser-manual-gain.mp3')]))
     decode=subprocess.run([str(ffmpeg),'-v','error','-i',str(ROOT/'browser-manual-gain.mp3'),'-f','null','-'],capture_output=True)
     checks['mp3_decodes_and_contains_entire_song']=decode.returncode==0 and abs(float(info['format']['duration'])-project.meta['duration_seconds'])<.1

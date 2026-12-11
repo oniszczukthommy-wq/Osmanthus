@@ -7,9 +7,10 @@ import numpy as np
 import soundfile as sf
 
 from export_parts import export_parts
+from runtime_support import media_binary
 from project import Project,save_json
 
-FFMPEG=Path(__file__).resolve().parent.parent/'audiocraft/conda-env/bin/ffmpeg'
+FFMPEG=media_binary('ffmpeg')
 PCM24=1/2**23
 
 class ExportPartsTests(unittest.TestCase):

@@ -52,3 +52,23 @@ bash scripts/osmanthus.sh status
 - **音视频无法编码**　使用完整的 FFmpeg，检查包含 libmp3lame、libx264 和 aac，并让 ffmpeg 与 ffprobe 都在 PATH 中。系统工具可通过依赖诊断检查。
 - **中文缺字**　为修歌和配乐设置 `OSMANTHUS_LYRIC_FONT`，为 MV 设置 `MV_SUBTITLE_FONT`，填本机支持中文的字体文件绝对路径。
 - **查看日志**　启动器日志在 `music-workbench/.local/osmanthus-web/`。只在本机回环地址使用。不要将此开发工作台直接暴露到公网。
+
+## 5. 给二次开发者的扩展测试
+
+日常使用运行第 2 节的自检即可。需要运行乐谱、编配和 MV 的扩展回归时，建议使用一个全新目录和 Python 3.12。扩展测试依赖包含 music21 和 TextGrid，不在基础安装中。请在没有个人素材、密钥或云服务配置的副本中执行。
+
+macOS / Linux 在仓库根目录运行以下命令。
+
+```sh
+bash scripts/osmanthus.sh setup
+.venv/bin/python -m pip install -r music-workbench/requirements-test.txt
+.venv/bin/python -m pip check
+.venv/bin/python -X utf8 -m unittest discover -s music-workbench/validation/track-edit-e2e-20261024 -p 'test_*.py'
+node --test tests/*.test.mjs music-workbench/tools/test_osmanthus_share_gateway.mjs
+(cd music-workbench/validation/track-edit-e2e-20261024 && node --test test*.mjs)
+(cd mv-studio && node --test --test-concurrency=1 test/*.test.mjs)
+```
+
+Windows 可在运行 `Setup-Windows.cmd` 后用 `.venv\Scripts\python.exe` 替代 `.venv/bin/python`。执行最后两项时请分别进入括号内的目录，再运行对应的 Node 命令。仓库的 [跨平台检查](https://github.com/oniszczukthommy-wq/Osmanthus/actions/workflows/windows.yml) 在 Windows 和 Linux 上执行自检与选定的回归用例。
+
+真实语音、视觉模型和未公开样本的测试需要额外资源，缺少资源时会明确显示跳过。测试通过只覆盖已运行的用例。用真实编配或打谱功能还需自行准备音源和专用程序，例如 MuseScore、FluidSynth 和 Poppler 的 `pdftoppm`。可用 `PDFTOPPM_BIN` 指定后者的可执行文件。

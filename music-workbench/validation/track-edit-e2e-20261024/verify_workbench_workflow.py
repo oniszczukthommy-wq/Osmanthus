@@ -2,6 +2,7 @@
 import hashlib, io, json, subprocess
 import numpy as np
 import soundfile as sf
+from runtime_support import media_binary
 from project import Project, ROOT, save_json
 
 def read(name):return json.loads((ROOT/name).read_text())
@@ -49,7 +50,7 @@ def main():
     raw=project.mix();memory=io.BytesIO();sf.write(memory,raw,project.sr,format='WAV',subtype='PCM_24');memory.seek(0);base24,_=sf.read(memory,dtype='float32',always_2d=True)
     a,b=30*sr,45*sr
     checks['unselected_wav_samples_bit_identical']=bool(np.array_equal(wav[:a],base24[:a]) and np.array_equal(wav[b:],base24[b:]))
-    ffmpeg=ROOT.parent/'audiocraft/conda-env/bin/ffmpeg'
+    ffmpeg=media_binary('ffmpeg')
     result=subprocess.run([str(ffmpeg),'-v','error','-i',str(ROOT/'workflow-new-edited.mp3'),'-f','null','-'],capture_output=True)
     checks['mp3_decodes_completely']=result.returncode==0
     report={'status':'passed' if all(checks.values()) else 'failed',

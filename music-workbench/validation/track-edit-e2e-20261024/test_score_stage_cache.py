@@ -3,7 +3,7 @@ from pathlib import Path
 from copy import deepcopy
 from unittest.mock import patch
 import hashlib
-import fcntl
+from runtime_support import file_lock
 import json
 import os
 import shutil
@@ -316,7 +316,7 @@ class StageCacheTests(unittest.TestCase):
         write_json(folder / 'state.json', {**self.context, 'id': identifier, 'stage': 'transcribing', 'data_dir': str(self.data)})
         before = (folder / 'state.json').read_bytes()
         with (folder / '.worker.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            file_lock.flock(lock, file_lock.LOCK_EX | file_lock.LOCK_NB)
             with patch.object(scores.subprocess, 'run') as run:
                 with self.assertRaisesRegex(ValueError, '仍在运行'):
                     scores.work(identifier)

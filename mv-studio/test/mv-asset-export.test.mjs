@@ -1,3 +1,4 @@
+import {zipPython} from './zip-python.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {execFileSync} from 'node:child_process';import {mediaTools} from '../runtime-config.mjs';
 test('HTTP 打包当前 MV 资源、列出缺失项并拒绝过期工程版本',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mv-export-http-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -21,7 +22,7 @@ test('HTTP 打包当前 MV 资源、列出缺失项并拒绝过期工程版本',
  assert.match(m.signature,/^[a-f0-9]{64}$/);assert.equal((await fetch(base+route+'?revision='+s.revision)).status,400);
  const response=await fetch(base+route+'?revision='+s.revision+'&signature='+m.signature);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);const zipped=path.join(dir,'assets.zip');fs.writeFileSync(zipped,Buffer.from(await response.arrayBuffer()));
  const py='import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; n=z.namelist(); assert n==["manifest.json","Audio/source.wav","Assets/Characters/001.png","Assets/Scenes/001.png","Storyboard/001.mp4"], n; assert json.loads(z.read("manifest.json"))["missing"]==[]; assert all(b"private-canary" not in z.read(k) for k in n); print("ok")';
- assert.equal(execFileSync('python',['-c',py,zipped],{encoding:'utf8'}).trim(),'ok');
+ assert.equal(execFileSync(zipPython,['-c',py,zipped],{encoding:'utf8'}).trim(),'ok');
  assert.equal((await fetch(base+route+'?revision='+(s.revision-1)+'&signature='+m.signature)).status,409);
  // Local media may disappear while a job changes nothing about revision.
  // The confirmed list must not silently turn into a different archive.

@@ -1,0 +1,5 @@
+# Optional dependencies for the larger music regression suite (Python 3.12).
+# No model weights, GPU runtime or provider accounts required.
+-r requirements-core.txt
+music21==10.5.2
+textgrid==1.6.1

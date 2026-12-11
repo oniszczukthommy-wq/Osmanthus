@@ -1,5 +1,6 @@
 // Isolated UI fixture; all model behavior is local mock data.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -7,7 +8,8 @@ import {createMVDirector} from '../mv-director.mjs';
 import {createMaterialStore} from '../materials.mjs';
 import {mediaTools} from '../runtime-config.mjs';
 import {createMediaProcessing} from '../media-processing.mjs';
-const root=process.env.BRIDGE_FIXTURE_ROOT||'C:/Users/xc/Documents/Codex/2026-11-04/new-chat/work/guihua-bridge-fixture-20261111';
+const root = process.env.BRIDGE_FIXTURE_ROOT ||
+  fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'osmanthus-bridge-'));
 const data=path.join(root,'data');fs.mkdirSync(data,{recursive:true});fs.mkdirSync(path.join(data,'uploads'),{recursive:true});
 const {ffmpeg,ffprobe}=mediaTools(),probe=createMediaProcessing({ffmpeg,ffprobe}).probe;
 const audioId=crypto.randomUUID()+'.wav',audioFile=path.join(data,'uploads',audioId),frame=path.join(root,'frame.png');

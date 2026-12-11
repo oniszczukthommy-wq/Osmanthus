@@ -2,6 +2,7 @@
 import hashlib, json, subprocess
 import numpy as np
 import soundfile as sf
+from runtime_support import media_binary
 from project import ROOT, DATA, save_json
 
 def read(name):return json.loads((ROOT/name).read_text())
@@ -33,7 +34,7 @@ def main():
         'piano_mp3_download_matches_export_hash':hashlib.sha256((ROOT/'user-fixes-piano-solo.mp3').read_bytes()).hexdigest()==mp3['sha256'],
         'playhead_has_draggable_hit_area':final['playheadStyle']['pointerEvents']=='auto' and final['playheadStyle']['width']=='15px',
     }
-    ffmpeg=ROOT.parent/'audiocraft/conda-env/bin/ffmpeg'
+    ffmpeg=media_binary('ffmpeg')
     decoded=subprocess.run([str(ffmpeg),'-v','error','-i',str(ROOT/'user-fixes-piano-solo.mp3'),'-f','null','-'],capture_output=True)
     checks['piano_mp3_decodes_without_errors']=decoded.returncode==0
     assert read('user-fixes-regression.json')['status']=='passed'

@@ -232,11 +232,9 @@ def musescore_path():
  raise FileNotFoundError('未找到 MuseScore，请安装或设置 MUSESCORE_BIN。')
 
 def pdf_renderer_path():
- candidate=shutil.which('pdftoppm')
+ candidate=shutil.which(os.environ.get('PDFTOPPM_BIN') or 'pdftoppm')
  if candidate:return candidate
- legacy=Path('/Users/zyx/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override/pdftoppm')
- if legacy.is_file():return str(legacy)
- raise FileNotFoundError('未找到 pdftoppm，无法生成五线谱预览。')
+ raise FileNotFoundError('未找到 pdftoppm，请安装 Poppler 或设置 PDFTOPPM_BIN。')
 
 
 def numbered_pdf(score,bars,output):
