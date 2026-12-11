@@ -18,6 +18,20 @@ sys.path.insert(0,str(CODE))
 from runtime_support import file_lock,check_process
 
 
+def offline_environment():
+    # Keep platform tools and fonts, not provider credentials, runtime paths or project overrides.
+    allowed = {
+        'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'SYSTEMDRIVE', 'COMSPEC',
+        'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'PROGRAMDATA',
+        'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH',
+        'FFMPEG_BIN', 'FFPROBE_BIN', 'OSMANTHUS_NODE', 'OSMANTHUS_LYRIC_FONT', 'MV_SUBTITLE_FONT',
+    }
+    env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    env.update(OSMANTHUS_PYTHON=sys.executable, MV_DISABLE_MODELS='1', MV_SCORE_ASSIST='0',
+               PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
+    return env
+
+
 def port():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
@@ -33,6 +47,24 @@ def call(base,route,body=None):
 
 
 class PortableTests(unittest.TestCase):
+    def test_p0_through_p3_with_synthetic_media(self):
+        # All four suites write to temporary directories and use synthetic inputs.
+        cases = [
+            'test_refine.RefineStoreTests.test_http_import_parse_analyze_candidate_and_playback',
+            'test_p1_melody.MelodyTests.test_voice_slide_repeated_note_rest_and_stereo',
+            'test_p2_mix',
+            'test_caption_export.CaptionExports.test_burn_intervals_audio_sidecars_and_clean_export',
+        ]
+        result = subprocess.run(
+            [sys.executable, '-X', 'utf8', '-m', 'unittest', '-v', *cases],
+            cwd=CODE, env=offline_environment(), capture_output=True,
+            encoding='utf-8', errors='replace', timeout=150,
+        )
+        report = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, report)
+        self.assertNotIn('skipped=', report, report)
+        print('P0–P3 通过 · 导入与局部修改、哼唱转 MIDI、混音、MP4 字幕与分轨包', flush=True)
+
     def test_lock_and_process_check_across_processes(self):
         with tempfile.TemporaryDirectory(prefix='osmanthus lock ') as folder:
             lock=Path(folder)/'worker.lock'
@@ -55,16 +87,20 @@ class PortableTests(unittest.TestCase):
         import soundfile as sf
         with tempfile.TemporaryDirectory(prefix='Osmanthus 中文 workspace ') as folder:
             workspace=Path(folder)
-            ignore=shutil.ignore_patterns('.venv','__pycache__','.local','data','projects','workflow','exports','*-jobs','audits','.env','.env.local','active-project.json')
+            ignore=shutil.ignore_patterns(
+                '.venv', '__pycache__', '.local', 'data', 'projects', 'workflow', 'exports', '*-jobs',
+                'audits', '.env*', 'active-project.json', 'models', 'checkpoints', 'weights',
+                'shares', 'artwork', 'mv-handoffs', 'node_modules', 'candidate-reviews', 'qa-data',
+                'before-public', 'reverse-analysis', 'conda-env', 'env', '*.safetensors', '*.ckpt',
+            )
             for name in ['music-workbench','mv-studio']:
                 shutil.copytree(ROOT/name,workspace/name,ignore=ignore)
             music=workspace/'music-workbench/validation/track-edit-e2e-20261024'
             launcher=workspace/'music-workbench/tools/osmanthus_web.py'
             music_port,mv_port=port(),port()
             while music_port==mv_port:mv_port=port()
-            env={k:v for k,v in os.environ.items() if not any(word in k for word in ['API_KEY','ENV_FILE','DATA_DIR','WORKBENCH_ROOT','WORKSPACE_ID'])}
-            env.update(OSMANTHUS_PYTHON=sys.executable,MUSIC_EDITOR_PORT=str(music_port),MUSIC_MV_PORT=str(mv_port),
-                       MV_DISABLE_MODELS='1',PYTHONUTF8='1',PYTHONIOENCODING='utf-8')
+            env=offline_environment()
+            env.update(MUSIC_EDITOR_PORT=str(music_port), MUSIC_MV_PORT=str(mv_port))
             base=f'http://127.0.0.1:{music_port}'
             command=[sys.executable,'-X','utf8',str(launcher)]
             state=workspace/'music-workbench/.local/osmanthus-web/services.json'

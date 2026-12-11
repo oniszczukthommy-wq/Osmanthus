@@ -6,6 +6,29 @@
 
 面向懂一些音乐、希望借助 AI 完成歌曲和编配的人。你可以复用、修改和二次开发本项目的原创代码，许可为 [MIT](LICENSE)；完整范围见 [LICENSE_SCOPE.md](LICENSE_SCOPE.md)。
 
+## 第一次运行桂花
+
+从 [下载 ZIP](https://github.com/oniszczukthommy-wq/Osmanthus/archive/refs/heads/main.zip) 完整解压，或运行下面两行。请放在有写入权限的目录。以下命令均在含 `README.md` 的仓库根目录执行。
+
+```sh
+git clone https://github.com/oniszczukthommy-wq/Osmanthus.git
+cd Osmanthus
+```
+
+**先准备 Python 3.12 或 3.11、Node.js 22 及以上、FFmpeg 完整版（含 ffprobe、libx264、aac、libmp3lame）和 curl。** 安装后重新打开终端。首次安装需联网下载基础 Python 包。自检使用本地合成素材，无需登录、API 密钥、个人歌曲或模型权重。
+
+| 系统 | 安装与启动 | 验证安装 | 停止 |
+| --- | --- | --- | --- |
+| Windows 10 / 11 | 按 [Windows 说明](docs/WINDOWS.md) 装好工具，双击 `Setup-Windows.cmd`，完成后双击 `Start-Osmanthus.cmd` | 双击 `Verify-Osmanthus.cmd` | 双击 `Stop-Osmanthus.cmd` |
+| macOS | 在终端运行 `bash scripts/osmanthus.sh start --open`，也可双击根目录的 `启动Osmanthus.command` | `bash scripts/osmanthus.sh verify` | 双击 `停止Osmanthus.command` |
+| Linux | `bash scripts/osmanthus.sh start` | `bash scripts/osmanthus.sh verify` | `bash scripts/osmanthus.sh stop` |
+
+macOS / Linux 首次执行 `start` 或 `verify` 会在项目内创建 `.venv`，安装核心依赖，按需复制 `.env.example` 到 `.env`，保留已有配置。Linux 需安装对应 Python 的 venv 组件和中文字体。终端找不到命令时，先检查工具是否在 PATH 中。详见 [依赖、复现步骤与故障排查](docs/REPRODUCE.md)。
+
+**启动成功后**，打开 [音乐工作台](http://127.0.0.1:8603/) 或 [MV 画布](http://127.0.0.1:8603/mv/)。首次没有历史工程是正常现象。在修歌工作台导入自己的 WAV，或在视频配乐中导入本地短片体验字幕校对。只想验证运行环境时可以直接运行自检，结尾显示 `OK` 即通过。
+
+**分享范围**　源码包含 P0 至 P3。可在本机完成编辑、混音和导出。云端生歌、AI 重唱、视频生成要使用自己的服务账号、权限与额度。分轨和离线识别需另装模型。仓库不含作者的密钥、余额、私人作品或模型权重。请勿分享自己的 `.env` 或运行过的工程目录。
+
 ## 创作流程
 
 [参考曲、局部改歌、歌词校时与副歌短片使用说明](docs/song-refine.md)
@@ -42,7 +65,7 @@
 
 ## Windows 本机运行
 
-完整解压后，按 [Windows 安装说明](docs/WINDOWS.md) 安装 Python 3.12、Node.js 22+ 和 FFmpeg，运行 `Setup-Windows.cmd`；填写自己的 `.env`，再双击 `Start-Osmanthus.cmd`。统一入口为 <http://127.0.0.1:8603/>。停止用 `Stop-Osmanthus.cmd`，依赖检查用 `Check-Windows.cmd`。
+完整解压后，按 [Windows 安装说明](docs/WINDOWS.md) 安装 Python 3.12、Node.js 22+ 和 FFmpeg，运行 `Setup-Windows.cmd`；可先保持密钥为空，再双击 `Start-Osmanthus.cmd`。统一入口为 <http://127.0.0.1:8603/>。停止用 `Stop-Osmanthus.cmd`，依赖检查用 `Check-Windows.cmd`。
 
 首次启动不需要原电脑的歌曲文件。基础包支持音乐与 MV 网页、云端生成接入、已有工程混音和本地导出；新歌分轨可另运行 `Install-Audio-Tools.cmd`。出谱、歌词对齐、换声及重编配仍需专用模型与音源，不能把启动通过等同于全部模型在 Windows 上已验收。
 
@@ -64,7 +87,7 @@ MV_DISABLE_MODELS=1 npm start
 
 ## 完整音乐工作台
 
-`music-workbench/` 包含原型源码。现有运行环境的统一入口是 `python3 music-workbench/tools/osmanthus_web.py start`，默认音乐端口 8603，MV 挂载在 `/mv/`。
+`music-workbench/` 包含原型源码。macOS / Linux 推荐从项目根目录执行 `bash scripts/osmanthus.sh start`，手动安装时用已装好依赖的 Python 运行 `music-workbench/tools/osmanthus_web.py start`，默认音乐端口 8603，MV 挂载在 `/mv/`。
 
 新电脑安装 `music-workbench/requirements-core.txt` 后，可以用空白工作台启动，不要求已有歌曲工程。启动器读取根目录 `.env`，也兼容 `music-workbench/validation/.env.local`。支持从 PATH 或配置解析 FFmpeg，Windows / macOS 的虚拟环境路径分别处理。原电脑的歌曲、分轨 WAV、音色试听、缓存和 API Key 不在仓库中；高级本地模型和音源需按许可另行准备。
 

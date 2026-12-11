@@ -164,16 +164,31 @@ def doctor():
         binary = str(media_binary(name)) if name!='curl' else shutil.which('curl')
         try:
             subprocess.run([binary,'-version' if name!='curl' else '--version'],check=True,capture_output=True,timeout=8)
+            if name == 'ffmpeg':
+                listing = subprocess.check_output(
+                    [binary, '-hide_banner', '-encoders'], timeout=10, stderr=subprocess.STDOUT,
+                    text=True, encoding='utf-8', errors='replace',
+                )
+                codecs = {row.split()[1] for row in listing.splitlines() if len(row.split()) >= 2}
+                missing = sorted({'libx264', 'aac', 'libmp3lame'} - codecs)
+                if missing:
+                    issues.append('FFmpeg 缺少编码器 ' + ', '.join(missing) + '，请安装含这些编码器的完整版本')
+                    continue
             print(f'{name}: OK')
         except (OSError,TypeError,subprocess.SubprocessError):
             issues.append(f'没有可用的 {name}')
     try:
         print('Node.js: '+node_binary())
-        subprocess.run([python_binary(),'-X','utf8','-c','import numpy,soundfile,PIL,psutil; from runtime_support import file_lock'],cwd=MUSIC,check=True,capture_output=True,timeout=15)
+    except RuntimeError as exc:
+        issues.append(str(exc))
+    try:
+        subprocess.run([python_binary(), '-X', 'utf8', '-c',
+                        'import numpy,soundfile,mido,psutil; from PIL import Image, ImageFont; from runtime_support import file_lock'],
+                       cwd=MUSIC, check=True, capture_output=True, timeout=15)
         print('Python 基础依赖: OK')
-    except (RuntimeError,OSError,subprocess.SubprocessError):
-        issues.append('Node.js 或 Python 依赖不完整，请先运行安装脚本')
-    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','DASHSCOPE_API_KEY']))
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        issues.append('Python 基础依赖不完整，请运行 Setup-Windows.cmd 或 bash scripts/osmanthus.sh setup')
+    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY']))
     for issue in issues:print(issue,file=sys.stderr)
     return 1 if issues else 0
 

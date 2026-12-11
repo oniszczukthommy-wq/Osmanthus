@@ -15,7 +15,7 @@
 
    安装后重新打开终端，使 PATH 更新。包名来源：[微软 Python 清单](https://github.com/microsoft/winget-pkgs/tree/master/manifests/p/Python/Python/3/12)、[微软 FFmpeg 清单](https://github.com/microsoft/winget-pkgs/tree/master/manifests/g/Gyan/FFmpeg)。也可以从各软件官网安装。
 3. 双击 **`Setup-Windows.cmd`**。脚本检查依赖，在项目内创建 `.venv`，安装基础 Python 包，并在没有 `.env` 时复制配置模板。不会覆盖已有配置，不会下载大模型，不会生成付费内容。
-4. 用记事本打开根目录 `.env`，填入你自己的密钥：
+4. 双击 **`Verify-Osmanthus.cmd`** 执行离线自检，看到 `OK` 后即可启动。仅使用本地编辑时跳过密钥配置。需要云端功能时再用记事本打开根目录 `.env`，填写对应的自有密钥。
 
    - `DEEPSEEK_API_KEY`：歌词、对话和 MV 规划。
    - `YINCHAO_API_KEY`：歌曲生成。
