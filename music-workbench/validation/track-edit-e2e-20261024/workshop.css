@@ -461,3 +461,8 @@ main {
     padding: 7px 5px;
   }
 }
+
+@media (max-width: 470px) {
+  .tabs { gap: 0; justify-content: space-between; }
+  .tabs button { font-size: 13px; }
+}

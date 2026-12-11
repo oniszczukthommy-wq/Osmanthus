@@ -1,0 +1,54 @@
+#vocal {
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  container-type: inline-size;
+}
+#vocal .vc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 32px;
+  margin-top: 20px;
+}
+#vocal .vc-head, #vocal .vc-actions, #vocal .vc-link, #vocal .vc-consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#vocal .vc-head { justify-content: space-between }
+#vocal .vc-actions { flex-wrap: wrap }
+#vocal .vc-link { align-items: end; margin: 12px 0 0 }
+#vocal .vc-link label { flex: 1; min-width: 0 }
+#vocal .vc-history { min-width: 0; border-left: 1px solid var(--line); padding-left: 24px }
+#vocal .vc-job { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px }
+#vocal .vc-job h3 { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between }
+#vocal .vc-job > small { display: block; margin-bottom: 8px; overflow-wrap: anywhere }
+#vocal audio { width: 100%; height: 44px; margin: 4px 0 8px }
+#vocal [aria-pressed=true] { color: var(--gold); background: var(--shade); border-color: #665038 }
+#vocal .vc-primary { background: var(--gold); color: #211a11; border-color: transparent; font-weight: 600 }
+#vocal .vc-primary:hover:not(:disabled) { background: #f6d39e }
+#vocal .vc-sub { margin: 20px 0 }
+#vocal p, #vocal small { margin: 8px 0; font-size: 13px; line-height: 1.6; color: var(--muted); font-weight: 400 }
+#vocal .vc-head p, #vocal h3 small { margin: 0 }
+#vocal h3 { overflow-wrap: anywhere }
+#vocal label { display: grid; gap: 8px; font-size: 14px }
+#vocal select, #vocal textarea, #vocal input:not([type=checkbox]) { width: 100%; min-width: 0 }
+#vocal textarea { resize: vertical; line-height: 1.6; min-height: 120px }
+#vocal .vc-consent { align-items: start; margin: 16px 0; font-size: 13px; cursor: pointer }
+#vocal .vc-consent input { accent-color: var(--gold); width: 16px; height: 16px; margin: 2px 0 0; flex-shrink: 0 }
+#vocal summary { cursor: pointer; color: var(--gold); padding: 8px 0 }
+#vocal [role=status]:not(:empty) { margin-top: 12px; color: var(--gold); font-size: 13px }
+#vocal [role=alert] { color: #ffb5a8 }
+#vocal [hidden] { display: none !important }
+@container (max-width: 740px) {
+  #vocal .vc-layout { grid-template-columns: minmax(0, 1fr); gap: 24px }
+  #vocal .vc-history { border-left: 0; border-top: 1px solid var(--line); padding: 20px 0 0 }
+}
+@container (max-width: 420px) {
+  #vocal .vc-link { display: grid; justify-items: start }
+  #vocal .vc-link label { width: 100% }
+}
+@media (max-width: 600px) {
+  #vocal { padding: 16px }
+}

@@ -37,4 +37,15 @@
 
 编曲候选与歌词存放在工作台数据目录的 `.local/song-edits`，歌手资料在 `.local/singers`。这些文件不会进入 Git 和源码包。备份时要同时保留当前工程引用的早期版本。多窗口更新同一工程时，遇到冲突请刷新再编辑。
 
-国内站 Mureka 配置见[修歌说明](song-refine.md)。本页的合成操作不调用 Mureka 或音潮。研究样本与适用范围见[研究与取舍](p1-research.md)。
+国内站 Mureka 配置见[修歌说明](song-refine.md)。本地编曲、采样与试听不调用 Mureka 或音潮。研究样本与适用范围见[研究与取舍](p1-research.md)。
+
+## 国内站云端演唱
+
+已经保存的歌手应先绑定到当前歌曲，再在「云端演唱」选一种控制方式。未启用时只能准备素材，所有付费调用需要单独确认。
+
+- 指定歌手可以关联自己有权使用的国内站 Vocal ID。也可在明确授权后将本机人声转成 15 到 30 秒 MP3，单独请求创建音色。跨歌曲复用已有 ID 不需要重复上传声音。撤回后本机禁止继续使用该绑定。服务商保存的资源仍需在原平台处理。
+- 按旋律演唱会用编辑后的音符导出 5 到 60 秒 MIDI，歌词另行填写。这条路径不会同时指定歌手或曲风。每个生成请求仅申请一首，完成后可下载或另建精修项目，原曲保持不变。
+
+在本机配置国内站专用的 `MUREKA_CN_API_KEY` 和累计操作上限 `MUREKA_CN_SONG_LIMIT`。默认上限为 0。音色创建与歌曲生成共用此项上限，还受歌曲用量上限约束。局部重唱使用独立的 `MUREKA_REGION_EDIT_LIMIT`。次数上限不能替代金额上限。提交结果不明时先核对供应商记录，避免重复花费。
+
+仅用离线响应验证了上述生成接口和失败恢复，未验证真实账户权限、实际价格和演唱质量。以[国内站生成说明](https://platform.mureka.cn/docs/api/operations/post-v1-song-generate.html)、[样本要求](https://platform.mureka.cn/docs/api/operations/post-v1-song-vocal-clone.html)和[平台价格](https://platform.mureka.cn/pricing)为准。

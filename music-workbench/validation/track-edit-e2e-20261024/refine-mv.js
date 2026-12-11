@@ -90,9 +90,14 @@
 
   function impact(session, state) {
     const edits = changedAudio(session, state);
+    const before = state.handoffs?.[session.linkId] || 'original';
+    const previous = array(state.versions).find(v=>v.id===before)?.duration ?? state.original_duration;
+    const durationChanged = Number.isFinite(previous) && Number.isFinite(state.duration) &&
+      Math.abs(previous-state.duration)>.001;
     return array(session.shots).filter(validRange).map((shot, index) => {
       const reasons = [];
-      if (edits.some(edit => overlaps(shot, edit))) reasons.push('音频已替换');
+      if (edits.some(edit => overlaps(shot, edit)||edit.operation==='sections')) reasons.push('音频已替换');
+      if (durationChanged && shot.end>state.duration+.001) reasons.push('镜头超出新曲尾');
       const baseline = Array.isArray(shot.lyrics) ? shot.lyrics : session.lyrics;
       const old = slice(baseline, shot), current = slice(state.lines, shot);
       if (old.length !== current.length || old.some((line, i) => line.text !== current[i].text)) {
@@ -103,6 +108,8 @@
         reasons.push('字幕时间有变化');
       }
       return {id: shot.id, title: String(shot.name || shot.title || '镜头 ' + (index + 1)),
+              checkMouth: !!reasons.length && !!(old.length || current.length),
+              durationDelta: durationChanged ? Math.round((state.duration-previous)*1000)/1000 : 0,
               start: shot.start, end: shot.end, reason: reasons.join('、')};
     });
   }
@@ -133,5 +140,14 @@
     return result;
   }
 
-  window.RefineMV = Object.freeze({load, impact, files});
+  // The local director reads current clip metadata and pricing only. Never submit from this view.
+  async function lipEstimate(session, shotId) {
+    if(!validId(session?.id) || session.planStale || !array(session.shots).some(s=>s.id===shotId))
+      throw Error('请先核对原分镜');
+    const {estimate} = await read(api+'/'+session.id+'/relip-quote?shot_id='+encodeURIComponent(shotId));
+    if(estimate?.shot_id!==shotId || !Number.isFinite(estimate.estimatedCostCny) || estimate.estimatedCostCny<0)
+      throw Error('该镜头暂无可核实的费用');
+    return {price:estimate.estimatedCostCny,available:estimate.available===true};
+  }
+  window.RefineMV = Object.freeze({load, impact, files, lipEstimate});
 })();

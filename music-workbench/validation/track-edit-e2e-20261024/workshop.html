@@ -7,8 +7,10 @@
     <link rel="stylesheet" href="/refine.css" />
     <link rel="stylesheet" href="/workshop.css" />
     <link rel="stylesheet" href="/singers.css" />
+    <link rel="stylesheet" href="/vocal.css" />
     <script defer src="/refine-mv.js"></script>
     <script defer src="/singers.js"></script>
+    <script defer src="/vocal.js"></script>
     <script defer src="/hum-recorder.js"></script>
     <script defer src="/workshop.js"></script>
   </head>
@@ -65,6 +67,7 @@
       <div class="tabs" aria-label="编辑方式">
         <button data-tab="melody" class="selected">旋律与 MIDI</button
         ><button data-tab="structure">段落编排</button><button data-tab="singers">歌手库</button>
+        <button data-tab="vocal">云端演唱</button>
       </div>
       <div id="workspaceGrid" hidden>
         <div class="editor">
@@ -157,6 +160,7 @@
         </aside>
       </div>
       <section id="singers" hidden></section>
+      <section id="vocal" hidden></section>
     </main>
     <audio id="mix" preload="metadata"></audio>
     <input type="file" id="songFile" accept=".wav,.mp3,.flac" hidden />

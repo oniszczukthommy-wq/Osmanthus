@@ -17,7 +17,16 @@ from media_paths import media_file
 from mv_bridge import atomic
 from refine import MIB, checked_lines, number, request_body, value_id, wav_info
 
-ASSETS = ('/workshop', '/workshop.css', '/workshop.js', '/singers.css', '/singers.js', '/hum-recorder.js')
+ASSETS = (
+    '/workshop',
+    '/workshop.css',
+    '/workshop.js',
+    '/singers.css',
+    '/singers.js',
+    '/hum-recorder.js',
+    '/vocal.js',
+    '/vocal.css',
+)
 INSTRUMENTS = {'piano': '钢琴', 'guitar': '吉他', 'lead': '主旋律', 'bass': '贝斯', 'sample': '人声采样'}
 STYLES = {'pop': '流行', 'folk': '民谣', 'waltz': '圆舞曲'}
 SLOT = threading.BoundedSemaphore(1)
@@ -518,6 +527,10 @@ def dispatch(h, store, path, params, post):
         h.close_connection = True
         return h.json(403, {'error': '请从桂花工作台提交'})
     parts = path.removeprefix('/api/workshop/').split('/')
+    if parts[0] == 'vocal':
+        import p1_vocal
+
+        return p1_vocal.handle(h, store, path, params, post)
     if parts[0] == 'singers':
         import p1_singers
 

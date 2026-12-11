@@ -165,16 +165,20 @@
   }
   function tab(name) {
     stopSolo();
-    document.querySelectorAll('#singers audio').forEach((el) => el.pause());
+    document.querySelectorAll('#singers audio, #vocal audio').forEach((el) => el.pause());
     activeTab = name;
     document.querySelectorAll('[data-tab]').forEach((b) => {
       b.classList.toggle('selected', b.dataset.tab === name);
       b.setAttribute('aria-pressed', b.dataset.tab === name);
     });
     show('welcome', !state && name !== 'singers');
-    show('workspaceGrid', !!state && name !== 'singers');
-    for (const id of ['melody', 'structure', 'singers']) show(id, name === id);
-    if (name === 'singers') {
+    show('workspaceGrid', !!state && ['melody','structure'].includes(name));
+    for (const id of ['melody', 'structure', 'singers','vocal']) show(id, name === id && (id!=='vocal'||!!state));
+    if(name==='vocal' && state){
+      audio.pause();
+      if(window.mountVocal)Promise.resolve(window.mountVocal({song:state.id,revision:state.revision,
+        notes:structuredClone(notes),start:from(),end:to(),lines:structuredClone(state.lines)})).catch(e=>say(e.message,true));
+    } else if (name === 'singers') {
       audio.pause();
       if (window.mountSingers)
         Promise.resolve(window.mountSingers(state?.id || '')).catch((e) => say(e.message, true));

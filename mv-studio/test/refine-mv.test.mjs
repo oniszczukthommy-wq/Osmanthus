@@ -109,3 +109,31 @@ test('Only current local clips and selected valid material versions, never user-
   assert.equal(mv.files({shots,generated})[0].url,'/mv'+generated.url);
   assert.equal(mv.files({shots,generated:{...generated,id:randomUUID()}}).length,0);
 });
+
+test('A second chorus timing edit needs a lip review only there. The quote is read-only.', async()=>{
+  const requests=[];
+  const mv=client(async(url,options)=>{
+    requests.push([url,options]);
+    return {ok:true,json:async()=>({estimate:{shot_id:'shot-3',estimatedCostCny:2.41,available:true}})};
+  });
+  const lyrics=[{text:'别走',start:1,end:3},{text:'别走',start:11,end:14}];
+  const session={id:randomUUID(),linkId,shots,lyrics};
+  const flags=mv.impact(session,{...song,lines:[lyrics[0],{...lyrics[1],start:11.5}]});
+  assert.deepEqual(Array.from(flags,x=>x.checkMouth),[false,false,true,false]);
+  assert.equal((await mv.lipEstimate(session,'shot-3')).price,2.41);
+  assert.equal(requests[0][0],'/mv/api/mv-director/'+session.id+'/relip-quote?shot_id=shot-3');
+  assert.equal(requests[0][1].method,undefined);
+  await assert.rejects(mv.lipEstimate(session,'other'));
+  await assert.rejects(mv.lipEstimate({...session,planStale:true},'shot-3'));
+  assert.equal(requests.length,1);
+});
+
+test('Shortening an arrangement flags the deleted tail, including shots without captions',()=>{
+  const mv=client();
+  const state={...song,duration:10,original_duration:20,active:'edit',
+    versions:[{id:'edit',operation:'sections',base:'original',start:0,end:10,duration:10}]};
+  const affected=mv.impact({linkId,shots,lyrics:[]},state);
+  assert.equal(affected[3].durationDelta,-10);
+  assert.match(affected[3].reason,/曲尾/);
+  assert.equal(affected[3].checkMouth,false);
+});

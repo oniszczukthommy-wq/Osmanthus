@@ -310,6 +310,24 @@ class TakeTests(unittest.TestCase):
                     takes._api(path)
             request.assert_not_called()
 
+    def test_vocal_api_accepts_only_explicit_domestic_post(self):
+        with (
+            patch.dict(os.environ, {'MUREKA_CN_API_KEY': 'cn-offline'}),
+            patch.object(takes, '_request', return_value=b'{"id":"sample"}') as request,
+        ):
+            for path in ('song/vocal-clone', 'song/generate'):
+                with self.assertRaises(ValueError):
+                    takes._api(path, b'{}', region='international')
+                with self.assertRaises(ValueError):
+                    takes._api(path, region='cn')
+                self.assertEqual(takes._api(path, b'{}', region='cn'), {'id': 'sample'})
+                sent = request.call_args.args[0]
+                self.assertEqual(
+                    (sent.get_method(), sent.full_url), ('POST', 'https://api.mureka.cn/v1/' + path)
+                )
+                self.assertEqual(sent.get_header('Authorization'), 'Bearer cn-offline')
+            self.assertEqual(request.call_count, 2)
+
     def test_cn_transport_reviewing_and_region_locked_after_restart(self):
         seen = []
 

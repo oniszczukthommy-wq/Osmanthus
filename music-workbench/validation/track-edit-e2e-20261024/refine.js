@@ -540,12 +540,23 @@ async function loadMV(){
       return `<div class="session"><div class="row"><strong>${esc(s.title)}</strong><span class="space"></span>
         <a class="link" href="${esc(s.url)}" target="_blank" rel="noopener">打开原工程</a></div>
         <p>共 ${shots.length} 个镜头，${affected.length} 个需核对。${s.planStale?'分镜已过期，请在原工程检查。':''}</p>
-        ${shots.map(x=>`<div class="shot"><span>${x.reason?'需核对':'可沿用'}</span>${esc(x.title)}<small>${rangeText(x.start,x.end)} ${esc(x.reason)}${x.reason.includes('音频')||x.reason.includes('歌词')?' · 检查口型':''}</small></div>`).join('')}
+        ${shots[0]?.durationDelta?`<p>整曲比原分镜${shots[0].durationDelta>0?'长':'短'} ${Math.abs(shots[0].durationDelta)} 秒。请检查移动位置之后的字幕与画面。</p>`:''}
+        ${shots.map((x,j)=>`<div class="shot"><span>${x.reason?'需核对':'可沿用'}</span>${esc(x.title)}<small>${rangeText(x.start,x.end)} ${esc(x.reason)}${x.checkMouth?' · 检查口型':''}
+          ${x.checkMouth&&!s.planStale?`<button class="link" data-estimate="${i}" data-shot="${j}">查原镜头口型费用</button>`:''}</small></div>`).join('')}
         ${files.length?`<button data-reuse="${i}">将 ${files.length} 段现有画面用于短片</button>`:''}</div>`;
     }).join('')||'<p>尚无关联工程。新建 MV 后，在这里查看改词和重唱影响了哪些字幕、镜头与口型。</p>';
   }catch(e){if(state.id===id&&seq===mvSeq)$('sessions').textContent='无法载入关联工程。'+e.message;}
 }
 $('sessions').onclick=e=>{
+  if(e.target.hasAttribute('data-estimate')){
+    const button=e.target, session=sessions[+button.dataset.estimate],shot=session?.shots[+button.dataset.shot];
+    if(!shot)return;
+    button.disabled=true;
+    window.RefineMV.lipEstimate(session,shot.id).then(({price,available})=>{
+      button.replaceWith(document.createTextNode('  原镜头预计 ¥'+price.toFixed(2)+(available?'':'（服务未启用）')+'，未提交'));
+    }).catch(()=>{button.disabled=false;button.textContent='暂无报价，核对原镜头后重查';});
+    return;
+  }
   if(!e.target.hasAttribute('data-reuse'))return;
   const files=window.RefineMV.files(sessions[+e.target.dataset.reuse]);
   busy(async()=>{

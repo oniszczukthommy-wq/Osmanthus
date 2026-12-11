@@ -452,9 +452,11 @@ def _request(request, maximum):
 
 def _api(path, data=None, content_type='application/json', *, region='international'):
     if region not in _REGIONS or not re.fullmatch(
-        r'files/upload|song/region-edit|song/query/[a-zA-Z0-9_-]{1,160}', path
+        r'files/upload|song/region-edit|song/query/[a-zA-Z0-9_-]{1,160}|song/vocal-clone|song/generate', path
     ):
         raise ValueError('Mureka 服务地址无效')
+    if path in ('song/vocal-clone', 'song/generate') and (region != 'cn' or not data):
+        raise ValueError('此演唱请求仅可提交至已选的国内站')
     request = urllib.request.Request(
         _REGIONS[region][0] + path, data=data, headers={'Content-Type': content_type}
     )
