@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy, hashlib, json, os, re, threading, time, uuid
 from pathlib import Path
 import workflow as w
+import reference_audio
 
 BATCHES=w.ROOT/'workflow'/'batches'
 POLICY='dual-song-minimal-style-v1'
@@ -20,6 +21,9 @@ def request_fields(body):
     if not isinstance(instrumental,bool):raise ValueError('纯音乐选项需为布尔值')
     if not instrumental and not 1<=len(voice)<=240:raise ValueError('人声描述需1至240字')
     fields={'request_id':identifier,'brief':brief,'style':style,'voice':voice}
+    if 'reference' in body:
+        if instrumental:raise ValueError('参考曲仅支持有人声的歌曲，请关闭纯音乐')
+        fields['reference']=reference_audio.validate(body['reference'])
     if instrumental:
         if body.get('lyrics'):raise ValueError('纯音乐不接受歌词，请关闭纯音乐后使用自填歌词')
         fields.update(instrumental=True,voice='',lyrics='')
@@ -27,6 +31,8 @@ def request_fields(body):
         lyrics=body['lyrics']
         if not isinstance(lyrics,str) or not 1<=len(lyrics.strip())<=5000:raise ValueError('自填歌词需1至5000字')
         fields['lyrics']=lyrics.strip()
+        if 'reference' in fields and len(fields['lyrics'])>3000:
+            raise ValueError('参考曲模式下歌词最多 3000 字，请精简后再试')
     if 'title' in body:
         title=body['title']
         if not isinstance(title,str) or not 1<=len(title.strip())<=120:raise ValueError('歌名需1至120字')
@@ -64,6 +70,8 @@ def prompts(batch):
     base=w.compile_generation_prompt(arrangement,batch['voice'])
     traits,source=style_traits(batch['brief'],batch['style'])
     enhanced=base+'\n不改变上述用户要求，在不冲突时采用以下编曲建议：'+traits
+    if 'reference' in batch and len(enhanced)>1000:
+        raise ValueError('参考曲模式的完整提示词最多 1000 字，请精简创作描述、风格或人声要求')
     if len(enhanced)>3000:raise ValueError('生成提示词超过接口长度限制')
     return {'A':{'prompt':base,'strategy':'baseline','skill_source':None},
             'B':{'prompt':enhanced,'strategy':'minimal_traits','skill_source':source}}
@@ -185,6 +193,7 @@ class GenerationPairs:
                 'title':fields.get('title','器乐小景' if fields.get('instrumental') else '新歌曲'),'stage':'generating' if fields.get('instrumental') else 'lyrics','policy':POLICY,'schedule':SCHEDULE,'model':'v4.5','events':[],
                 'candidate_ids':{},'attempts':{'A':[],'B':[]},'retry_requests':{},'selected_candidate_id':None,'error':None,
                 'requested_title':fields.get('title')}
+            if 'reference' in fields:batch['model']='v3.5'
             # A failed disk write must not leave a cached, non-durable batch that
             # a replay could mistake for an accepted request.
             self.save(batch);self.batches[identifier]=batch;self.launch_draft(batch)
@@ -219,6 +228,7 @@ class GenerationPairs:
             job={'id':identifier,'batch_id':batch['id'],'candidate_slot':slot,'selected_for_preparation':False,
                 'title':batch['title'],'brief':batch['brief'],'style':batch['style'],'voice':batch['voice'],
                 'model':batch['model'],'lyrics':batch['lyrics'],**strategies[slot],
+                **({'reference':copy.deepcopy(batch['reference'])} if 'reference' in batch else {}),
                 **({'instrumental':True} if batch.get('instrumental') else {}),
                 'voice_control':'text_timbre_prompt','voice_exact_identity':False,'project_id':identifier,
                 'created_at':now,'status':'pending','stage':'queued' if slot=='B' and batch.get('schedule')==SCHEDULE and not batch.get('second_released_at') else 'generating','origin':'dual_generation',

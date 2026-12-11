@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>修歌与短片 · 桂花</title>
+<link rel="stylesheet" href="/refine.css">
+<script defer src="/refine-mv.js"></script><script defer src="/refine.js"></script>
+</head><body>
+<header><div class="bar"><a href="/" class="back" aria-label="返回桂花首页"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>桂花</a><i></i><span>修歌与短片</span>
+<div class="space"></div><select id="library" aria-label="选择歌曲"><option value="">选择歌曲</option></select>
+<button data-pick="audioFile" class="light"><b>＋</b> 导入歌曲</button></div></header>
+<main>
+<section id="empty" hidden>
+<div class="vinyl" aria-hidden="true"><i></i></div>
+<h1>从一首歌开始</h1><p>拖入音频或从曲库选一首歌，就能改词、对齐字幕、剪出副歌短片。</p>
+<button class="light" data-pick="audioFile">选择本地歌曲</button><small>MP3、WAV 或 FLAC　·　最大 150 MB</small>
+<div id="recent"></div>
+</section>
+<section id="workspace" hidden>
+<div class="row title"><h1 id="song"></h1><span class="version" id="version"></span><div class="space"></div>
+<span id="saveState" role="status"></span><button id="save" class="light" disabled>保存时间轴</button></div>
+<section id="deck">
+<div id="parts" aria-label="分段导航"></div>
+<div id="waveWrap"><canvas id="wave" aria-label="单击定位，拖动选择一段" tabindex="0"></canvas>
+<div id="needle"></div></div><div id="ticks"></div>
+<div class="transport row">
+<button class="round" id="play" aria-label="播放或暂停"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+<span id="clock">0:00.0</span><span id="total"></span><span class="space"></span>
+<div class="range row"><label>选区 <input id="start" aria-label="选区起点秒数" type="number" step=".01" min="0"></label>
+<span>—</span><label><input id="end" aria-label="选区终点秒数" type="number" step=".01" min="0"> 秒</label></div>
+<button id="audition">试听选区</button><button id="context" title="选区前后各多听两秒">前后各 2 秒</button>
+</div></section>
+<div class="columns">
+<section class="sheet"><div class="row"><h2>歌词时间轴</h2><span id="count"></span><div class="space"></div>
+<button class="quiet" id="importLyrics">导入歌词</button><button id="add">＋ 加一行</button></div>
+<div class="row note"><span>点行号选句，按住 Shift 连选</span><div class="space"></div><button class="link" id="shift">平移后续</button><button class="link" id="suggest">识别段落</button><button class="link" id="lrc">下载 LRC</button></div>
+<div id="lineHeader" class="lyric"><span></span><span>起点 / 秒</span><span>终点 / 秒</span><span>段落</span><span>歌词</span><span></span></div>
+<div id="lines"></div><p id="timingNote" hidden></p><div id="lyricEmpty" hidden><h3>还没有同步歌词</h3><p>导入 LRC，或粘贴歌词，边听边为每句打点。</p><button id="paste">添加歌词</button></div>
+</section>
+<section class="tools">
+<nav><button data-tab="takes" class="on">局部改歌</button><button data-tab="shorts">副歌短片</button><button data-tab="director">MV 联动</button></nav>
+<section id="takes">
+<div class="row"><label for="words">选区新歌词</label><div class="space"></div><span id="length"></span></div>
+<textarea id="words" rows="3" maxlength="3000" placeholder="填入重唱的歌词，保留原词可直接导入片段"></textarea>
+<div class="row action"><button data-pick="clip" id="local">导入替换片段</button><button id="paid" class="light">云端重唱</button></div>
+<p id="eligibility"></p><h3>版本试听</h3><div id="versions"></div>
+</section>
+<section id="shorts" hidden>
+<div class="row"><label for="span">推荐时长</label><select id="span"><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option></select>
+<div class="space"></div><button id="find">推荐高潮</button></div>
+<div id="suggestions"></div>
+<div class="row controls"><label for="speed">速度</label><input id="speed" class="bpm" type="number" min="30" max="300" step=".1" placeholder="自动"><small>BPM</small><span class="space"></span><button data-pick="visual">添加画面</button></div>
+<div id="media"></div><p id="mediaHint"></p>
+<div class="row action"><button class="light" id="render">导出快慢两版</button><button id="full">全曲歌词视频</button></div>
+<p>竖屏 720 × 1280 · 本机合成，使用当前版本和已保存歌词。</p>
+<div id="jobs"></div>
+</section>
+<section id="director" hidden>
+<div class="row"><h3>关联的 MV</h3><div class="space"></div><button id="reloadMV">刷新</button></div>
+<div id="sessions"></div>
+<button id="handoff" class="light">以当前版本新建 MV</button>
+<p>传入音频和已保存的时间轴，保留原工程。此步不生成新镜头，也不扣费。</p>
+</section></section></div>
+</section>
+</main>
+<dialog id="lyricsDialog"><div class="row"><h2>添加歌词</h2><div class="space"></div><button data-close class="link">关闭</button></div>
+<p>支持 LRC 时间戳和 [主歌]、[副歌] 等段落。纯文本可跟着音乐逐行打点。</p>
+<textarea id="source" rows="9" maxlength="40000" placeholder="[主歌]&#10;[00:03.20]第一句歌词&#10;[00:08.50]第二句歌词"></textarea>
+<div class="row"><button data-pick="textFile">选择 LRC / TXT</button><div class="space"></div><button id="parse" class="light">载入时间轴</button></div>
+<div id="tap" hidden><p id="cue"></p><div class="row"><button id="tapPlay">播放 / 暂停</button><button id="undo">上一步</button><button id="mark" class="light">标记句首</button></div><p>在每句开头按回车，最后一次标记结束时间。关闭弹窗可取消。</p></div>
+<p id="dialogError" role="alert"></p>
+</dialog>
+<dialog id="shiftDialog"><div class="row"><h2>平移后续字幕</h2><div class="space"></div><button class="link" data-close>关闭</button></div>
+<p id="shiftCount"></p><div class="row"><label for="offset">偏移秒数</label><input type="number" id="offset" step=".1" value="0.5"><div class="space"></div><button class="light" id="applyShift">应用偏移</button></div>
+<p>正数延后，负数提前。只移动字幕，音频和原 MV 不变。超出曲尾的最后一句将停在曲尾。</p><p id="shiftError" class="warn" role="alert"></p></dialog>
+<dialog id="preview"><div class="row"><h2>成片预览</h2><div class="space"></div><button class="link" data-close>关闭</button></div><video controls playsinline></video></dialog>
+<audio id="audio" preload="metadata"></audio>
+<input hidden id="audioFile" type="file" accept=".wav,.mp3,.flac">
+<input hidden id="clip" type="file" accept=".wav,.mp3">
+<input hidden id="visual" type="file" accept=".png,.jpg,.jpeg,.webp,.mov,.mp4,.webm" multiple>
+<input hidden id="textFile" type="file" accept=".lrc,.txt">
+<div id="toast" role="status" hidden></div>
+</body></html>

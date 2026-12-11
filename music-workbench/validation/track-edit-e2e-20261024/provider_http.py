@@ -19,15 +19,19 @@ def load_env():
 def request_json(url, key, payload=None, timeout=60):
     if not key:
         raise ValueError('请先配置自己的模型 API Key')
-    request = urllib.request.Request(url,
-        data=json.dumps(payload, ensure_ascii=False).encode('utf-8') if payload is not None else None,
-        headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'},
-        method='POST' if payload is not None else 'GET')
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         # This transport's only POST is a new YinChao song. Queries/downloads
         # remain available when the host's new-generation allowance is spent.
         with paid_call('song') if payload is not None else nullcontext():
+            # A reference upload is part of a single reserved song attempt.
+            # The lazy builder cannot send audio before the quota check.
+            body = payload() if callable(payload) else payload
+            request = urllib.request.Request(url,
+                data=json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else None,
+                headers={'Content-Type': 'application/json'},
+                method='POST' if body is not None else 'GET')
+            request.add_unredirected_header('Authorization', f'Bearer {key}')
             with opener.open(request, timeout=timeout) as response:
                 return json.load(response)
     except urllib.error.HTTPError as error:

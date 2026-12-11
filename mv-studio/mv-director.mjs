@@ -67,6 +67,13 @@ export function createMVDirector({data,key='',model='deepseek-flash',image,video
   const all=type=>fs.readdirSync(path.join(root,type)).filter(n=>UUID.test(n.slice(0,-5))&&n.endsWith('.json')).map(n=>read(path.join(root,type,n)));
   function source(s){const source=audioPath(s.project.source);if(hash(fs.readFileSync(source))!==s.source_sha256)throw fail('歌曲版本发生变化，请从音乐页重新进入',409);return source;}
   function publicSession(s){if(!s)return null;const result=clone(s);delete result.project;
+    // Link an existing song without publishing the private project or its metadata.
+    // Derive this on read so sessions created before the editor also work.
+    delete result.musicLink;
+    const link=s.project?.musicHandoff;
+    if(typeof link?.id==='string'&&UUID.test(link.id)&&typeof link.project_id==='string'&&UUID.test(link.project_id)){
+      result.musicLink={handoffId:link.id,projectId:link.project_id};
+    }
     if(result.plan){registerCurrentAssets(result);decorateAssets(result);}
     for(const shot of s.plan?.shots||[])if(result.importedShots?.[shot.id]){try{result.importedShots[shot.id].valid=!!manualShot(s,shot);}catch{result.importedShots[shot.id].valid=false;}}
     return result;}

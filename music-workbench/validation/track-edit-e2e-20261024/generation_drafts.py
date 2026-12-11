@@ -3,7 +3,8 @@ from __future__ import annotations
 import copy,json,threading,time,uuid
 from pathlib import Path
 import workflow as w
-from generation_pairs import request_fields,digest
+from generation_pairs import request_fields,digest,prompts
+from reference_audio import read_audio
 from paid_usage import PaidUsageError,setting
 
 def title_text(value):
@@ -30,12 +31,15 @@ class GenerationDrafts:
 
     @staticmethod
     def content(draft):
-        return {k:draft.get(k) for k in ('title','brief','style','voice','lyrics','version')}
+        fields={k:draft.get(k) for k in ('title','brief','style','voice','lyrics','version')}
+        if 'reference' in draft:fields['reference']=copy.deepcopy(draft['reference'])
+        return fields
 
     def public(self,draft):
         with self.lock:
             result={k:copy.deepcopy(draft.get(k)) for k in ('id','title','brief','style','voice','lyrics','stage','version','created_at','error','batch_id','approved_at','generation_error')}
             result['fingerprint']=digest(self.content(draft))
+            if 'reference' in draft:result['reference']=copy.deepcopy(draft['reference'])
             result['can_edit']=draft['stage']=='ready'
             result['can_confirm']=draft['stage'] in ('ready','confirmed')
             result['can_resume']=draft['stage']=='error'
@@ -54,6 +58,9 @@ class GenerationDrafts:
                 if draft['request_fingerprint']!=digest(fields):raise RuntimeError('同一草稿请求ID不能用于不同创作要求')
                 return self.public(draft)
             if identifier in self.workflow.jobs or identifier in self.pairs.batches:raise RuntimeError('草稿请求ID已被使用')
+            if 'reference' in fields:
+                read_audio(w.STREAM.ROOT,fields['reference'])
+                prompts(fields)
             self.require_capacity()
             draft={**fields,'id':identifier,'title':fields.get('title','新歌曲'),'version':1,'created_at':time.time(),
                    'request_fingerprint':digest(fields),'stage':'writing','error':None,'batch_id':None,'events':[],
@@ -125,6 +132,9 @@ class GenerationDrafts:
             if not isinstance(lyrics,str) or not 1<=len(lyrics.strip())<=5000:raise ValueError('歌词需1至5000字')
             fields=request_fields({'request_id':draft['id'],'brief':draft['brief'],'style':body.get('style',draft['style']),'voice':body.get('voice',draft['voice']),'lyrics':lyrics})
             new={'title':title_text(body.get('title',draft['title'])),'lyrics':fields['lyrics'],'style':fields['style'],'voice':fields['voice']}
+            if 'reference' in draft:
+                request_fields({**draft,**new})
+                prompts({**draft,**new})
             if any(draft.get(k)!=v for k,v in new.items()):draft.update(**new,version=draft['version']+1,updated_at=time.time());self.save_state(draft)
             return self.public(draft)
 
@@ -138,6 +148,11 @@ class GenerationDrafts:
             if draft['stage']!='confirmed':
                 batch_id=str(uuid.uuid5(uuid.UUID(draft['id']),'confirmed-generation'))
                 approved={k:draft[k] for k in ('brief','style','voice','lyrics','title')}
+                if 'reference' in draft:
+                    read_audio(w.STREAM.ROOT,draft['reference'])
+                    request_fields(draft)
+                    prompts(draft)
+                    approved['reference']=copy.deepcopy(draft['reference'])
                 draft.update(stage='confirmed',batch_id=batch_id,approved_at=time.time(),approved_fingerprint=fingerprint,
                              approved_payload={'request_id':batch_id,**approved},generation_error=None)
                 self.save_state(draft)  # Approval is durable before any payable call.

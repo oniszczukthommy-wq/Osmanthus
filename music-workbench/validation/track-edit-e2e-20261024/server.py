@@ -21,6 +21,7 @@ os.environ.setdefault('MUSIC_WORKBENCH_ROOT',str(ROOT))
 from workflow import Workflow, STREAM, PROJECTS, valid_id
 from generation_pairs import GenerationPairs
 from generation_drafts import GenerationDrafts
+import reference_audio
 from create_flow import CreationFlow, fields as creation_fields
 from video_score_music import start_video_score_music
 from mv_bridge import MVHandoffs, proxy_mv, attach_metadata_fingerprint
@@ -383,6 +384,21 @@ def assistant(body):
             'applied':True,'command':args,'audit_id':audit_id,
             'model_seconds':round(time.perf_counter()-started,3),'usage':response.get('usage')}
 
+from refine import Refine, handle as handle_refine
+
+
+def refine_source(key):
+    meta = mv_source(key, freeze=True)
+    if meta.get('audio_file') and not meta['timed_lyrics']:
+        result = song_lyrics(key).get('job') or {}
+        if result.get('stage') == 'ready':
+            meta['timed_lyrics'] = result.get('lines', [])
+    return meta
+
+
+REFINE = Refine(ROOT, refine_source, MV_HANDOFFS)
+
+
 class Handler(BaseHTTPRequestHandler):
     def parse_request(self):
         if not super().parse_request():return False
@@ -432,6 +448,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path=unquote(urlparse(self.path).path)
+        if path in ('/refine','/refine.css','/refine.js','/refine-mv.js') or path=='/api/refine' or path.startswith('/api/refine/'):
+            return handle_refine(self, REFINE, path)
         if path=='/mv':
             self.send_response(302);self.send_header('Location','/mv/');self.send_header('Content-Length','0');self.end_headers();return
         if path.startswith('/mv/'):return proxy_mv(self,MV_PORT)
@@ -582,6 +600,7 @@ class Handler(BaseHTTPRequestHandler):
             if match[1] not in STYLE_PREVIEW_IDS:return self.json(404,{'error':'文件不存在'})
             try:return self.serve(media_file(ROOT/'assets'/'style-covers',match[1]+'.webp',('.webp',)))
             except ValueError:return self.json(404,{'error':'文件不存在'})
+        if path in ('/reference-track.js','/reference-track.css'):return self.serve(ROOT/path[1:])
         if path=='/api/style-previews':return self.json(200,{'ids':available_style_previews(ROOT)})
         match=re.fullmatch(r'/style-previews/([a-z0-9-]+)\.mp3',path)
         if match:
@@ -619,9 +638,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global PROJECT
+        if urlparse(self.path).path.startswith('/api/refine/'):
+            return handle_refine(self, REFINE, unquote(urlparse(self.path).path), post=True)
         if urlparse(self.path).path.startswith('/mv/'):return proxy_mv(self,MV_PORT)
         try:
             length=int(self.headers.get('Content-Length',0))
+            if urlparse(self.path).path=='/api/creation/reference':
+                try:
+                    filename=unquote(self.headers.get('X-Reference-Name',''))
+                    return self.json(201,reference_audio.stage(STREAM.ROOT,self.rfile,length,filename))
+                except Exception:
+                    self.close_connection=True
+                    raise
             if urlparse(self.path).path=='/api/stem-split/jobs':
                 if not 0<length<=MAX_STEM_BYTES:
                     self.close_connection=True

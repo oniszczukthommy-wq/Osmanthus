@@ -54,6 +54,7 @@ def fields(body):
     if instrumental and lyrics:raise ValueError('纯音乐不接受歌词，请关闭纯音乐后使用自填歌词')
     if not brief:brief='按照用户指定的风格和配器创作完整纯音乐' if instrumental else '按照用户填写的歌词、风格与人声要求创作完整原创歌曲'
     payload={'request_id':body.get('request_id'),'brief':brief,'style':style,'voice':voice}
+    if 'reference' in body:payload['reference']=body['reference']
     if instrumental:payload['instrumental']=True
     if lyrics:payload['lyrics']=lyrics
     if title:payload['title']=title

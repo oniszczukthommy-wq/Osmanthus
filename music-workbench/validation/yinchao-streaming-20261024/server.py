@@ -19,6 +19,7 @@ ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
 from provider_http import load_env,request_json,download
 from paid_usage import PaidUsageError
+import reference_audio
 
 PORT=int(os.environ.get('YINCHAO_STREAM_PORT','8602'))
 LOCK=threading.RLock()
@@ -49,7 +50,14 @@ def public(job:dict)->dict:
         return result
 
 
-def provider_submission(job:dict):
+def provider_submission(job:dict,upload_id=None):
+    if 'reference' in job:
+        ref=reference_audio.validate(job['reference'])
+        if not upload_id or job.get('instrumental') or job['model']!='v3.5':
+            raise ValueError('参考曲生成参数无效，未提交歌曲')
+        return 'https://open.yinchaoyongxian.com/api/v1/song/generate',{
+            'model':'v3.5','task_type':'reference','prompt':job['prompt'],'lyric':job['lyrics'],'n':1,
+            'similarity':ref['similarity'],'reference_audio':{'audio_type':'upload_id','audio_content':upload_id}}
     if job.get('instrumental'):
         return 'https://open.yinchaoyongxian.com/api/v1/song/instrumental',{'model':job['model'],'prompt':job['prompt'],'n':1}
     return 'https://open.yinchaoyongxian.com/api/v1/song/generate',{'model':job['model'],'task_type':'normal','prompt':job['prompt'],'lyric':job['lyrics'],'n':1}
@@ -61,8 +69,16 @@ def worker(job:dict)->None:
         if job.get('status')=='done' and job.get('audio_url'):
             finish_download(job);return
         if not job.get('task_id'):
-            endpoint,body=provider_submission(job)
-            (folder/'request.json').write_text(json.dumps(body,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+            def prepare_reference():
+                upload_id=reference_audio.upload(ROOT,job,key)
+                _,payload=provider_submission(job,upload_id)
+                (folder/'request.json').write_text(json.dumps(payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+                return payload
+            if 'reference' in job:
+                endpoint,body='https://open.yinchaoyongxian.com/api/v1/song/generate',prepare_reference
+            else:
+                endpoint,body=provider_submission(job)
+                (folder/'request.json').write_text(json.dumps(body,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             # Persist intent before posting. Restart never silently resubmits.
             with LOCK:job['submission_started']=True;persist(job)
             response=request_json(endpoint,key,body)

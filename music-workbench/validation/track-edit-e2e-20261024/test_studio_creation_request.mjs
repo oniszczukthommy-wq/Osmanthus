@@ -197,7 +197,7 @@ await test('correcting creation input clears only its own stale error, preservin
  context.creationFormError='old creation error';nodes['studio-global-status'].textContent='new export error';context.clearCreationFormError();assert.equal(nodes['studio-global-status'].textContent,'new export error');
 });
 await test('changing routes dismisses stale global and dialog errors without relying on polling',async()=>{
- const cleared=[],element={hidden:false},context={status:(text,error)=>cleared.push([text,error]),creationFormError:'old',navigation:0,pendingEditor:{},page:'create',closeDrawers:()=>{},$:()=>({close:()=>{}}),root:{classList:{remove:()=>{},add:()=>{}}},q:()=>element,all:()=>[],window:{scrollTo:()=>{}}};
+ const cleared=[],element={hidden:false},context={pauseStylePreview:()=>{},status:(text,error)=>cleared.push([text,error]),creationFormError:'old',navigation:0,pendingEditor:{},page:'create',closeDrawers:()=>{},$:()=>({close:()=>{}}),root:{classList:{remove:()=>{},add:()=>{}}},q:()=>element,all:()=>[],window:{scrollTo:()=>{}}};
  const fn=source.slice(source.indexOf('function navigate('),source.indexOf('function home('));vm.runInNewContext(fn,context);context.navigate('editor');assert.deepEqual(cleared,[['',false]]);assert.equal(context.creationFormError,null);assert.equal(context.page,'editor');
 });
 await test('hidden legacy recovery still resolves before a new lyric draft and never resends old music',async()=>{

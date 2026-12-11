@@ -170,7 +170,7 @@ def doctor():
         print('Python 基础依赖: OK')
     except (RuntimeError,OSError,subprocess.SubprocessError):
         issues.append('Node.js 或 Python 依赖不完整，请先运行安装脚本')
-    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','YINCHAO_API_KEY','DASHSCOPE_API_KEY']))
+    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','DASHSCOPE_API_KEY']))
     for issue in issues:print(issue,file=sys.stderr)
     return 1 if issues else 0
 
