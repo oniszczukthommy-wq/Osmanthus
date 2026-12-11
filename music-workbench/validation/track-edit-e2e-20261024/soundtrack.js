@@ -515,14 +515,15 @@
     );
     focus(active);
   }
-  $('add').onclick = () => {
+  $('add').onclick = () => addEventAt(movie.currentTime, $('kind').value, true);
+  function addEventAt(position, kind, snap) {
     if (draft.events.length >= 64) return notice('每段最多添加 64 条音效', true);
     active = crypto.randomUUID();
     edit(() =>
       draft.events.push({
         id: active,
-        time: at(movie.currentTime, true),
-        kind: $('kind').value,
+        time: at(position, snap),
+        kind,
         source: 'manual',
         mute: false,
         gain: 0.75,
@@ -531,7 +532,7 @@
     renderEvents();
     info();
     $('events').querySelector('.focus').scrollIntoView({ block: 'nearest' });
-  };
+  }
   $('restore').onclick = () => {
     edit(() => (draft.events = clone(project.initial.events)));
     active = '';
@@ -627,6 +628,230 @@
             : '人声亮度';
     }
   }
+  const cloudRoute = '/mv/api/score-assist';
+  let cloudCaps = {},
+    cloudPending = false,
+    assistGeneration = 0;
+  const providerTitle = () => ($('cueProvider').value === 'ark' ? '火山方舟' : '阿里云百炼');
+  function assistControls() {
+    const caps = cloudCaps;
+    $('readAction').disabled = cloudPending || !caps[$('cueProvider').value];
+    $('transcribe').disabled = cloudPending || !caps.asr || !project.meta.has_audio;
+    $('cueProvider').disabled = cloudPending;
+    $('speechHint').textContent = project.meta.has_audio
+      ? '仅发送视频原声。返回文本和时间戳，可逐句检查后导出。'
+      : '原视频没有音轨，无需转写。';
+    $('assistCost').textContent =
+      !caps.ali && !caps.ark
+        ? '本机未启用云端辅助。已有的分析结果仍可查看。'
+        : '新分析可能按量计费，发送前会再次确认。相同请求优先从本机读取。';
+  }
+  function cloudParams(task) {
+    return {
+      materialId: project.source_material || project.id,
+      task,
+      provider: task === 'asr' ? 'ali' : $('cueProvider').value,
+      time: task === 'cue' ? Math.min(project.duration, Math.round(movie.currentTime * 1000) / 1000) : 0,
+    };
+  }
+  function subtitleStamp(sec, srt) {
+    const n = Math.round(sec * (srt ? 1000 : 100)),
+      base = srt ? 1000 : 100,
+      t = Math.floor(n / base);
+    const mm = String(Math.floor(t / 60)).padStart(2, '0'),
+      ss = String(t % 60).padStart(2, '0');
+    return (
+      (srt ? '00:' : '[') +
+      mm +
+      ':' +
+      ss +
+      (srt ? ',' : '.') +
+      String(n % base).padStart(srt ? 3 : 2, '0') +
+      (srt ? '' : ']')
+    );
+  }
+  function downloadText(text, ext) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    a.download = project.title + '-原声.' + ext;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  function showSpeech({ result, cached }) {
+    const box = $('speechResult'),
+      lines = document.createElement('div'),
+      files = document.createElement('div');
+    box.hidden = false;
+    box.replaceChildren();
+    const note = document.createElement('small');
+    note.textContent =
+      (cached ? '本机记录 · ' : '') +
+      (result.text ? result.segments.length + ' 段有时间戳，请听校' : '未识别到清晰语音');
+    box.append(note);
+    if (!result.text) return;
+    lines.id = 'speechLines';
+    files.className = 'row';
+    const segments = result.segments;
+    for (const seg of segments) {
+      const row = document.createElement('div');
+      row.className = 'cutText';
+      const content = document.createElement('span');
+      content.textContent = seg.text;
+      row.append(
+        button(time(seg.start), () => {
+          stop();
+          seek(seg.start);
+          play();
+        }),
+        content
+      );
+      lines.append(row);
+    }
+    if (!segments.length) {
+      const p = document.createElement('p');
+      p.textContent = result.text;
+      lines.append(p);
+    }
+    const visible = segments
+      .map((s) => s.text)
+      .join('')
+      .replace(/\s/g, '');
+    if (visible !== result.text.replace(/\s/g, '')) note.textContent = '时间戳不全，完整文字请下载 TXT。';
+    if (segments.length) {
+      files.append(
+        button('下载 SRT', () =>
+          downloadText(
+            segments
+              .map((s, i) =>
+                [i + 1, subtitleStamp(s.start, true) + ' --> ' + subtitleStamp(s.end, true), s.text].join(
+                  '\r\n'
+                )
+              )
+              .join('\r\n\r\n') + '\r\n',
+            'srt'
+          )
+        ),
+        button('下载 LRC', () =>
+          downloadText(segments.map((s) => subtitleStamp(s.start, false) + s.text).join('\n'), 'lrc')
+        )
+      );
+    }
+    files.append(button('下载 TXT', () => downloadText(result.text, 'txt')));
+    box.append(lines, files);
+  }
+  function showCue({ result, cached, provider }) {
+    const box = $('actionResult'),
+      note = document.createElement('small'),
+      text = document.createElement('p');
+    box.hidden = false;
+    box.replaceChildren();
+    note.textContent =
+      (cached ? '本机记录 · ' : '') +
+      (provider === 'ali' ? '百炼' : '方舟') +
+      ' · ' +
+      (result.kind ? time(result.time) + ' · ' + descr(result.kind) : '未找到明确动作');
+    text.textContent = result.description;
+    box.append(note, text);
+    if (!result.kind) return;
+    const actions = document.createElement('div');
+    actions.className = 'row';
+    actions.append(
+      button('定位', () => {
+        stop();
+        seek(result.time);
+      }),
+      button('试听', () => audition(result.kind)),
+      button(
+        '加入时间线',
+        () => {
+          const old = draft.events.find(
+            (e) => e.kind === result.kind && Math.abs(e.time - result.time) < 0.04
+          );
+          if (old) {
+            focus(old.id);
+            stop();
+            seek(old.time);
+            return notice('该位置已有相同音效，已定位到原来的标记');
+          }
+          addEventAt(result.time, result.kind, false);
+        },
+        'file'
+      )
+    );
+    box.append(actions);
+  }
+  async function resetAssist() {
+    const generation = ++assistGeneration;
+    cloudPending = false;
+    $('assistStatus').textContent = '';
+    shown('actionResult', false);
+    shown('speechResult', false);
+    const caps = await request(cloudRoute).catch(() => ({}));
+    if (generation !== assistGeneration) return;
+    cloudCaps = caps;
+    if (!caps.ali && caps.ark) $('cueProvider').value = 'ark';
+    assistControls();
+  }
+  async function savedAssist(task, params, generation) {
+    const res = await request(cloudRoute + '/saved?' + new URLSearchParams(params));
+    if (generation !== assistGeneration) return true;
+    if (!res.cached) return false;
+    (task === 'cue' ? showCue : showSpeech)(res);
+    return true;
+  }
+  function confirmCloud(task, statement) {
+    const dialog = $('submitCloud');
+    dialog.returnValue = 'cancel';
+    $('cloudTitle').textContent = task === 'cue' ? '识别画面动作' : '转写原声字幕';
+    $('payloadInfo').textContent = statement;
+    $('confirmCloud').textContent = task === 'cue' ? '发送静帧并分析' : '发送原声并转写';
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'approve'), { once: true });
+      dialog.showModal();
+    });
+  }
+  async function runAssist(task, readOnly = false) {
+    if (!project || busy || cloudPending) return;
+    if (!readOnly) stop();
+    const generation = assistGeneration;
+    const params = cloudParams(task);
+    cloudPending = true;
+    assistControls();
+    $('assistStatus').textContent = '';
+    try {
+      if ((await savedAssist(task, params, generation)) || readOnly) return;
+      const statement =
+        task === 'cue'
+          ? '将 ' +
+            time(params.time) +
+            ' 附近约 2 秒内的最多 6 张静帧发送给' +
+            providerTitle() +
+            '识别动作。不会发送声音。'
+          : '将这段视频的原声（约 ' +
+            project.duration.toFixed(1) +
+            ' 秒）发送给阿里云百炼转写。不会发送画面、配乐或导入的分轨。';
+      if (!(await confirmCloud(task, statement)) || generation !== assistGeneration) return;
+      $('assistStatus').textContent = task === 'cue' ? '正在识别动作…' : '正在转写原声…';
+      const res = await post(cloudRoute, { ...params, approved: true });
+      if (generation !== assistGeneration) return;
+      (task === 'cue' ? showCue : showSpeech)(res);
+      $('assistStatus').textContent = '';
+    } catch (err) {
+      if (generation === assistGeneration && !readOnly) $('assistStatus').textContent = err.message;
+    } finally {
+      if (generation === assistGeneration) {
+        cloudPending = false;
+        assistControls();
+      }
+    }
+  }
+  $('cueProvider').onchange = () => {
+    shown('actionResult', false);
+    assistControls();
+    runAssist('cue', true);
+  };
+  $('readAction').onclick = () => runAssist('cue');
+  $('transcribe').onclick = () => runAssist('asr');
   function tab(name) {
     for (const b of document.querySelectorAll('[data-tab]')) {
       const open = b.dataset.tab === name;
@@ -635,7 +860,13 @@
       shown(b.dataset.tab, open);
     }
   }
-  for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
+  for (const b of document.querySelectorAll('[data-tab]'))
+    b.onclick = () => {
+      tab(b.dataset.tab);
+      if (b.dataset.tab === 'assist' && !cloudPending) {
+        if ($('actionResult').hidden) void runAssist('cue', true);
+      }
+    };
   for (const b of document.querySelectorAll('[data-mode]'))
     b.onclick = () => {
       if (draft.mode === b.dataset.mode) return;
@@ -747,6 +978,7 @@
       history.replaceState(null, '', '/soundtrack?id=' + s.id);
       document.title = s.title + ' · 分轨与音效 · 桂花';
       tab('sound');
+      void resetAssist();
       for (const key of Object.keys(savedGain)) delete savedGain[key];
     }
     updateAudio();
@@ -899,5 +1131,13 @@
       $('library').value = project.id;
     } else shown('empty', true);
     await songs();
+    if (project && query.get('panel') === 'assist') {
+      tab('assist');
+      const position = Number(query.get('at'));
+      if (Number.isFinite(position) && position >= 0 && position < project.duration) seek(position);
+      const generation = assistGeneration;
+      const task = query.get('task') === 'asr' ? 'asr' : 'cue';
+      await savedAssist(task, cloudParams(task), generation).catch(() => {});
+    }
   });
 })();

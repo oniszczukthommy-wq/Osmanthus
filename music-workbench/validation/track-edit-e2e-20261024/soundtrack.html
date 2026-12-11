@@ -32,6 +32,17 @@
         </div>
         <p id="conflictError" role="alert" hidden></p>
       </dialog>
+      <dialog id="submitCloud" aria-labelledby="cloudTitle">
+        <form method="dialog">
+          <h2 id="cloudTitle">确认发送素材</h2>
+          <p id="payloadInfo"></p>
+          <p>请确认你有权使用这段素材。服务商可能扣除额度或按量计费。分析结果会保存在本机。</p>
+          <div class="row">
+            <button value="cancel" autofocus>取消</button>
+            <button id="confirmCloud" value="approve" class="primary">确认发送</button>
+          </div>
+        </form>
+      </dialog>
       <section id="empty" hidden>
         <div class="emptyState">
           <svg viewBox="0 0 66 48" aria-hidden="true">
@@ -72,7 +83,7 @@
           <aside>
             <div class="tabs">
               <button data-tab="sound" class="chosen">配乐与音量</button
-              ><button data-tab="visual">画面动效</button>
+              ><button data-tab="visual">画面动效</button><button data-tab="assist">云端辅助</button>
             </div>
             <section id="sound">
               <div class="row stretch">
@@ -116,6 +127,28 @@
               <div class="slot" id="drumFile"></div>
               <div class="slot" id="vocalFile"></div>
               <p class="subtle">参考轨只控制画面，不会重复混进成片。请从视频起点对齐，过长的部分会截去。</p>
+            </section>
+            <section id="assist" hidden>
+              <div class="row assistTitle">
+                <h2>按动作配音效</h2>
+                <span class="spacer"></span>
+                <select id="cueProvider" aria-label="画面分析模型">
+                  <option value="ali">百炼 · Qwen3.8 Flash</option>
+                  <option value="ark">方舟 · 豆包 Seed 2.1 Lite</option>
+                </select>
+              </div>
+              <p id="frameHint">定位到动作结束处。仅发送附近最多 6 张静帧，不发送原声。</p>
+              <button id="readAction">分析当前位置</button>
+              <div id="actionResult" aria-live="polite" hidden></div>
+              <div class="row assistTitle subtitleTitle">
+                <h2>原声转字幕</h2>
+                <span class="spacer"></span><small>百炼 · Qwen Audio ASR</small>
+              </div>
+              <p id="speechHint">仅发送视频原声。返回文本和时间戳，可逐句检查后导出。</p>
+              <button id="transcribe">转写原声</button>
+              <div id="speechResult" aria-live="polite" hidden></div>
+              <p id="assistCost">新分析会消耗额度或按量计费，提交前会再次确认。相同结果优先从本机读取。</p>
+              <p id="assistStatus" role="status"></p>
             </section>
           </aside>
         </div>

@@ -113,6 +113,9 @@ def start_service(kind, state):
     env = dict(os.environ, MUSIC_EDITOR_PORT=str(MUSIC_PORT), MUSIC_MV_PORT=str(MV_PORT),
                PORT=str(MV_PORT), MUSIC_BASE_URL=BASE, PYTHONUTF8='1', PYTHONIOENCODING='utf-8',
                FFMPEG_BIN=str(media_binary('ffmpeg')), FFPROBE_BIN=str(media_binary('ffprobe')))
+    if kind != 'mv':
+        for private_key in ('MV_SCORE_ARK_KEY', 'MV_SCORE_BAILIAN_KEY'):
+            env.pop(private_key, None)
     if (MV / '.env').is_file():
         env.setdefault('MV_ENV_FILE', str(MV / '.env'))
     RUNTIME.mkdir(parents=True, exist_ok=True)

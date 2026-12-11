@@ -16,6 +16,7 @@ import {createAliImage} from './aliyun-image.mjs';
 import {createAliSpeech} from './aliyun-speech.mjs';
 import {createCanvasPrompts} from './canvas-prompts.mjs';
 import {createVideoScoring} from './video-scoring.mjs';
+import {createScoreAssist} from './score-assist.mjs';
 import {createCanvasGeneration} from './canvas-generation.mjs';
 import {createCanvasFirstFrame} from './canvas-first-frame.mjs';
 import {createCanvasVideoEditor} from './canvas-video-editor.mjs';
@@ -58,6 +59,10 @@ if(fs.existsSync(path.join(PUBLIC,'assets/sample-song.mp3')))waveform(path.join(
 function version(p,label,output=null){const id=uid(),v={id,createdAt:new Date().toISOString(),label,project:clone(p),output};json(path.join(DATA,'versions',id+'.json'),v);return v;}
 const activeProjectFile=path.join(DATA,'project.json'),UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const materials=createMaterialStore({data:DATA,probe,write:json});
+const scoreAssist=createScoreAssist({data:DATA,materials,ffmpeg:ff,usage:textUsage});
+// The separate keys for these actions do not enable image or video generation.
+delete process.env.MV_SCORE_ARK_KEY;
+delete process.env.MV_SCORE_BAILIAN_KEY;
 const imageModel=createAliImage({data:DATA,key:aliKey,workspace:process.env.DASHSCOPE_WORKSPACE_ID||env.DASHSCOPE_WORKSPACE_ID||'',probe,budgetCny:Number(process.env.MV_IMAGE_BUDGET_CNY||4),maxBudgetCny:Number(process.env.MV_IMAGE_BUDGET_CNY||4),watermark:modelWatermark});
 const imageVideo=createAliVideo({data:DATA,key:aliKey,workspace:process.env.DASHSCOPE_WORKSPACE_ID||env.DASHSCOPE_WORKSPACE_ID||'',model:'wan2.6-i2v-flash',probe,budgetCny:Number(process.env.MV_VIDEO_BUDGET_CNY||20),watermark:modelWatermark});
 const speechModel=createAliSpeech({data:DATA,key:aliKey,workspace:process.env.DASHSCOPE_WORKSPACE_ID||env.DASHSCOPE_WORKSPACE_ID||'',probe,budgetCny:1});
@@ -321,6 +326,16 @@ export function createServer({media=mediaProcessing}={}){const {probe,waveform}=
   if(method==='GET'&&route==='/api/project'){const cached=read(activeProjectFile),record=cached&&canvasProjects.get(cached.id,{includeArchived:true}),project=record?(record.archivedAt?null:record.project):cached;let wave=[];try{if(project)wave=await waveform(audioPath(project.source));}catch{}return send(200,{project,waveform:wave});}
   if((method==='PUT'||method==='POST')&&route==='/api/project'){const project=persistProject(JSON.parse(await body(req,MAX_CANVAS_RECORD_BYTES)));return send(200,{saved:true,project,record:canvasProjects.get(project.id)});}
   if(method==='GET'&&route==='/api/materials')return send(200,{materials:materials.list()});
+  if(method==='GET'&&route==='/api/score-assist')return send(200,scoreAssist.capabilities());
+  if(method==='GET'&&route==='/api/score-assist/saved'){
+   const input=Object.fromEntries(u.searchParams);
+   return send(200,await scoreAssist.submit({...input,time:Number(input.time)},true));
+  }
+  if(method==='POST'&&route==='/api/score-assist'){
+   if(req.headers['x-osmanthus-edit']!=='1'||!/^application\/json\b/i.test(req.headers['content-type']||''))return send(403,{error:'请从本机分轨与音效页确认提交'});
+   const input=JSON.parse(await body(req,4096));
+   return send(200,await scoreAssist.submit(input));
+  }
   if(method==='POST'&&route==='/api/video-scoring/analyze'){
    const input=JSON.parse(await body(req,8192));
    return send(200,await videoScoring.analyze(input));

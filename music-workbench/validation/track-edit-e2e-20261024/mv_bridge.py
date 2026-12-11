@@ -96,7 +96,7 @@ def proxy_mv(handler,port):
     if method not in ('GET','HEAD','POST','PUT','DELETE'):return handler.json(405,{'error':'MV不支持这个操作'})
     if length<0 or length>80_000_000:return handler.json(413,{'error':'MV请求过大'})
     payload=handler.rfile.read(length) if length else None
-    headers={k:handler.headers[k] for k in ('Content-Type','Range','X-Filename') if handler.headers.get(k)}
+    headers={k:handler.headers[k] for k in ('Content-Type','Range','X-Filename','X-Osmanthus-Edit','Sec-Fetch-Site') if handler.headers.get(k)}
     headers['Host']=f'127.0.0.1:{port}';headers['Origin']=f'http://127.0.0.1:{port}'
     connection=http.client.HTTPConnection('127.0.0.1',port,timeout=120);started=False
     try:

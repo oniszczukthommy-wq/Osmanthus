@@ -315,6 +315,7 @@ class Soundtracks:
         tracks = {k: source['assets'][value_id(ref)] for k, ref in refs.items()}
         selected = set(source['samples']) | {v['id'] for v in tracks.values()}
         s = {k: source[k] for k in ('duration', 'meta', 'analysis', 'initial', 'samples')}
+        s['source_material'] = source.get('source_material', key)
         s.update(
             id=uid(),
             title=source['title'][:92] + ' · 副本',

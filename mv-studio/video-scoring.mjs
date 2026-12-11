@@ -17,11 +17,12 @@ function intervals(duration) {
   }));
 }
 
-async function extractFrame(ffmpeg, file, time, signal) {
+export async function extractFrame(ffmpeg, file, time, signal) {
   const options = {encoding: 'buffer', windowsHide: true, maxBuffer: 600_000, signal};
   const scale = 'scale=512:512:force_original_aspect_ratio=decrease';
   const read = (seekOptions, filter) => execute(ffmpeg, [
     '-nostdin', '-v', 'error', '-threads', '1', '-protocol_whitelist', 'file,pipe',
+    '-format_whitelist', 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm',
     '-ss', String(time), ...seekOptions, '-i', file, '-map', '0:V:0', '-frames:v', '1',
     '-vf', filter, '-threads', '1', '-an', '-sn', '-c:v', 'mjpeg', '-q:v', '4', '-f', 'image2pipe', 'pipe:1',
   ], options);
