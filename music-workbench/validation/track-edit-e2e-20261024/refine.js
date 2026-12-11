@@ -149,7 +149,7 @@ function select(a,b,update=true){
   $('local').disabled=b-a>120||b-a<.1-1e-7;
   $('paid').disabled=!state.capabilities.mureka||b-a<3||b-a>120;
   $('eligibility').textContent=($('local').disabled?'请圈选 0.1 至 120 秒。':'导入等长的 WAV 或 MP3 混音片段，最多 30 MB。')+
-    (!state.capabilities.mureka?'云端重唱未启用。'+(state.capabilities.reason||''):b-a<3?'重唱至少需要 3 秒。':'云端额度已用 '+state.capabilities.used+' / '+state.capabilities.limit+'。');
+    (!state.capabilities.mureka?'云端重唱未启用。'+(state.capabilities.reason||''):b-a<3?'重唱至少需要 3 秒。':'Mureka '+state.capabilities.region_label+'已提交 '+state.capabilities.used+' / '+state.capabilities.limit+' 次。建议选择 10 至 30 秒。');
   draw();return true;
 }
 for(const id of ['start','end'])$(id).onchange=()=>{
@@ -356,13 +356,14 @@ function renderVersions(){
   $('versions').innerHTML=versions.map(v=>{
     const ready=v.status==='ready',active=state.active===v.id;
     const desc=v.id==='original'?'始终保留':rangeText(v.start,v.end)+' · '+(v.provider==='local'?'本地替换':'云端重唱');
-    const msg=v.status==='pending'?'处理中':v.status==='unknown'?'提交结果待确认，请勿重复付费':v.status==='error'?'未完成':'';
+    const msg=v.status==='pending'?'处理中':v.status==='unknown'?'提交结果待确认，请勿重复付费':v.status==='error'?'未完成':v.status==='review'?'原件待核对':'';
     return `<div class="take" data-id="${esc(v.id)}"><div class="row">
       <strong>${esc(v.label)}</strong>${active?'<small class="current">当前</small>':''}<span class="space"></span>
       ${ready?`<button class="link" data-act="listen">${heard===v.id?'重听':'切换试听'}</button>
       <a class="link" download="${esc(state.title+'-'+v.label)}.wav" href="${fileUrl('audio',v.id)}">下载</a>
       ${!active?'<button data-act="use">'+(v.id==='original'?'恢复原版':'使用此版')+'</button>':''}`:
       (v.status==='pending'||v.status==='unknown'?'<button data-act="poll">查询结果</button>':'')}
+      ${v.provider_original?`<a class="link" href="${fileUrl('provider-original',v.id)}" download>下载服务商原件</a>`:''}
       </div><small>${desc}${msg?' · '+msg:''}</small>
       ${v.lyrics?'<small>'+esc(v.lyrics)+'</small>':''}${(v.error||v.warning)?'<small class="warn">'+esc(v.error||v.warning)+'</small>':''}</div>`;
   }).join('');
@@ -407,8 +408,9 @@ async function take(file){
   }else{
     if(!lyrics)throw new Error('请填入重唱歌词。');
     const cap=state.capabilities;
-    if(!confirm(`将整首音频和新歌词上传到 Mureka，重唱 ${rangeText(start,end)}。\n本次提交占 1 次云端改词额度，剩余 ${cap.limit-cap.used} 次。实际金额按服务商账户计费。\n确认拥有使用权并付费提交？`))return;
-    state=await post('take',{...body,confirmed:true});
+    const cost=cap.region==='cn'?'国内站标价每首 ¥0.95':'国际站标价每首 $0.10';
+    if(!confirm(`将整首音频和新歌词上传到 Mureka ${cap.region_label}，重唱 ${rangeText(start,end)}。\n本次提交占 1 次云端改词额度，剩余 ${cap.limit-cap.used} 次。${cost}，按返回的歌曲数量计费，实际金额以服务商账单为准。\n确认拥有使用权并付费提交？`))return;
+    state=await post('take',{...body,confirmed:true,region:cap.region});
   }
   renderVersions();select(...selection,false);
   const item=state.versions.find(v=>v.id===request_id);

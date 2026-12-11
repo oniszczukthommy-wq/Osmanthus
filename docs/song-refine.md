@@ -10,8 +10,22 @@
 
 1. 点击歌词行号定位，按住 Shift 连选多句，或直接在波形上拖出选区。点击「前后各 2 秒」检查接缝。
 2. 在「局部改歌」填入新词。可以导入与选区等长的已混音 WAV 或 MP3（最大 30 MB，0.1 至 120 秒）。导入原始清唱会连同选区内的伴奏一起替换。
-3. 云端重唱另需 Mureka 账户和额度，选择 3 至 120 秒并确认上传整曲和新歌词。服务商还可能按账户限制时长、结果数和可用模型。提交后选择「查询结果」读取原任务。遇到状态不明，先核对服务商记录，避免重复扣费。
+3. 云端重唱需要对应站点的 Mureka API 额度。首次建议选择 10 至 30 秒，先核对站点和价格，再确认上传整首歌曲和新歌词。提交后选择「查询结果」读取原任务。审核中请稍后查询，提交状态不明时先到原站点核对记录，避免重复付费。
 4. 点击「切换试听」对比同一位置，选定后使用此版。原版和其他候选仍可试听、下载、恢复。选区外保持原采样。若新歌词行数变化，选区内会先合并显示，需要再校时。
+
+### 云端重唱的区域和结果
+
+在根目录 `.env` 选择站点，修改配置后重启音乐服务。默认沿用国际站。使用国内站时将 `MUREKA_REGION` 改为 `cn`，配置国内站专用的 `MUREKA_CN_API_KEY`。仅在确认费用后再将 `MUREKA_REGION_EDIT_LIMIT` 设为正整数。两站共用本机累计提交次数，失败和结果不明的请求也会计数。一次请求可能返回多个结果，次数上限无法限定实际扣费金额。
+
+| 站点 | 新任务设置 | 密钥与官方说明 | 公开价格 |
+| --- | --- | --- | --- |
+| 国内站 | `MUREKA_REGION=cn` | [国内站密钥](https://platform.mureka.cn/docs/cn/quickstart.html) 只发往 `api.mureka.cn` | [国内站价格](https://platform.mureka.cn/pricing) |
+| 国际站 | `MUREKA_REGION=international` | [国际站密钥](https://platform.mureka.ai/docs/en/quickstart.html) 只发往 `api.mureka.ai` | [国际站价格](https://platform.mureka.ai/pricing) |
+
+- 新任务固定使用提交时的站点。切换区域后，查询旧任务仍需保留原站点对应的密钥。旧版未记录区域的任务归到国际站。服务不会换站重试或将密钥附到音频下载链接上。
+- [国内站局部编辑](https://platform.mureka.cn/docs/api/operations/post-v1-song-region-edit.html)和[国际站局部编辑](https://platform.mureka.ai/docs/api/operations/post-v1-song-region-edit.html)均要求至少 3 秒、歌词不超过 3000 字。桂花允许选取 3 至 120 秒，两站价目页列出的编辑范围为 10 至 30 秒，实际受理范围以服务商为准。桂花不会擅自扩大选区。
+- [国内站文档](https://platform.mureka.cn/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html)中的 `watermarked=true` 表示结尾有 5 秒音频标识。服务商明确标记带标识、国内站未明确标记状态，或整曲时长变化超过容差时，桂花完整保存收到的原文件供下载核对。此时不裁剪、不自动应用，也不会把它列作可切换的混音。
+- 国内站音频只从[官方音频示例](https://platform.mureka.cn/docs/api/operations/post-v1-song-stem.html)使用的 `cdn.mureka.cn` 下载。国际站沿用 `mureka.ai` 子域。遇到未核验的主机或重定向，服务会停止下载。请先到原站点查看结果，不必再次提交生成。
 
 ## 歌词和 MV
 
@@ -30,7 +44,9 @@
 | 根目录 .env 设置 | 作用 |
 | --- | --- |
 | YINCHAO_API_KEY | 音潮参考曲及歌曲生成权限 |
-| MUREKA_API_KEY | Mureka 局部重唱权限 |
+| MUREKA_REGION | 新任务使用的站点，默认 international，可设为 cn |
+| MUREKA_API_KEY | 国际站密钥 |
+| MUREKA_CN_API_KEY | 国内站密钥 |
 | MUREKA_REGION_EDIT_LIMIT | 云端重唱累计提交上限，默认 0，正整数才可用 |
 | MUSIC_SONG_DAILY_LIMIT | 歌曲生成和云端重唱共用的每日次数上限 |
 

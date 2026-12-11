@@ -52,6 +52,8 @@ class RefineStoreTests(unittest.TestCase):
             {
                 'MUSIC_PAID_USAGE_DB': str(self.root / 'test.sqlite3'),
                 'MUREKA_API_KEY': '',
+                'MUREKA_REGION': 'international',
+                'MUREKA_CN_API_KEY': '',
                 'MUREKA_REGION_EDIT_LIMIT': '0',
                 'MUSIC_SONG_DAILY_LIMIT': '10',
                 'MUSIC_PAID_TOTAL_LIMIT': '10',
@@ -296,6 +298,33 @@ class RefineStoreTests(unittest.TestCase):
         self.assertNotEqual(self.store.create(origin=origin), key)
         self.assertEqual(len(self.store.library()), 3)
         self.assertEqual(digest(self.original), self.signature)
+
+    @needs_encoder
+    def test_cn_review_keeps_download_without_activating_or_crossing_regions(self):
+        req = uid()
+        body = dict(request_id=req, revision=1, start=1, end=5, lyrics='复核', confirmed=True)
+        output = tone(13)
+        with (
+            patch.dict(os.environ, {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'mock-cn',
+                                   'MUREKA_REGION_EDIT_LIMIT': '1'}),
+            patch.object(p0_takes, '_api', side_effect=[
+                {'id': 'file'}, {'id': 'job'}, {'id': 'job', 'status': 'succeeded',
+                'watermarked': True, 'choices': [{'url': 'test', 'duration': 13000}]}]) as api,
+            patch.object(p0_takes, '_download', return_value=output),
+        ):
+            self.assertEqual(self.request(self.key + '/take', body)[0], 400)
+            api.assert_not_called()
+            code, state = self.request(self.key + '/take', dict(body, region='cn'))
+            self.assertEqual(code, 200)
+            code, state = self.request(self.key + '/poll', dict(request_id=req, revision=state['revision']))
+            item = state['versions'][0]
+            self.assertEqual((code, item['region'], item['status']), (200, 'cn', 'review'))
+            self.assertTrue(item['watermarked'] and item['provider_original'])
+            code, file = self.request(self.key + '/provider-original/' + req)
+            self.assertEqual((code, file.read_bytes() == output), (200, True))
+            self.assertEqual(self.request(self.key + '/save', dict(revision=state['revision'], active=req))[0], 400)
+            self.assertEqual(self.state()['active'], 'original')
+            self.assertEqual(digest(self.original), self.signature)
 
     def test_only_one_writer_can_save_a_revision(self):
         rev = self.state()['revision']

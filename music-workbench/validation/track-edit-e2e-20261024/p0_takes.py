@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import hashlib
+import io
 import json
 import math
 import os
@@ -33,6 +34,10 @@ REGION_LIMIT = 'MUREKA_REGION_EDIT_LIMIT'
 PUBLIC = (
     'id',
     'provider',
+    'region',
+    'watermarked',
+    'provider_original',
+    'provider_duration',
     'status',
     'start',
     'end',
@@ -93,11 +98,16 @@ def _read(folder):
     if (
         not isinstance(state, dict)
         or state.get('id') != folder.name
-        or state.get('status') not in ('pending', 'ready', 'error', 'unknown')
+        or state.get('status') not in ('pending', 'ready', 'error', 'unknown', 'review')
         or state.get('provider') not in ('local', 'mureka')
         or not isinstance(state.get('created_at'), (int, float))
     ):
         raise ValueError('候选记录与目录不符')
+    if state['provider'] == 'mureka':
+        # Jobs created before separate endpoints were introduced always used .ai.
+        state.setdefault('region', 'international')
+        if not isinstance(state['region'], str) or state['region'] not in _REGIONS:
+            raise ValueError('原任务的 Mureka 区域无效，请核对本地记录')
     return state
 
 
@@ -150,6 +160,24 @@ def take_path(directory, request_id):
     ):
         raise ValueError('候选尚未完成或音频已改变，请重新核对')
     return audio
+
+
+def provider_original_path(directory, request_id):
+    """Resolve only a verified, complete provider result which requires manual review."""
+    folder = _folder(directory, request_id)
+    state = _read(folder)
+    kind = state.get('original_format')
+    if (
+        state.get('provider') != 'mureka'
+        or state.get('status') != 'review'
+        or state.get('provider_original') is not True
+        or kind not in ('mp3', 'wav')
+    ):
+        raise ValueError('该候选没有待核对的服务商原件')
+    path = folder / ('provider-original.' + kind)
+    if path.is_symlink() or not path.is_file() or _sha(path) != state.get('original_sha256'):
+        raise ValueError('服务商原件缺失或已变化，请核对本地文件')
+    return path
 
 
 def _info(path):
@@ -351,9 +379,12 @@ def create_local(directory, source, start, end, lyrics, audio_bytes, request_id,
         return previous or _render(folder, state, source, audio_bytes, backing)
 
 
-# Official API reference: https://platform.mureka.ai/docs/api/operations/
-# post-v1-files-upload.html, post-v1-song-region-edit.html and the Song query API.
-_API = 'https://api.mureka.ai/v1/'
+# See docs/song-refine.md for regional API contracts. Never accept a base URL
+# from the client or use a different region's credentials to retry a request.
+_REGIONS = {
+    'international': ('https://api.mureka.ai/v1/', 'MUREKA_API_KEY', '国际站'),
+    'cn': ('https://api.mureka.cn/v1/', 'MUREKA_CN_API_KEY', '国内站'),
+}
 _MAX_DOWNLOAD = 150 * 1024 * 1024
 
 
@@ -371,13 +402,26 @@ def _quota(request_id=None):
     return limit, used
 
 
+def _credential(region):
+    _, name, label = _REGIONS[region]
+    value = os.environ.get(name, '').strip()
+    if not value:
+        raise ValueError(f'Mureka {label}尚未配置 {name}')
+    if any(value == os.environ.get(var, '').strip() for _, var, _ in _REGIONS.values() if var != name):
+        raise ValueError('请各自配置国内站和国际站密钥，不能共用同一密钥')
+    return value
+
+
 def capabilities():
-    result = dict(mureka=False, limit=0, used=0, reason='')
+    region = os.environ.get('MUREKA_REGION', 'international').strip().lower()
+    result = dict(mureka=False, limit=0, used=0, reason='', region='invalid', region_label='区域未配置')
+    if region not in _REGIONS:
+        return dict(result, reason='MUREKA_REGION 仅支持 cn 或 international，请检查服务器配置')
+    result.update(region=region, region_label=_REGIONS[region][2])
     try:
         result['limit'] = setting(REGION_LIMIT, 0)
-        if not os.environ.get('MUREKA_API_KEY', '').strip():
-            result['reason'] = '尚未配置 MUREKA_API_KEY'
-        elif not result['limit']:
+        _credential(region)
+        if not result['limit']:
             result['reason'] = '云端改词默认关闭，请配置 MUREKA_REGION_EDIT_LIMIT 累计次数'
         else:
             limit, used = _quota()
@@ -387,7 +431,7 @@ def capabilities():
                 mureka=used < limit,
                 reason='' if used < limit else 'Mureka 局部改词累计次数已用完',
             )
-    except PaidUsageError as exc:
+    except (PaidUsageError, ValueError) as exc:
         result.update(reason=str(exc))
     return result
 
@@ -406,13 +450,15 @@ def _request(request, maximum):
     return data
 
 
-def _api(path, data=None, content_type='application/json'):
-    key = os.environ.get('MUREKA_API_KEY', '').strip()
-    if not key:
-        raise ValueError('尚未配置 MUREKA_API_KEY')
+def _api(path, data=None, content_type='application/json', *, region='international'):
+    if region not in _REGIONS or not re.fullmatch(
+        r'files/upload|song/region-edit|song/query/[a-zA-Z0-9_-]{1,160}', path
+    ):
+        raise ValueError('Mureka 服务地址无效')
     request = urllib.request.Request(
-        _API + path, data=data, headers={'Authorization': 'Bearer ' + key, 'Content-Type': content_type}
+        _REGIONS[region][0] + path, data=data, headers={'Content-Type': content_type}
     )
+    request.add_unredirected_header('Authorization', 'Bearer ' + _credential(region))
     result = json.loads(_request(request, 2 * 1024 * 1024))
     if not isinstance(result, dict):
         raise ValueError('服务响应格式无效')
@@ -429,7 +475,11 @@ def _remote_id(value):
     return str(value)
 
 
-def _download(choice):
+class _UntrustedMedia(ValueError):
+    pass
+
+
+def _download(choice, *, region='international'):
     url = (
         (choice.get('url') or choice.get('mp3_url') or choice.get('wav_url') or choice.get('audio_url'))
         if isinstance(choice, dict)
@@ -438,14 +488,14 @@ def _download(choice):
     if not isinstance(url, str):
         raise ValueError('候选缺少音频地址')
     parsed = urllib.parse.urlsplit(url)
-    if (
-        parsed.scheme != 'https'
-        or not (parsed.hostname or '').endswith('.mureka.ai')
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.port not in (None, 443)
-    ):
-        raise ValueError('候选下载地址无效')
+    host = parsed.hostname or ''
+    # The domestic docs use cdn.mureka.cn for audio. Don't accept arbitrary
+    # storage domains or forward a signed result to the other region.
+    allowed = (region == 'cn' and host == 'cdn.mureka.cn') or (
+        region == 'international' and re.fullmatch(r'(?:[a-z0-9-]+\.)+mureka\.ai', host)
+    )
+    if not allowed or parsed.scheme != 'https' or parsed.netloc.lower() not in (host, host + ':443'):
+        raise _UntrustedMedia('原任务返回了未核验的音频地址，已停止下载。请在原站点核对结果。')
     # Never forward the API key to a CDN or follow redirects.
     return _request(urllib.request.Request(url), _MAX_DOWNLOAD)
 
@@ -499,6 +549,8 @@ def submit_mureka(directory, source, start, end, lyrics, request_id, confirmed):
         config = capabilities()
         if not config['mureka']:
             raise ValueError(config['reason'])
+        region = config['region']
+        state['region'] = region
         data, content_type = _upload_body(folder, source, state)
         # The upload and region-edit operation belong to one generation attempt.
         # The independent durable ID ledger also covers loss of the per-song state.
@@ -506,7 +558,7 @@ def submit_mureka(directory, source, start, end, lyrics, request_id, confirmed):
             _quota(request_id)
             _store(folder, state, status='unknown', error=UNKNOWN)
             try:
-                uploaded = _api('files/upload', data, content_type)
+                uploaded = _api('files/upload', data, content_type, region=region)
                 upload_id = _remote_id(uploaded.get('id'))
             except Exception:
                 return _store(
@@ -517,12 +569,60 @@ def submit_mureka(directory, source, start, end, lyrics, request_id, confirmed):
                 )
             payload = dict(upload_audio_id=upload_id, edit_start=a, edit_end=b, lyrics=state['lyrics'])
             try:
-                submitted = _api('song/region-edit', json.dumps(payload, ensure_ascii=False).encode())
+                submitted = _api(
+                    'song/region-edit', json.dumps(payload, ensure_ascii=False).encode(), region=region
+                )
                 task_id = _remote_id(submitted.get('id'))
             except Exception:
                 # Do not expose provider bodies, credentials, or signed URLs.
                 return _public(state)
+            if submitted.get('watermarked') is True:
+                state['watermarked'] = True
             return _store(folder, state, status='pending', error=None, task_id=task_id)
+
+
+def _finish_choice(folder, source, state, choice):
+    """Keep the exact original for review whenever a region-only splice is unsafe."""
+    region = state['region']
+    data = _download(choice, region=region) if region == 'cn' else _download(choice)
+    kind = _clip_kind(data)
+    info = sf.info(io.BytesIO(data))
+    if info.format not in ('WAV', 'WAVEX', 'RF64', 'MP3', 'MPEG') or info.frames <= 0:
+        raise ValueError('服务商音频不可读取')
+    mark = state.get('watermarked')
+    if choice.get('watermarked') is True:
+        mark = True
+    state['watermarked'] = mark
+    state['provider_duration'] = round(info.duration, 4)
+    reported = choice.get('duration')  # Mureka Song.duration is in milliseconds.
+    mismatch = abs(info.duration - state['duration']) > 0.1
+    if isinstance(reported, int) and not isinstance(reported, bool) and reported > 0:
+        mismatch |= abs(reported / 1000 - state['duration']) > 0.1
+    if mark is True:
+        reason = '服务商标注本曲带有尾部音频标识'
+    elif region == 'cn' and mark is not False:
+        reason = '国内站未明确返回尾部音频标识状态'
+    elif mismatch:
+        reason = '服务商返回的整曲时长与原曲不同'
+    else:
+        return _render(folder, state, source, data, whole=True)
+    # No re-encoding, clipping or automatic replacement for marked results.
+    with tempfile.TemporaryDirectory(dir=folder) as work:
+        raw = Path(work) / ('provider-original.' + kind)
+        with raw.open('xb') as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(raw, folder / raw.name)
+    return _store(
+        folder,
+        state,
+        status='review',
+        provider_original=True,
+        original_format=kind,
+        original_sha256=hashlib.sha256(data).hexdigest(),
+        error=reason + '。已完整保留服务商原件，未剪裁或应用，请下载核对。',
+    )
 
 
 def _finish_choices(directory, folder, source, state, choices):
@@ -537,13 +637,13 @@ def _finish_choices(directory, folder, source, state, choices):
         try:
             with _locked(child):
                 if not _existing(child, variant):
-                    _render(child, variant, source, _download(choice), whole=True)
+                    _finish_choice(child, source, variant, choice)
         except (ValueError, OSError, RuntimeError):
             failures += 1
     state.update(choice=1, parent_id=request_id)
     if failures:
         state['warning'] = '部分其他候选未能下载或时长不匹配。'
-    return _render(folder, state, source, _download(choices[0]), whole=True)
+    return _finish_choice(folder, source, state, choices[0])
 
 
 def poll_mureka(directory, source, request_id):
@@ -561,10 +661,18 @@ def poll_mureka(directory, source, request_id):
             raise ValueError('原曲已变化，请切回提交改词时使用的版本')
         task_id = _remote_id(state.get('task_id'))
         try:
-            job = _api('song/query/' + task_id)
+            _credential(state['region'])
+        except ValueError as exc:
+            return _store(folder, state, status='pending', error=str(exc) + '，请恢复原站点配置后查询。')
+        try:
+            job = _api('song/query/' + task_id, region=state['region'])
             if _remote_id(job.get('id', task_id)) != task_id:
                 raise ValueError('任务编号不一致')
+            if job.get('watermarked') is True:
+                state['watermarked'] = True
             status = job.get('status')
+            if status == 'reviewing':
+                return _store(folder, state, error='Mureka 正在审核，稍后可查询原任务。')
             if status in ('failed', 'timeouted', 'cancelled'):
                 return _store(
                     folder, state, status='error', error='Mureka 任务失败、超时或取消，未修改原曲。'
@@ -574,7 +682,11 @@ def poll_mureka(directory, source, request_id):
             choices = job.get('choices')
             if status != 'succeeded' or not isinstance(choices, list) or not choices:
                 raise ValueError('改词结果尚未就绪')
+            if state.get('watermarked') is not True and job.get('watermarked') is False:
+                state['watermarked'] = False
             return _finish_choices(directory, folder, source, state, choices)
+        except _UntrustedMedia as exc:
+            return _store(folder, state, status='pending', error=str(exc))
         except (TimeoutError, OSError, RuntimeError, ValueError):
             return _store(
                 folder,

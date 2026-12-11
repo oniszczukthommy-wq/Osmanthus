@@ -44,6 +44,8 @@ class TakeTests(unittest.TestCase):
             {
                 'MUSIC_PAID_USAGE_DB': str(self.root / 'usage.sqlite3'),
                 'MUREKA_API_KEY': 'test-placeholder',
+                'MUREKA_REGION': 'international',
+                'MUREKA_CN_API_KEY': '',
                 'MUREKA_REGION_EDIT_LIMIT': '1',
                 'MUSIC_SONG_DAILY_LIMIT': '10',
                 'MUSIC_PAID_TOTAL_LIMIT': '30',
@@ -280,6 +282,199 @@ class TakeTests(unittest.TestCase):
                 [call.args[0] for call in api.call_args_list],
                 ['files/upload', 'song/region-edit'] + ['song/query/job'] * 3,
             )
+
+    def test_region_defaults_and_credentials_do_not_fall_back(self):
+        with patch.dict(os.environ, {}):
+            os.environ.pop('MUREKA_REGION')
+            self.assertEqual(takes.capabilities()['region'], 'international')
+            self.assertTrue(takes.capabilities()['mureka'])
+        with patch.object(takes, '_request') as request:
+            for region, cn, international in (
+                ('invalid.example', 'cn-only', 'global-only'),
+                ('cn', '', 'global-only'),
+                ('international', 'cn-only', ''),
+                ('cn', 'same-key', 'same-key'),
+            ):
+                with (
+                    self.subTest(region=region),
+                    patch.dict(
+                        os.environ,
+                        {'MUREKA_REGION': region, 'MUREKA_CN_API_KEY': cn, 'MUREKA_API_KEY': international},
+                    ),
+                ):
+                    self.assertFalse(takes.capabilities()['mureka'])
+                    with self.assertRaises(ValueError):
+                        self.cloud()
+            for path in ('//other.example/audio', 'https://other.example', 'song/query/../files'):
+                with self.assertRaises(ValueError):
+                    takes._api(path)
+            request.assert_not_called()
+
+    def test_cn_transport_reviewing_and_region_locked_after_restart(self):
+        seen = []
+
+        def response(request, maximum):
+            seen.append(request.full_url)
+            if request.full_url.startswith('https://cdn.mureka.cn/'):
+                self.assertIsNone(request.get_header('Authorization'))
+                return wave(6, 0.25, self.sr, 2)
+            self.assertTrue(request.full_url.startswith('https://api.mureka.cn/v1/'))
+            self.assertEqual(request.get_header('Authorization'), 'Bearer cn-offline')
+            self.assertNotIn('Authorization', request.headers)
+            if request.full_url.endswith('files/upload'):
+                self.assertIn(b'name="purpose"\r\n\r\naudio\r\n', request.data)
+                return b'{"id":"file7"}'
+            if request.full_url.endswith('song/region-edit'):
+                self.assertEqual(
+                    json.loads(request.data),
+                    {
+                        'upload_audio_id': 'file7',
+                        'edit_start': 1000,
+                        'edit_end': 4000,
+                        'lyrics': '改这一句',
+                    },
+                )
+                return b'{"id":"edit7","status":"queued"}'
+            self.assertTrue(request.full_url.endswith('song/query/edit7'))
+            self.assertEqual(request.get_method(), 'GET')
+            if len(seen) == 3:
+                return b'{"id":"edit7","status":"reviewing"}'
+            return b'{"id":"edit7","status":"succeeded","watermarked":false,"choices":[{"url":"https://cdn.mureka.cn/abc.mp3","duration":6000}]}'
+
+        with (
+            patch.dict(os.environ, {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'cn-offline'}),
+            patch.object(takes, '_request', side_effect=response),
+        ):
+            config = takes.capabilities()
+            self.assertEqual(
+                (config['region'], config['region_label'], config['mureka']), ('cn', '国内站', True)
+            )
+            first = self.cloud()
+            self.assertEqual(first['region'], 'cn')
+            with patch.dict(os.environ, {'MUREKA_REGION': 'international'}):
+                self.assertEqual(self.cloud(), first)
+                with patch.dict(os.environ, {'MUREKA_CN_API_KEY': ''}):
+                    self.assertIn('MUREKA_CN_API_KEY', self.poll()['error'])
+                    self.assertEqual(len(seen), 2)
+                self.assertIn('审核', self.poll()['error'])
+                ready = self.poll()
+                self.assertEqual((ready['region'], ready['status']), ('cn', 'ready'))
+                self.assertEqual(len(seen), 5)
+                self.assert_region(self.id, 0.25)
+                self.assertEqual(takes.capabilities()['used'], 1)
+            self.assertNotIn('cn-offline', (self.directory / self.id / 'state.json').read_text())
+            self.assertNotIn('cn-offline', json.dumps(config))
+
+    def test_legacy_jobs_remain_international_after_switch(self):
+        with patch.object(takes, '_api', side_effect=[{'id': 'file'}, {'id': 'job'}]):
+            self.cloud()
+        path = self.directory / self.id / 'state.json'
+        state = json.loads(path.read_text())
+        state.pop('region')
+        path.write_text(json.dumps(state))
+        with (
+            patch.dict(os.environ, {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'cn-only'}),
+            patch.object(takes, '_request', return_value=b'{"id":"job","status":"running"}') as transport,
+        ):
+            self.assertEqual(self.poll()['region'], 'international')
+            request = transport.call_args.args[0]
+            self.assertEqual(request.full_url, 'https://api.mureka.ai/v1/song/query/job')
+            self.assertEqual(request.get_header('Authorization'), 'Bearer test-placeholder')
+            state['region'] = 'https://other.example'
+            path.write_text(json.dumps(state))
+            with self.assertRaises(ValueError):
+                self.poll()
+            self.assertEqual(transport.call_count, 1)
+
+    def test_marked_results_preserve_both_original_files_and_never_splice(self):
+        raw = {'a': wave(11, 0.25), 'b': wave(11, 0.4)}
+        results = [
+            {'id': 'file'},
+            {'id': 'job'},
+            {
+                'id': 'job',
+                'status': 'succeeded',
+                'watermarked': True,
+                'choices': [{'url': key, 'duration': 11000} for key in raw],
+            },
+        ]
+        with (
+            patch.dict(os.environ, {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'cn-only'}),
+            patch.object(takes, '_api', side_effect=results) as api,
+            patch.object(takes, '_download', side_effect=lambda c, **kwargs: raw[c['url']]),
+            patch.object(
+                takes, '_render', side_effect=AssertionError('must not clip marked files')
+            ) as render,
+        ):
+            self.cloud()
+            reviewed = self.poll()
+            self.assertEqual(reviewed, self.poll())
+            self.assertEqual(api.call_count, 3)
+            render.assert_not_called()
+            candidates = takes.list_takes(self.directory)
+            self.assertEqual(len(candidates), 2)
+            for item in candidates:
+                self.assertEqual(item['status'], 'review')
+                self.assertTrue(item['watermarked'])
+                self.assertTrue(item['provider_original'])
+                self.assertEqual(item['provider_duration'], 11)
+                self.assertIn('标识', item['error'])
+                path = takes.provider_original_path(self.directory, item['id'])
+                self.assertEqual(path.read_bytes(), raw['a' if item['choice'] == 1 else 'b'])
+                with self.assertRaises(ValueError):
+                    takes.take_path(self.directory, item['id'])
+                path.write_bytes(b'changed')
+                with self.assertRaises(ValueError):
+                    takes.provider_original_path(self.directory, item['id'])
+        with self.assertRaises(ValueError):
+            takes.provider_original_path(self.directory, '../source.wav')
+
+    def test_unconfirmed_marker_or_wrong_duration_keeps_full_result_for_review(self):
+        for region, seconds, notice in (('cn', 6, '标识'), ('international', 7, '时长')):
+            with (
+                self.subTest(region=region),
+                patch.dict(
+                    os.environ,
+                    {
+                        'MUREKA_REGION': region,
+                        'MUREKA_CN_API_KEY': 'cn-only',
+                        'MUREKA_REGION_EDIT_LIMIT': '3',
+                    },
+                ),
+                patch.object(
+                    takes,
+                    '_api',
+                    side_effect=[
+                        {'id': 'file'},
+                        {'id': 'job'},
+                        {'status': 'succeeded', 'choices': [{'url': 'result'}]},
+                    ],
+                ),
+                patch.object(takes, '_download', return_value=wave(seconds, 0.3)),
+            ):
+                self.id = str(uuid.uuid4())
+                self.cloud()
+                result = self.poll()
+                self.assertEqual(result['status'], 'review')
+                self.assertIn(notice, result['error'])
+                self.assertEqual(
+                    takes.provider_original_path(self.directory, self.id).read_bytes(), wave(seconds, 0.3)
+                )
+
+    def test_reject_cross_region_or_unverified_download_hosts(self):
+        with patch.object(takes, '_request') as request:
+            for region, url in (
+                ('cn', 'https://static-cos.mureka.ai/result'),
+                ('international', 'https://cdn.mureka.cn/result'),
+                ('cn', 'https://other.mureka.cn/result'),
+                ('cn', 'https://cdn.mureka.cn.example/result'),
+                ('cn', 'https://cdn.mureka.cn:8080/result'),
+                ('cn', 'https://api.mureka.cn@cdn.mureka.cn/result'),
+                ('cn', 'http://cdn.mureka.cn/result'),
+            ):
+                with self.subTest(region=region, url=url), self.assertRaises(ValueError):
+                    takes._download({'url': url}, region=region)
+            request.assert_not_called()
 
     def test_only_download_provider_audio_via_https(self):
         with patch.object(takes, '_request') as request:

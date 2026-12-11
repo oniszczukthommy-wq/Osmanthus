@@ -313,6 +313,9 @@ class Refine:
                         'error',
                         'label',
                         'warning',
+                        'provider_original',
+                        'watermarked',
+                        'region',
                     )
                 }
                 for item in s['versions'].values()
@@ -333,7 +336,7 @@ class Refine:
             if polling:
                 if not item:
                     raise ValueError('找不到这个请求')
-                if item['status'] == 'ready':
+                if item['status'] in ('ready', 'review'):
                     return
                 base = item['base']
             else:
@@ -357,10 +360,14 @@ class Refine:
                     label='版本 ' + str(len(s['versions']) + 1),
                     created_at=time.time(),
                 )
-                if data is None and (
-                    body.get('confirmed') is not True or not p0_takes.capabilities()['mureka']
-                ):
-                    raise ValueError('需启用 Mureka 并单独确认本次付费操作')
+                if data is None:
+                    cap = p0_takes.capabilities()
+                    if body.get('confirmed') is not True or not cap['mureka']:
+                        raise ValueError('需启用 Mureka 并单独确认本次付费操作')
+                    region = cap.get('region', 'international')
+                    if body.get('region', 'international') != region:
+                        raise ValueError('服务区域已变化，请刷新后重新核对')
+                    item['region'] = region
                 s['versions'][req] = item
                 self.save(s)
             directory = self.folder(key) / 'takes' / base
@@ -384,21 +391,23 @@ class Refine:
             error = str(exc)[:200] if isinstance(exc, ValueError) else '处理未完成，请检查配置及任务状态'
         with self.lock:
             s = self.read(key)
-            if s['versions'][req]['status'] != 'ready':
+            if s['versions'][req]['status'] not in ('ready', 'review'):
                 s['versions'][req].update(status=status, error=error)
-                if status == 'ready' and result.get('warning'):
-                    s['versions'][req]['warning'] = result['warning']
-                if status == 'ready' and item['provider'] == 'mureka':
+                if status in ('ready', 'review') and item['provider'] == 'mureka':
+                    keys = ('region', 'provider_original', 'watermarked', 'warning')
+                    s['versions'][req].update({k: result.get(k) for k in keys if k in result})
                     for extra in p0_takes.list_takes(directory):
                         if (
                             extra.get('parent_id') == req
                             and extra['id'] not in s['versions']
-                            and extra['status'] == 'ready'
+                            and extra['status'] in ('ready', 'review')
                         ):
                             s['versions'][extra['id']] = dict(
                                 s['versions'][req],
                                 id=extra['id'],
-                                warning='',
+                                status=extra['status'],
+                                error=extra.get('error') or '',
+                                **{k: extra.get(k) for k in keys},
                                 label='版本 ' + str(len(s['versions']) + 1),
                             )
                 self.save(s)
@@ -709,6 +718,13 @@ def handle(h, store, path, post=False):
             s = store.read(key)
             if action == 'audio':
                 return h.serve(store.audio(s, arg))
+            if action == 'provider-original':
+                import p0_takes
+                item = s['versions'].get(value_id(arg))
+                if not item or item['provider'] != 'mureka' or not item.get('provider_original'):
+                    raise ValueError('没有可下载的服务商原件')
+                directory = store.folder(key) / 'takes' / item['base']
+                return h.serve(p0_takes.provider_original_path(directory, arg))
             if action == 'peaks':
                 return h.json(200, {'peaks': waveform(store.audio(s, arg))})
             if action == 'media' and arg in {x['id'] for x in s['media']}:
