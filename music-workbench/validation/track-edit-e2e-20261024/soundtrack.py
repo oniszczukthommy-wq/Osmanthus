@@ -17,6 +17,8 @@ import zipfile
 import numpy as np
 import soundfile as sf
 
+import score_reference
+
 from media_paths import media_file
 from mv_bridge import atomic, valid_id
 from refine import number, value_id, request_body
@@ -46,6 +48,10 @@ def clean_config(raw, state):
     if not isinstance(raw, dict):
         raise ValueError('配乐设置不完整')
     c = {}
+    if 'reference' in raw:
+        if type(raw['reference']) is not bool:
+            raise ValueError('请检查原声参考开关')
+        c['reference'] = raw['reference']
     for k, limit in (('original', 1.5), ('music', 1.5), ('effects', 1.5), ('zoom', 1), ('light', 1)):
         c[k] = number(raw[k])
         if not 0 <= c[k] <= limit:
@@ -187,6 +193,11 @@ class Soundtracks:
         s = json.loads(f.read_text('utf-8'))
         if s['id'] != key:
             raise ValueError('工程标识不匹配')
+        # Older projects have no separate picture-only tempo or spectral profile.
+        # Derive them in memory. Opening a project must not alter its saved mix.
+        if 'reference_info' not in s:
+            original = read_audio(self.file(s, ['original'])) if s['meta']['has_audio'] else None
+            s['reference_info'] = score_reference.reference(original, SR, s['analysis'], s['duration'])
         return s
 
     def check(self, key, body):
@@ -229,6 +240,7 @@ class Soundtracks:
             analysis = p2_foley.analyze(
                 p2_video.frames(stage), 12, original if meta['has_audio'] else None, SR, duration
             )
+            ref = score_reference.reference(original, SR, analysis, duration)
             title = Path(str(material.get('name') or '视频配乐')).stem.strip()[:100] or '视频配乐'
             cues = [
                 dict(
@@ -247,7 +259,8 @@ class Soundtracks:
                 music=0.35,
                 effects=0.7,
                 duck=bool(meta['has_audio']),
-                style='warm',
+                style=(ref['timbre'] or {}).get('style', 'warm'),
+                reference=bool(meta['has_audio']),
                 bpm=analysis['bpm'],
                 mode='off',
                 light=0.28,
@@ -260,6 +273,7 @@ class Soundtracks:
                 duration=duration,
                 meta=meta,
                 analysis=analysis,
+                reference_info=ref,
                 initial=config,
                 tracks={},
                 samples={},
@@ -314,7 +328,7 @@ class Soundtracks:
             raise ValueError('副本的音轨不完整')
         tracks = {k: source['assets'][value_id(ref)] for k, ref in refs.items()}
         selected = set(source['samples']) | {v['id'] for v in tracks.values()}
-        s = {k: source[k] for k in ('duration', 'meta', 'analysis', 'initial', 'samples')}
+        s = {k: source[k] for k in ('duration', 'meta', 'analysis', 'initial', 'samples', 'reference_info')}
         s['source_material'] = source.get('source_material', key)
         s.update(
             id=uid(),
@@ -346,7 +360,10 @@ class Soundtracks:
         import p2_foley
 
         source = s['analysis']
-        if c['bpm'] != source['bpm']:
+        picture_only = c.get('reference') is False and s['meta']['has_audio']
+        if picture_only:
+            source = dict(source, **s['reference_info']['visual'])
+        if picture_only or c['bpm'] != source['bpm']:
             step = 60 / c['bpm']
             source = dict(
                 source,
@@ -398,7 +415,7 @@ class Soundtracks:
                 attenuation=float(result['attenuation']),
                 peak=float(result['peak']),
             )
-        visual_key = compact_key([s['tracks'], c['style'], c['bpm'], c['music'], c['original'], c['duck']])
+        visual_key = compact_key([s['tracks'], c.get('reference', True), c['style'], c['bpm'], c['music'], c['original'], c['duck']])
         if visual_key != old.get('visual_key'):
 
             def channel(name):

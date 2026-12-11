@@ -587,12 +587,14 @@
       c = draft;
     const from = { audio: '按原声节奏估算', visual: '按画面节奏估算', fallback: '节奏不明确，使用默认速度' };
     $('summary').textContent = `${a.cuts.length} 处切镜 · ${c.events.length} 条音效 · ${bpmLabel(c.bpm)} BPM`;
-    $('tempoNote').textContent =
-      from[a.beat_source] +
-      ' ' +
-      bpmLabel(a.bpm) +
-      ' BPM' +
-      (c.style === 'import' ? '，调速只改变节拍线。' : '。');
+    const useSource = project.meta.has_audio && c.reference !== false;
+    const ref = project.reference_info;
+    const tempo = useSource ? a : ref?.visual || a;
+    shown('referenceRow', project.meta.has_audio && !!ref);
+    $('reference').checked = useSource;
+    const label = useSource && ref?.timbre ? ref.timbre.label + '。' : '';
+    $('tempoNote').textContent = from[tempo.beat_source] + ' ' + bpmLabel(tempo.bpm) + ' BPM。' +
+      (c.style === 'import' ? '导入的音乐保持原速。' : label);
     const stems = stem('drums') || stem('vocals');
     for (const b of document.querySelectorAll('[data-mode]')) {
       pressed(b, b.dataset.mode === c.mode);
@@ -873,6 +875,17 @@
       edit(() => (draft.mode = b.dataset.mode), true);
       info();
     };
+  $('reference').onchange = () => {
+    const enabled = $('reference').checked;
+    const ref = project.reference_info;
+    edit(() => {
+      draft.reference = enabled;
+      draft.bpm = enabled ? project.analysis.bpm : ref.visual.bpm;
+      if (!['import', 'none'].includes(draft.style))
+        draft.style = enabled ? ref.timbre?.style || 'warm' : 'warm';
+    });
+    renderConfig();
+  };
   for (const id of ['duck', 'reduced', 'style', 'bpm'])
     $(id).onchange = (e) => {
       const field = e.target;

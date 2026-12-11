@@ -132,6 +132,17 @@ class SoundtrackVersions(unittest.TestCase):
         self.assertEqual(loaded, self.s)
         self.s = loaded
 
+    def test_switch_picture_grid_does_not_edit_original_or_events(self):
+        before = self.s
+        self.change(reference=False, bpm=96, style='warm')
+        self.assertEqual(self.s['config']['events'], before['config']['events'])
+        self.assertEqual(self.s['config']['original'], before['config']['original'])
+        self.assertFalse(self.s['config']['reference'])
+        self.reopen()
+        self.assertEqual(self.app.undo(self.key, {'revision': self.s['revision']})['config'], before['config'])
+        with self.assertRaises(ValueError):
+            soundtrack.clean_config(dict(before['config'], reference='no'), before)
+
     def test_local_open_saved_settings_preview_and_reopen(self):
         self.assertEqual([row['id'] for row in self.app.library()], [self.key])
         self.assertTrue(self.s['meta']['has_audio'])
@@ -317,7 +328,8 @@ class SoundtrackVersions(unittest.TestCase):
 
     def test_local_api_keeps_edit_guard_and_returns_conflicts_without_touching_disk(self):
         path = BASE + self.key + '/preview'
-        body = dict(revision=self.s['revision'], config=dict(self.s['config'], style='calm'))
+        style = 'warm' if self.s['config']['style'] == 'calm' else 'calm'
+        body = dict(revision=self.s['revision'], config=dict(self.s['config'], style=style))
         for headers in ({'X-Osmanthus-Edit': ''}, {'Sec-Fetch-Site': 'cross-site'}):
             request = LocalRequest(body, **headers)
             status, _ = soundtrack.handle(request, self.app, path, True)
@@ -326,7 +338,7 @@ class SoundtrackVersions(unittest.TestCase):
         self.assertEqual(self.app.read(self.key), self.s)
         status, public = soundtrack.handle(LocalRequest(body), self.app, path, True)
         self.assertEqual(status, 200)
-        self.assertEqual(public['config']['style'], 'calm')
+        self.assertEqual(public['config']['style'], style)
         status, error = soundtrack.handle(LocalRequest(body), self.app, path, True)
         self.assertEqual(status, 409)
         self.assertIn('更新', error['error'])
