@@ -1,4 +1,5 @@
 """Real local WAV/MIDI, temporary ledgers, no provider or credential access."""
+
 import io
 import json
 import os
@@ -24,7 +25,7 @@ def uid():
 def tone(seconds):
     stream = io.BytesIO()
     t = np.arange(round(seconds * 16000)) / 16000
-    sf.write(stream, .2 * np.sin(t * 440 * np.pi), 16000, format='WAV')
+    sf.write(stream, 0.2 * np.sin(t * 440 * np.pi), 16000, format='WAV')
     return stream.getvalue()
 
 
@@ -38,12 +39,22 @@ class VocalTests(unittest.TestCase):
         self.singer = self.make_artist()
         for song in (self.a, self.b):
             library.bind(self.store, song, self.singer, None)
-        self.enterContext(patch.dict(os.environ, {
-            'MUSIC_PAID_USAGE_DB': str(self.root / 'quota.sqlite3'), vocal.LIMIT: '5',
-            'MUSIC_PAID_RATE_PER_MINUTE': '10', 'MUSIC_PAID_MAX_CONCURRENT': '2',
-            'MUSIC_SONG_DAILY_LIMIT': '10', 'MUSIC_PAID_TOTAL_LIMIT': '10',
-        }))
-        self.network = self.enterContext(patch.object(provider, '_request', side_effect=AssertionError('offline')))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    'MUSIC_PAID_USAGE_DB': str(self.root / 'quota.sqlite3'),
+                    vocal.LIMIT: '5',
+                    'MUSIC_PAID_RATE_PER_MINUTE': '10',
+                    'MUSIC_PAID_MAX_CONCURRENT': '2',
+                    'MUSIC_SONG_DAILY_LIMIT': '10',
+                    'MUSIC_PAID_TOTAL_LIMIT': '10',
+                },
+            )
+        )
+        self.network = self.enterContext(
+            patch.object(provider, '_request', side_effect=AssertionError('offline'))
+        )
         self.credential = self.enterContext(patch.object(provider, '_credential', return_value='fake'))
         self.api = self.enterContext(patch.object(provider, '_api'))
         self.download = self.enterContext(patch.object(provider, '_download', return_value=tone(6)))
@@ -73,8 +84,10 @@ class VocalTests(unittest.TestCase):
         return vocal.handle(h, self.store, vocal.BASE + '/' + action, {}, True)
 
     def link(self):
-        self.route('link', dict(authorized=True, song=self.a, revision=0,
-                                singer=self.singer, vocal_id='vocal-abc123'))
+        self.route(
+            'link',
+            dict(authorized=True, song=self.a, revision=0, singer=self.singer, vocal_id='vocal-abc123'),
+        )
 
     def test_link_use_two_songs_revoke_and_block_rebinding(self):
         self.link()
@@ -124,9 +137,16 @@ class VocalTests(unittest.TestCase):
 
     def test_melody_separate_upload_and_recovery_after_restart(self):
         self.api.side_effect = [
-            dict(id='m-1', purpose='melody'), dict(id='t-1', status='preparing'),
-            dict(id='t-1', status='running'), dict(id='t-1', status='succeeded',
-            choices=[dict(url='https://cdn.mureka.cn/test.mp3')], watermarked=True)]
+            dict(id='m-1', purpose='melody'),
+            dict(id='t-1', status='preparing'),
+            dict(id='t-1', status='running'),
+            dict(
+                id='t-1',
+                status='succeeded',
+                choices=[dict(url='https://cdn.mureka.cn/test.mp3')],
+                watermarked=True,
+            ),
+        ]
         body = self.data('melody')
         result = self.route('submit', body)
         self.assertEqual(result['status'], 'pending')
@@ -134,8 +154,10 @@ class VocalTests(unittest.TestCase):
         self.assertEqual(call.args[0], 'files/upload')
         self.assertIn(b'name="purpose"\r\n\r\nmelody', call.args[1])
         self.assertIn(b'MThd', call.args[1])
-        self.assertEqual(json.loads(self.api.call_args_list[1].args[1]), dict(
-            melody_id='m-1', n=1, lyrics=body['lyrics'], model='auto'))
+        self.assertEqual(
+            json.loads(self.api.call_args_list[1].args[1]),
+            dict(melody_id='m-1', n=1, lyrics=body['lyrics'], model='auto'),
+        )
         self.store = Refine(self.root, None, None)
         self.assertEqual(vocal.catalog(self.store, self.a)['jobs'][0]['task'], 't-1')
         arg = dict(song=self.a, id=result['id'])
@@ -154,13 +176,36 @@ class VocalTests(unittest.TestCase):
         self.assertEqual(self.store.read(new)['duration'], 6)
 
     def test_reject_invalid_combinations_before_transport(self):
-        for change in (dict(authorized=False), dict(confirmed=1), dict(n=2), dict(vocal_id='foo'),
-                       dict(singer=self.singer), dict(prompt='民谣'), dict(lyrics=' '), dict(revision=2),
-                       dict(notes=[dict(start=0, end=4.9, pitch=60, velocity=64)])):
+        for change in (
+            dict(authorized=False),
+            dict(confirmed=1),
+            dict(n=2),
+            dict(vocal_id='foo'),
+            dict(singer=self.singer),
+            dict(prompt='民谣'),
+            dict(lyrics=' '),
+            dict(revision=2),
+            dict(notes=[dict(start=0, end=4.9, pitch=60, velocity=64)]),
+        ):
             with self.assertRaises((ValueError, RuntimeError)):
                 vocal.submit(self.store, dict(self.data('melody'), **change))
         self.api.assert_not_called()
         self.assertEqual(vocal._quota(), (5, 0))
+
+    def test_revoke_during_clone_never_restores_or_relinks(self):
+        def revoke_during_upload(*args, **kwargs):
+            library.revoke(self.store, self.singer)
+            return dict(vocal_id='vocal-inflight')
+
+        self.api.side_effect = revoke_during_upload
+        result = self.route('submit', self.data('clone'))
+        self.assertEqual(result['status'], 'unknown')
+        self.assertFalse((self.store.root.parent / 'singers' / self.singer).exists())
+        new = self.make_artist()
+        library.bind(self.store, self.a, new, None)
+        with self.assertRaises(ValueError):
+            vocal._link(self.store, self.a, new, 'vocal-inflight')
+        self.api.assert_called_once()
 
     def test_default_off_and_short_clone(self):
         body = self.data('clone')
@@ -195,8 +240,10 @@ class VocalTests(unittest.TestCase):
         task = self.route('submit', body)
         self.assertEqual(vocal.poll(self.store, self.a, task['id'])['status'], 'pending')
         self.assertEqual(vocal.poll(self.store, self.a, task['id'])['status'], 'failed')
-        self.assertEqual([call.args[0] for call in self.api.call_args_list],
-                         ['song/generate', 'song/query/safe', 'song/query/safe'])
+        self.assertEqual(
+            [call.args[0] for call in self.api.call_args_list],
+            ['song/generate', 'song/query/safe', 'song/query/safe'],
+        )
         library.bind(self.store, self.a, self.make_artist(), self.singer)
         with self.assertRaises(ValueError):
             vocal.submit(self.store, dict(body, request_id=uid()))

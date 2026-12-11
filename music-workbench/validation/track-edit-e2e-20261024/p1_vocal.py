@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import hashlib
 import io
 import json
@@ -90,20 +91,28 @@ def _linked(store, path):
     return remote
 
 
-def _link(store, song, singer, remote):
+def _claim(store, singer, remote):
+    owner = _owner(store, remote)
+    if owner.exists() and json.loads(owner.read_text('utf-8'))['singer'] != singer:
+        raise ValueError('这个 Vocal ID 已属于其他歌手或已撤回，不能重新绑定')
+    owner.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Only a digest survives revocation. The ID lives in the private singer directory.
+    atomic(owner, dict(singer=singer))
+
+
+def _link(store, song, singer, remote, *, created=False):
     remote = provider._remote_id(remote)
     with store.lock:
+        # Revocation can occur while the provider is creating the ID. Never
+        # restore that singer's folder or let a second singer claim the result.
+        if created:
+            _claim(store, singer, remote)
         path = _binding(store, song, singer)
         old = _linked(store, path)
         if old and old != remote:
             raise ValueError('这位歌手已关联其他 Vocal ID，请核对歌手档案')
-        owner = _owner(store, remote)
-        if owner.exists() and json.loads(owner.read_text('utf-8'))['singer'] != singer:
-            raise ValueError('这个 Vocal ID 已属于其他歌手或已撤回，不能重新绑定')
-        owner.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        # Retain only an ownership digest after revocation. The usable ID is
-        # removed with the singer's private reference directory.
-        atomic(owner, dict(singer=singer))
+        if not created:
+            _claim(store, singer, remote)
         atomic(path.parent / 'mureka-cn.json', dict(vocal_id=remote))
 
 
@@ -127,10 +136,14 @@ def _multipart(data, filename, mime, melody=False):
     prefix = ''
     if melody:
         prefix += f'--{boundary}\r\nContent-Disposition: form-data; name="purpose"\r\n\r\nmelody\r\n'
-    prefix += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-               f'Content-Type: {mime}\r\n\r\n')
-    return (prefix.encode() + data + f'\r\n--{boundary}--\r\n'.encode(),
-            f'multipart/form-data; boundary={boundary}')
+    prefix += (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        f'Content-Type: {mime}\r\n\r\n'
+    )
+    return (
+        prefix.encode() + data + f'\r\n--{boundary}--\r\n'.encode(),
+        f'multipart/form-data; boundary={boundary}',
+    )
 
 
 def _voice_upload(path):
@@ -138,8 +151,22 @@ def _voice_upload(path):
         raise ValueError('创建音色至少需要 15 秒获授权的人声，请在歌手库更换录音')
     with tempfile.TemporaryDirectory() as tmp:
         mp3 = Path(tmp) / 'voice.mp3'
-        provider._ffmpeg('-i', path.resolve(), '-t', '29.9', '-map_metadata', '-1', '-vn',
-                         '-ar', 44100, '-c:a', 'libmp3lame', '-b:a', '192k', mp3)
+        provider._ffmpeg(
+            '-i',
+            path.resolve(),
+            '-t',
+            '29.9',
+            '-map_metadata',
+            '-1',
+            '-vn',
+            '-ar',
+            44100,
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            '192k',
+            mp3,
+        )
         if not 0 < mp3.stat().st_size < 10_000_000 or not 15 <= sf.info(mp3).duration <= 30:
             raise ValueError('音色样本需为 15 至 30 秒且小于 10 MB')
         return _multipart(mp3.read_bytes(), 'voice.mp3', 'audio/mpeg')
@@ -184,27 +211,43 @@ def catalog(store, song):
     with store.lock:
         state = store.read(value_id(song))
         data = p1_singers.catalog(store, song)
-        selected = next((r for r in data['singers'] if r['id'] == data['selected'] and not r.get('revokedAt')), None)
+        selected = next(
+            (r for r in data['singers'] if r['id'] == data['selected'] and not r.get('revokedAt')), None
+        )
         singer = None
         if selected:
             path = _binding(store, song, selected['id'])
             remote = _linked(store, path)
-            singer = dict(id=selected['id'], name=selected['name'], duration=selected['duration'],
-                          binding=_hash(remote) if remote else None, suffix=remote[-4:] if remote else '')
+            singer = dict(
+                id=selected['id'],
+                name=selected['name'],
+                duration=selected['duration'],
+                binding=_hash(remote) if remote else None,
+                suffix=remote[-4:] if remote else '',
+            )
         jobs = []
         for file in (store.folder(song) / 'vocal-jobs').glob('*/job.json'):
             try:
                 jobs.append(public(_read(_folder(store, song, file.parent.name))))
             except (ValueError, OSError, KeyError):
                 continue
-        return dict(singer=singer, title=state['title'], revision=state['revision'], cap=capabilities(),
-                    jobs=sorted(jobs, key=lambda x: -x['created']))
+        return dict(
+            singer=singer,
+            title=state['title'],
+            revision=state['revision'],
+            cap=capabilities(),
+            jobs=sorted(jobs, key=lambda x: -x['created']),
+        )
 
 
 def submit(store, body):
     song, identifier = value_id(body['song']), value_id(body['request_id'])
     mode = body['mode']
-    if mode not in ('clone', 'vocal', 'melody') or body.get('confirmed') is not True or body.get('authorized') is not True:
+    if (
+        mode not in ('clone', 'vocal', 'melody')
+        or body.get('confirmed') is not True
+        or body.get('authorized') is not True
+    ):
         raise ValueError('请确认素材授权、上传内容和本次可能产生的费用')
     if any(k in body for k in ('vocal_id', 'melody_id', 'reference_id', 'model', 'n', 'duration')):
         raise ValueError('请单独选择歌手或旋律生成，不支持附加的生成参数')
@@ -213,8 +256,16 @@ def submit(store, body):
     if mode != 'melody' and 'notes' in body:
         raise ValueError('歌手模式不接收旋律')
     state = store.check(song, body['revision'])
-    item = dict(id=identifier, song=song, mode=mode, created=time.time(), status='unknown', message=UNKNOWN,
-                title=state['title'], signature=_hash(json.dumps(body, sort_keys=True, ensure_ascii=False)))
+    item = dict(
+        id=identifier,
+        song=song,
+        mode=mode,
+        created=time.time(),
+        status='unknown',
+        message=UNKNOWN,
+        title=state['title'],
+        signature=_hash(json.dumps(body, sort_keys=True, ensure_ascii=False)),
+    )
     if mode != 'melody':
         item.update(singer=value_id(body['singer']), binding=body.get('binding'))
     payload = {}
@@ -231,7 +282,14 @@ def submit(store, body):
             if prompt.strip():
                 payload['prompt'] = prompt.strip()
     folder = _folder(store, song, identifier)
-    with provider._locked(folder):
+    # Two songs can reference one singer. Serialize clone requests across
+    # songs without holding the workspace lock during network calls.
+    guard = (
+        provider._locked(provider._folder(store.root.parent / 'vocal-clone-locks', item['singer']))
+        if mode == 'clone'
+        else nullcontext()
+    )
+    with provider._locked(folder), guard:
         if (folder / 'job.json').exists():
             old = _read(folder)
             if old['signature'] != item['signature']:
@@ -257,17 +315,27 @@ def submit(store, body):
                 if mode == 'clone':
                     _check_singer(store, item)
                     result = provider._api('song/vocal-clone', data, content_type, region='cn')
-                    _link(store, song, item['singer'], result['vocal_id'])
-                    return _save(folder, item, status='linked', message='已创建音色，其他歌曲绑定这位歌手即可复用')
+                    _link(store, song, item['singer'], result['vocal_id'], created=True)
+                    return _save(
+                        folder, item, status='linked', message='已创建音色，其他歌曲绑定这位歌手即可复用'
+                    )
                 if mode == 'melody':
                     upload = provider._api('files/upload', data, content_type, region='cn')
                     if upload.get('purpose', 'melody') != 'melody':
                         raise ValueError('上传用途不符')
                     payload['melody_id'] = provider._remote_id(upload['id'])
                 _check_singer(store, item)
-                result = provider._api('song/generate', json.dumps(payload, ensure_ascii=False).encode(), region='cn')
-                return _save(folder, item, status='pending', task=provider._remote_id(result['id']),
-                             watermarked=result.get('watermarked') is True, message='已提交，请查询原任务')
+                result = provider._api(
+                    'song/generate', json.dumps(payload, ensure_ascii=False).encode(), region='cn'
+                )
+                return _save(
+                    folder,
+                    item,
+                    status='pending',
+                    task=provider._remote_id(result['id']),
+                    watermarked=result.get('watermarked') is True,
+                    message='已提交，请查询原任务',
+                )
             except Exception:
                 # Never echo provider bodies, credentials, URLs or raw transport errors.
                 return _read(folder)
@@ -275,7 +343,12 @@ def submit(store, body):
 
 def _result(folder, item):
     file = folder / 'result.wav'
-    if item['status'] != 'ready' or file.is_symlink() or not file.is_file() or digest(file) != item.get('sha'):
+    if (
+        item['status'] != 'ready'
+        or file.is_symlink()
+        or not file.is_file()
+        or digest(file) != item.get('sha')
+    ):
         raise ValueError('成歌尚未就绪或本机文件已变化')
     return file
 
@@ -286,7 +359,10 @@ def _decode(folder, raw):
     stream.seek(0)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         target = Path(tmp) / 'result.wav'
-        with sf.SoundFile(stream) as src, sf.SoundFile(target, 'w', src.samplerate, src.channels, subtype='FLOAT') as dst:
+        with (
+            sf.SoundFile(stream) as src,
+            sf.SoundFile(target, 'w', src.samplerate, src.channels, subtype='FLOAT') as dst,
+        ):
             while True:
                 block = src.read(65536, dtype='float32')
                 if not len(block):
@@ -294,7 +370,7 @@ def _decode(folder, raw):
                 if dst.tell() + len(block) > src.samplerate * 1200 or not np.isfinite(block).all():
                     raise ValueError('成歌文件异常')
                 dst.write(block)
-            if dst.tell() < src.samplerate * .1:
+            if dst.tell() < src.samplerate * 0.1:
                 raise ValueError('成歌为空')
         os.replace(target, folder / 'result.wav')
     return digest(folder / 'result.wav')
@@ -315,7 +391,9 @@ def poll(store, song, identifier):
                 raise ValueError('任务不一致')
             status = result.get('status')
             if status in ('cancelled', 'failed', 'timeouted'):
-                return _save(folder, item, status='failed', message='服务商未完成本次生成，请在国内站核对记录')
+                return _save(
+                    folder, item, status='failed', message='服务商未完成本次生成，请在国内站核对记录'
+                )
             if status in ('preparing', 'queued', 'running', 'streaming', 'reviewing'):
                 return _save(folder, item, message='任务正在处理或审核，请稍后查询')
             if status != 'succeeded' or len(result['choices']) != 1:
@@ -325,10 +403,17 @@ def poll(store, song, identifier):
             sha = _decode(folder, raw)
             with store.lock:
                 _check_singer(store, item)
-                return _save(folder, item, status='ready', sha=sha,
-                             watermarked=item.get('watermarked') or result.get('watermarked') is True,
-                             message='成歌已下载到本机，原曲保持不变')
+                return _save(
+                    folder,
+                    item,
+                    status='ready',
+                    sha=sha,
+                    watermarked=item.get('watermarked') or result.get('watermarked') is True,
+                    message='成歌已下载到本机，原曲保持不变',
+                )
         except Exception:
+            if item['status'] != 'ready':
+                (folder / 'result.wav').unlink(missing_ok=True)
             return _save(folder, item, message='查询或下载尚未完成。可继续查询原任务，不会重新提交。')
 
 
