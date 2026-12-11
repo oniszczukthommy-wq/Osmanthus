@@ -305,11 +305,24 @@ class RefineStoreTests(unittest.TestCase):
         body = dict(request_id=req, revision=1, start=1, end=5, lyrics='复核', confirmed=True)
         output = tone(13)
         with (
-            patch.dict(os.environ, {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'mock-cn',
-                                   'MUREKA_REGION_EDIT_LIMIT': '1'}),
-            patch.object(p0_takes, '_api', side_effect=[
-                {'id': 'file'}, {'id': 'job'}, {'id': 'job', 'status': 'succeeded',
-                'watermarked': True, 'choices': [{'url': 'test', 'duration': 13000}]}]) as api,
+            patch.dict(
+                os.environ,
+                {'MUREKA_REGION': 'cn', 'MUREKA_CN_API_KEY': 'mock-cn', 'MUREKA_REGION_EDIT_LIMIT': '1'},
+            ),
+            patch.object(
+                p0_takes,
+                '_api',
+                side_effect=[
+                    {'id': 'file'},
+                    {'id': 'job'},
+                    {
+                        'id': 'job',
+                        'status': 'succeeded',
+                        'watermarked': True,
+                        'choices': [{'url': 'test', 'duration': 13000}],
+                    },
+                ],
+            ) as api,
             patch.object(p0_takes, '_download', return_value=output),
         ):
             self.assertEqual(self.request(self.key + '/take', body)[0], 400)
@@ -322,7 +335,9 @@ class RefineStoreTests(unittest.TestCase):
             self.assertTrue(item['watermarked'] and item['provider_original'])
             code, file = self.request(self.key + '/provider-original/' + req)
             self.assertEqual((code, file.read_bytes() == output), (200, True))
-            self.assertEqual(self.request(self.key + '/save', dict(revision=state['revision'], active=req))[0], 400)
+            self.assertEqual(
+                self.request(self.key + '/save', dict(revision=state['revision'], active=req))[0], 400
+            )
             self.assertEqual(self.state()['active'], 'original')
             self.assertEqual(digest(self.original), self.signature)
 

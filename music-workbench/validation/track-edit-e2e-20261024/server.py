@@ -385,6 +385,7 @@ def assistant(body):
             'model_seconds':round(time.perf_counter()-started,3),'usage':response.get('usage')}
 
 from refine import Refine, handle as handle_refine
+from workshop import handle as handle_workshop
 
 
 def refine_source(key):
@@ -447,7 +448,10 @@ class Handler(BaseHTTPRequestHandler):
                 remaining-=len(chunk)
 
     def do_GET(self):
+        from workshop import ASSETS as WORKSHOP_ASSETS
         path=unquote(urlparse(self.path).path)
+        if path in WORKSHOP_ASSETS or path.startswith('/api/workshop/'):
+            return handle_workshop(self, REFINE, path, parse_qs(urlparse(self.path).query))
         if path in ('/refine','/refine.css','/refine.js','/refine-mv.js') or path=='/api/refine' or path.startswith('/api/refine/'):
             return handle_refine(self, REFINE, path)
         if path=='/mv':
@@ -529,7 +533,6 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/project':
             with LOCK:return self.json(200,PROJECT.view())
         if path=='/api/voice-library':
-            from urllib.parse import parse_qs
             try:
                 identifier=parse_qs(urlparse(self.path).query).get('project_id',[''])[0]
                 return self.json(200,VOICE_LIBRARY.catalog(project_directory(identifier)))
@@ -638,6 +641,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global PROJECT
+        if urlparse(self.path).path.startswith('/api/workshop/'):
+            return handle_workshop(self, REFINE, unquote(urlparse(self.path).path), parse_qs(urlparse(self.path).query), True)
         if urlparse(self.path).path.startswith('/api/refine/'):
             return handle_refine(self, REFINE, unquote(urlparse(self.path).path), post=True)
         if urlparse(self.path).path.startswith('/mv/'):return proxy_mv(self,MV_PORT)

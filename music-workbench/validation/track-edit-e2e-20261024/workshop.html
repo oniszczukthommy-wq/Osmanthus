@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>编曲与歌手 · 桂花</title>
+    <link rel="stylesheet" href="/refine.css" />
+    <link rel="stylesheet" href="/workshop.css" />
+    <link rel="stylesheet" href="/singers.css" />
+    <script defer src="/refine-mv.js"></script>
+    <script defer src="/singers.js"></script>
+    <script defer src="/hum-recorder.js"></script>
+    <script defer src="/workshop.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="back" href="/"
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>桂花</a
+        ><i></i><span>编曲与歌手</span>
+        <div class="space"></div>
+        <select id="library" aria-label="选择歌曲">
+          <option value="">选择歌曲</option>
+        </select>
+        <button id="record">录哼唱</button><button id="import" class="light">导入歌曲</button>
+      </div>
+    </header>
+    <main>
+      <div id="status" role="status" hidden></div>
+      <section id="welcome" hidden>
+        <h1>从一段旋律开始</h1>
+        <p>录一段单人哼唱，或导入歌曲。每次改编都会留下一个可试听的版本。</p>
+        <div id="recents"></div>
+      </section>
+      <div id="session" hidden>
+        <div class="row title">
+          <h1 id="name"></h1>
+          <span id="current" class="version"></span>
+          <div class="space"></div>
+          <a id="refine" class="text-link" href="/refine">编辑歌词与短片 →</a>
+        </div>
+        <section class="transport">
+          <div id="waveform">
+            <canvas
+              id="overview"
+              tabindex="0"
+              aria-label="全曲波形，拖动选择时间范围，用左右键移动播放位置"
+            ></canvas>
+            <div id="cursor"></div>
+          </div>
+          <div id="times"></div>
+          <div class="row playbar">
+            <button id="toggle" class="round" aria-label="播放">▶</button><output id="elapsed"></output
+            ><span id="totalTime"></span> <span id="monitor"></span>
+            <div class="space"></div>
+            <div class="row rangeControls">
+              <label>选区 <input id="from" type="number" min="0" step=".01" aria-label="选区开始秒" /></label>
+              <span>至</span
+              ><label><input id="to" type="number" step=".01" aria-label="选区结束秒" /> 秒</label>
+              <button id="listen">试听选区</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="tabs" aria-label="编辑方式">
+        <button data-tab="melody" class="selected">旋律与 MIDI</button
+        ><button data-tab="structure">段落编排</button><button data-tab="singers">歌手库</button>
+      </div>
+      <div id="workspaceGrid" hidden>
+        <div class="editor">
+          <section id="melody">
+            <div class="row spread">
+              <select id="part" aria-label="编辑声部"></select>
+              <div class="space"></div>
+              <button id="detect">识别哼唱</button> <button id="midiIn">导入 MIDI</button
+              ><button id="audioIn">导入分轨</button>
+            </div>
+            <p id="hint"></p>
+            <div id="keys">
+              <canvas
+                id="roll"
+                tabindex="0"
+                aria-label="音符编辑器，双击添加，拖动移调或移动时间，方向键可微调"
+              ></canvas>
+              <div id="guide">双击网格添加音符，也可以识别选区内的哼唱</div>
+            </div>
+            <div class="row properties">
+              <button id="plus" title="添加音符">＋ 音符</button>
+              <label>音高 <input type="number" id="pitch" min="0" max="127" step="1" /></label>
+              <label>起点 <input id="onset" type="number" step=".01" min="0" /></label>
+              <label>时长 <input id="lengthSec" type="number" step=".01" min=".01" /></label>
+              <label>力度 <input id="velocity" type="number" min="1" max="127" step="1" /></label>
+              <button id="deleteNote" class="link">删除</button><span class="space"></span
+              ><button id="undo" title="撤销上次音符修改">撤销</button>
+            </div>
+            <div class="row scoreInfo">
+              <small id="stats"></small>
+              <div class="space"></div>
+              <button id="solo" class="link">试听单轨</button
+              ><button id="midiOut" class="link">导出 MIDI</button>
+            </div>
+            <div id="controlRow" class="row">
+              <select id="mode" aria-label="编曲方式">
+                <option value="notes">只添加乐器轨</option>
+                <option value="backing">保留录音，加伴奏</option>
+                <option value="arrange">用旋律和伴奏替换选区</option>
+              </select>
+              <select id="style" aria-label="伴奏风格" hidden>
+                <option value="pop">流行</option>
+                <option value="folk">民谣</option>
+                <option value="waltz">圆舞曲</option>
+              </select>
+              <select id="instrument" aria-label="乐器音色">
+                <option value="piano">钢琴</option>
+                <option value="guitar">吉他</option>
+                <option value="bass">贝斯</option>
+                <option value="lead">主旋律</option>
+                <option id="sampleOpt" value="sample">歌手元音采样</option>
+              </select>
+              <label class="level"
+                >音量 <input type="range" min="1" max="150" value="60" id="gain" /><output id="gainText"
+                  >60%</output
+                ></label
+              >
+              <div class="space"></div>
+              <button id="create" class="light">生成试听版</button>
+            </div>
+            <small id="modeHelp"></small>
+          </section>
+          <section id="structure" hidden>
+            <div class="row spread">
+              <h2>调整播放顺序</h2>
+              <span class="space"></span><button id="resetOrder">恢复顺序</button>
+            </div>
+            <p id="sectionHelp"></p>
+            <div id="order"></div>
+            <div class="row spread tail">
+              <label>器乐过门 <input id="bridge" type="number" value="4" min="1" max="30" /> 秒</label>
+              <button id="addBridge">插入过门</button>
+              <div class="space"></div>
+              <output id="newLength"></output><button id="reorder" class="light">生成试听版</button>
+            </div>
+          </section>
+        </div>
+        <aside id="auditions">
+          <div class="row">
+            <h2>版本试听</h2>
+            <div class="space"></div>
+            <small>保留原版</small>
+          </div>
+          <p id="compareTip">先听改动，再将选中的版本写回歌曲。</p>
+          <div id="takes"></div>
+          <div id="changes" hidden>
+            <h3>改动明细</h3>
+            <div id="diff"></div>
+          </div>
+        </aside>
+      </div>
+      <section id="singers" hidden></section>
+    </main>
+    <audio id="mix" preload="metadata"></audio>
+    <input type="file" id="songFile" accept=".wav,.mp3,.flac" hidden />
+    <input type="file" id="partFile" accept=".wav,.mp3,.flac" hidden />
+    <input type="file" id="midiFile" accept=".mid,.midi" hidden />
+  </body>
+</html>

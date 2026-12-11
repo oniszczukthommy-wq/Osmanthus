@@ -267,6 +267,7 @@ class Refine:
                     active='original',
                     lines=lines,
                     original_text=str(meta.get('lyrics') or '')[:12000],
+                    allow_source_lyrics=not lines,
                     versions={},
                     media=[],
                     jobs=[],
@@ -288,6 +289,8 @@ class Refine:
         item = s['versions'].get(value_id(version))
         if not item or item['status'] != 'ready':
             raise ValueError('候选还未就绪')
+        if item['provider'] == 'workshop':
+            return media_file(directory / 'workshop' / version, 'mix.wav', ('.wav',))
         return Path(p0_takes.take_path(directory / 'takes' / item['base'], version))
 
     def state(self, key):
@@ -316,6 +319,8 @@ class Refine:
                         'provider_original',
                         'watermarked',
                         'region',
+                        'duration',
+                        'operation',
                     )
                 }
                 for item in s['versions'].values()
@@ -356,6 +361,7 @@ class Refine:
                     lyrics=lyrics,
                     lines=lines,
                     provider='local' if data is not None else 'mureka',
+                    duration=s['duration'],
                     status='pending',
                     label='版本 ' + str(len(s['versions']) + 1),
                     created_at=time.time(),
@@ -423,9 +429,20 @@ class Refine:
                 if version != s['active']:
                     if s['active'] == 'original':
                         s['original_lines'] = s['lines']
+                        s['original_allow_source_lyrics'] = s.get('allow_source_lyrics', not s['lines'])
                     else:
                         s['versions'][s['active']]['lines'] = s['lines']
+                        s['versions'][s['active']]['allow_source_lyrics'] = s.get(
+                            'allow_source_lyrics', False
+                        )
                     s['active'] = version
+                    original = s.setdefault('original_duration', s['duration'])
+                    s['duration'] = s['versions'].get(version, {}).get('duration', original)
+                    s['allow_source_lyrics'] = (
+                        s.get('original_allow_source_lyrics', False)
+                        if version == 'original'
+                        else s['versions'][version].get('allow_source_lyrics', False)
+                    )
                     s['lines'] = (
                         s.get('original_lines', [])
                         if version == 'original'
@@ -433,6 +450,7 @@ class Refine:
                     )
             else:
                 s['lines'] = checked_lines(body['lines'], s['duration'])
+                s['allow_source_lyrics'] = False
             self.save(s)
 
     def add_media(self, key, rev, filename, data):
@@ -570,7 +588,8 @@ class Refine:
                 timed_lyrics=s['lines'],
                 style='',
                 cover_url=None,
-                lyrics='\n'.join(x['text'] for x in s['lines']) or s['original_text'],
+                lyrics='\n'.join(x['text'] for x in s['lines'])
+                or (s['original_text'] if s.get('allow_source_lyrics', s['active'] == 'original') else ''),
             )
             info = attach_metadata_fingerprint(info)
             identifier = str(
@@ -720,6 +739,7 @@ def handle(h, store, path, post=False):
                 return h.serve(store.audio(s, arg))
             if action == 'provider-original':
                 import p0_takes
+
                 item = s['versions'].get(value_id(arg))
                 if not item or item['provider'] != 'mureka' or not item.get('provider_original'):
                     raise ValueError('没有可下载的服务商原件')

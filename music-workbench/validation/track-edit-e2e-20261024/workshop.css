@@ -1,0 +1,463 @@
+/* Keep the edit surface in the same visual language as the song timeline. */
+[hidden] {
+  display: none !important;
+}
+main {
+  padding-bottom: 64px;
+}
+.bar button {
+  white-space: nowrap;
+}
+#status {
+  position: fixed;
+  z-index: 12;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  max-width: min(88vw, 640px);
+  width: max-content;
+  padding: 11px 17px;
+  color: #f3eadc;
+  background: #383329;
+  border: 1px solid #665139;
+  border-radius: 9px;
+  box-shadow: 0 8px 24px #0006;
+}
+#status.error {
+  color: #ffdbd4;
+  background: #432926;
+  border-color: #85463d;
+}
+#status {
+  pointer-events: none;
+  top: 14px;
+  bottom: auto;
+}
+#welcome {
+  padding: 10vh 0 6vh;
+  max-width: 660px;
+  margin: auto;
+}
+#recents button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+#recents button:hover,
+.text-link:hover {
+  color: var(--gold);
+}
+.title {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.title h1 {
+  max-width: 70%;
+}
+.text-link,
+#totalTime,
+#monitor,
+#times,
+.playbar label,
+.properties label,
+.level,
+.tail label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.transport {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 18px;
+  background: #18181b;
+}
+#waveform {
+  position: relative;
+  height: 74px;
+  overflow: hidden;
+}
+#overview,
+#roll {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+#cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: #fff6e8;
+  pointer-events: none;
+}
+#times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin: 3px 0 10px;
+}
+.playbar,
+.spread,
+.properties,
+#controlRow,
+.scoreInfo {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.playbar input[type='number'] {
+  width: 78px;
+}
+#toggle {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+  padding: 0;
+  text-align: center;
+}
+#elapsed,
+#totalTime,
+#times,
+#newLength,
+#gainText,
+#stats {
+  font-variant-numeric: tabular-nums;
+}
+#monitor {
+  margin-left: 8px;
+  color: var(--gold);
+}
+.tabs {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+  margin: 16px 0 0;
+}
+.tabs button {
+  color: var(--muted);
+  font-size: 15px;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs .selected {
+  color: var(--gold);
+  border-color: var(--gold);
+  font-weight: 600;
+}
+#workspaceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(274px, 25vw, 344px);
+}
+.editor {
+  min-width: 0;
+  padding: 23px 26px 0 0;
+}
+#part {
+  max-width: 100%;
+  min-width: 160px;
+  text-overflow: ellipsis;
+}
+#hint,
+#compareTip,
+#sectionHelp {
+  font-size: 13px;
+  margin: 10px 0 14px;
+}
+#keys {
+  position: relative;
+  height: clamp(185px, 26vh, 335px);
+  border: 1px solid #36363a;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #161619;
+}
+#guide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: max-content;
+  max-width: 82%;
+  font-size: 13px;
+  color: #cbc7c2;
+  background: #1e1e21ed;
+  padding: 8px 14px;
+  border-radius: 6px;
+}
+.properties {
+  margin: 13px 0 4px;
+  gap: 12px;
+}
+.properties input[type='number'] {
+  width: 60px;
+  padding: 6px 2px;
+}
+.properties label {
+  white-space: nowrap;
+}
+#pitch,
+#velocity {
+  width: 44px;
+}
+#controlRow,
+.tail {
+  margin: 14px 0 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#controlRow select {
+  max-width: 100%;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#gain {
+  padding: 0;
+  width: 88px;
+  accent-color: var(--gold);
+}
+#gainText {
+  width: 34px;
+}
+#modeHelp,
+#stats {
+  font-size: 12px;
+}
+#auditions {
+  min-width: 0;
+  padding: 24px 0 14px 24px;
+  border-left: 1px solid var(--line);
+}
+#takes {
+  max-height: 450px;
+  overflow: auto;
+  padding-right: 3px;
+}
+.takeRow {
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.takeRow .row {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.takeRow strong {
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.takeRow small {
+  display: block;
+  margin: 4px 0;
+}
+.takeRow a,
+.takeRow button,
+.cue button {
+  font-size: 13px;
+}
+.takeRow a {
+  color: var(--muted);
+}
+.takeRow button:not(.link),
+.cue button {
+  padding: 5px 9px;
+}
+#takes .inUse,
+#takes .onAir strong,
+#changes h3 {
+  color: var(--gold);
+}
+#changes {
+  padding-top: 15px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#diff {
+  max-height: 270px;
+  overflow: auto;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
+#diff div {
+  margin-top: 6px;
+}
+#diff summary {
+  padding: 8px 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.cue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.cue strong {
+  font-size: 15px;
+  min-width: 60px;
+}
+.cue .num {
+  width: 24px;
+  color: #9998a1;
+  font-variant-numeric: tabular-nums;
+}
+.cue .cut {
+  min-width: 28%;
+  font-size: 13px;
+  flex: 1;
+  color: var(--muted);
+}
+.cue .cut small {
+  display: block;
+}
+.cue .insert {
+  color: var(--gold);
+}
+#newLength {
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 950px) {
+  #workspaceGrid {
+    display: block;
+  }
+  .editor {
+    padding-right: 0;
+  }
+  #auditions {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 20px 0;
+    margin-top: 22px;
+  }
+  #takes {
+    max-height: none;
+  }
+  .bar {
+    flex-wrap: wrap;
+    gap: 10px;
+    height: auto;
+    min-height: 64px;
+    padding: 12px 4vw;
+  }
+  #library {
+    max-width: 30vw;
+  }
+}
+@media (max-width: 650px) {
+  .bar span,
+  .bar i,
+  #monitor {
+    display: none;
+  }
+  .bar .space {
+    flex: 1;
+  }
+  #library {
+    order: 4;
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+  .title h1 {
+    max-width: 100%;
+    font-size: 21px;
+  }
+  .title {
+    margin: 18px 0 12px;
+  }
+  .transport {
+    padding: 10px;
+  }
+  #waveform {
+    height: 58px;
+  }
+  .playbar {
+    gap: 7px;
+  }
+  .playbar .space {
+    flex: 1;
+  }
+  .rangeControls {
+    flex: 1 1 100%;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  #listen {
+    padding: 7px 8px;
+  }
+  .playbar input[type='number'] {
+    width: 58px;
+  }
+  .tabs {
+    gap: 21px;
+    margin-top: 6px;
+  }
+  .tabs button {
+    font-size: 14px;
+  }
+  .editor {
+    padding-top: 17px;
+  }
+  #part {
+    width: 100%;
+  }
+  .spread .space,
+  .properties .space,
+  #controlRow .space {
+    display: none;
+  }
+  .properties,
+  .scoreInfo {
+    gap: 7px;
+  }
+  .cue .cut {
+    flex-basis: 55%;
+  }
+  #controlRow,
+  .tail {
+    gap: 8px;
+  }
+  #create {
+    margin-left: auto;
+  }
+  #stats {
+    flex-basis: 100%;
+  }
+  #keys {
+    height: 220px;
+  }
+  .playbar label {
+    white-space: nowrap;
+  }
+  .scoreInfo {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 350px) {
+  .playbar input[type='number'] {
+    width: 48px;
+  }
+  #listen {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+}

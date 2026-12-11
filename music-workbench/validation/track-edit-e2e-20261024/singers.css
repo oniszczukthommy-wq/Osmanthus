@@ -1,0 +1,91 @@
+#singers {
+  --sg-frame: var(--line, #303034);
+  --sg-gold: var(--gold, #efc083);
+  --sg-quiet: var(--muted, #aaa9b0);
+  background: var(--panel, #1b1b1e);
+  color: var(--text, #f1f0ee);
+  border: 1px solid var(--sg-frame);
+  border-radius: 14px;
+  padding: 24px;
+  container-type: inline-size;
+  min-width: 0;
+}
+#singers .sg-head,
+#singers .sg-actions,
+#singers .sg-consent,
+#singers .sg-info h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#singers .sg-head { justify-content: space-between }
+#singers h2, #singers h3 { margin: 0; font-weight: 600 }
+#singers h2 { font-size: 18px }
+#singers h3 { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; flex-wrap: wrap }
+#singers p, #singers small { font-size: 13px; color: var(--sg-quiet); line-height: 1.6 }
+#singers p { margin: 4px 0 0; overflow-wrap: anywhere }
+#singers [role=status]:not(:empty) { margin-top: 12px; color: var(--sg-gold); font-size: 13px }
+#singers [role=status].sg-error:not(:empty), #singers .sg-revoke:hover { color: #ffb5a8 }
+#singers :is(button, input, select, summary) { min-height: 36px; padding: 8px 12px; font-size: 13px }
+#singers :is(button, input, select, summary):focus-visible { outline: 2px solid var(--sg-gold); outline-offset: 2px }
+#singers summary { width: fit-content; padding-inline: 0; color: var(--sg-gold); cursor: pointer }
+#singers .sg-new { margin-top: 12px }
+#singers .sg-create { padding: 8px 0 20px; max-width: 880px }
+#singers .sg-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px }
+#singers .sg-inputs label { min-width: 0; display: grid; gap: 8px; align-content: start; font-size: 14px }
+#singers .sg-inputs :is(input, select) { width: 100%; min-width: 0; height: 40px }
+#singers input[type=file] { text-overflow: ellipsis; padding: 4px }
+#singers input::file-selector-button {
+  padding: 4px 8px;
+  margin-right: 8px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--sg-frame);
+  background: #28282d;
+  border-radius: 4px;
+}
+#singers .sg-consent { margin: 20px 0 16px; align-items: flex-start; font-size: 13px; cursor: pointer }
+#singers .sg-consent input { min-height: 0; margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--sg-gold) }
+#singers .sg-primary { background: var(--sg-gold); color: #211a11; font-weight: 600; border-color: transparent }
+#singers .sg-primary:hover:not(:disabled) { background: #f6d39e }
+#singers .sg-item {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 20px 0;
+  gap: 20px;
+  border-top: 1px solid var(--sg-frame);
+}
+#singers .sg-item:last-child { padding-bottom: 0 }
+#singers .sg-art { width: 96px; height: 112px; object-fit: cover; border-radius: 8px }
+#singers .sg-letter { display: grid; place-items: center; background: #28282d; color: var(--sg-quiet); font-size: 32px }
+#singers .sg-inputs .sg-art { object-fit: contain; background: var(--bg, #111113) }
+#singers .sg-info { min-width: 0; display: grid; gap: 8px }
+#singers .sg-info small span { white-space: nowrap }
+#singers .sg-info h3 span { color: var(--sg-gold); font-size: 13px; font-weight: 500 }
+#singers audio { width: 100%; max-width: 440px; height: 44px; margin-top: 4px }
+#singers .sg-actions { flex-wrap: wrap; align-items: flex-start; justify-content: end; gap: 8px; max-width: 360px }
+#singers .sg-actions summary { padding-inline: 8px; color: var(--text, #f1f0ee) }
+#singers .sg-exports { display: grid; gap: 4px; padding-top: 4px }
+#singers .sg-revoke { background: transparent; border-color: transparent; color: var(--sg-quiet) }
+#singers .sg-history { margin-top: 20px; border-top: 1px solid var(--sg-frame); padding-top: 8px }
+#singers .sg-history summary { color: var(--sg-quiet) }
+#singers [hidden] { display: none !important }
+@container (max-width: 800px) {
+  #singers .sg-item { grid-template-columns: 80px minmax(0, 1fr); gap: 16px }
+  #singers .sg-art { width: 80px; height: 96px }
+  #singers .sg-actions { grid-column: 1 / -1; justify-content: start; max-width: none }
+}
+@container (max-width: 540px) {
+  #singers .sg-inputs { grid-template-columns: minmax(0, 1fr) }
+  #singers .sg-info { display: contents }
+  #singers .sg-item { grid-template-columns: 64px minmax(0, 1fr); gap: 8px 16px }
+  #singers .sg-item .sg-art { width: 64px; height: 80px; grid-row: span 2 }
+  #singers audio { grid-column: 1 / -1 }
+  #singers .sg-actions { gap: 4px }
+  #singers .sg-actions :is(summary, button) { padding-inline: 8px }
+}
+@media (max-width: 600px) {
+  #singers { padding: 16px }
+}

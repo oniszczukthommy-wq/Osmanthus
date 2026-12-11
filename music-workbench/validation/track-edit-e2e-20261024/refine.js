@@ -99,6 +99,11 @@ function checkSize(file,max){
   if(!file.size||file.size>max*1048576)throw new Error('请选择有效文件，最大 '+max+' MB');
 }
 $('library').onchange=e=>busy(()=>open(e.target.value),'正在打开歌曲…');
+$('workshop').onclick=()=>busy(async()=>{
+  clean();
+  if(heard!==state.active)throw new Error('请先切回当前版本，或使用正在试听的版本。');
+  location.assign('/workshop?'+new URLSearchParams({id:state.id,start:selection[0],end:selection[1]}));
+});
 $('recent').onclick=e=>{const el=e.target.closest('[data-open]');if(el)busy(()=>open(el.dataset.open));};
 $('audioFile').onchange=e=>{const f=e.target.files[0];e.target.value='';busy(()=>importSong(f),'正在读取音频…');};
 all('[data-pick]').forEach(el=>el.onclick=()=>$(el.dataset.pick).click());
@@ -355,7 +360,7 @@ function renderVersions(){
   const versions=[{id:'original',label:'原版',status:'ready'},...state.versions.slice().reverse()];
   $('versions').innerHTML=versions.map(v=>{
     const ready=v.status==='ready',active=state.active===v.id;
-    const desc=v.id==='original'?'始终保留':rangeText(v.start,v.end)+' · '+(v.provider==='local'?'本地替换':'云端重唱');
+    const desc=v.id==='original'?'始终保留':rangeText(v.start,v.end)+' · '+(v.provider==='workshop'?'本地编曲':v.provider==='local'?'本地替换':'云端重唱');
     const msg=v.status==='pending'?'处理中':v.status==='unknown'?'提交结果待确认，请勿重复付费':v.status==='error'?'未完成':v.status==='review'?'原件待核对':'';
     return `<div class="take" data-id="${esc(v.id)}"><div class="row">
       <strong>${esc(v.label)}</strong>${active?'<small class="current">当前</small>':''}<span class="space"></span>
@@ -377,6 +382,11 @@ $('versions').onclick=e=>{
   const id=e.target.closest('[data-id]').dataset.id;
   if(act==='listen'){
     const version=state.versions.find(v=>v.id===id);
+    const duration=version?.duration||state.original_duration||state.duration;
+    if(duration!==state.duration){
+      window.open('/workshop?'+new URLSearchParams({id:state.id,listen:id}),'_blank','noopener');
+      return;
+    }
     if(version&&(selection[0]!==version.start||selection[1]!==version.end))select(version.start,version.end);
     const at=audio.currentTime;
     const from=at>=selection[0]&&at<selection[1]-.1?at:selection[0];
@@ -389,6 +399,9 @@ $('versions').onclick=e=>{
       const version=state.versions.find(v=>v.id===id);
       if(version)selection=[version.start,version.end];
       state=await post('save',{active:id});
+      if(Number($('end').max)!==state.duration){
+        await init(state);say('已同步本版歌曲长度与歌词时间轴。');return;
+      }
       switchToActive();say('当前使用'+titleOf(id)+'，其他版本仍可随时切换。');
     }
     if(act==='poll'){state=await post('poll',{request_id:id});renderVersions();select(...selection,false);}

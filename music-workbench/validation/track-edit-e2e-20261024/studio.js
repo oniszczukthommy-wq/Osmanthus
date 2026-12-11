@@ -357,6 +357,13 @@ refineNav.setAttribute('aria-label','修歌与短片');
 refineNav.innerHTML='<i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>修歌与短片</span>';
 refineNav.addEventListener('click',()=>location.assign('/refine'));
 root.querySelector('.studio-sidebar-nav').append(refineNav);
+const workshopNav=document.createElement('button');
+workshopNav.type='button';
+workshopNav.title='编曲与歌手';
+workshopNav.setAttribute('aria-label','编曲与歌手');
+workshopNav.innerHTML='<i data-lucide="piano" aria-hidden="true"></i><span>编曲与歌手</span>';
+workshopNav.addEventListener('click',()=>location.assign('/workshop'));
+root.querySelector('.studio-sidebar-nav').append(workshopNav);
 root.addEventListener('click',event=>{
   const button=event.target.closest('[data-refine-song]');
   if(button)location.assign('/refine?song='+encodeURIComponent(button.dataset.refineSong));
