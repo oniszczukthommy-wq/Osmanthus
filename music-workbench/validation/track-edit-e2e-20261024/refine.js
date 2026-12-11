@@ -13,6 +13,7 @@ const includes=(row,a,b)=>row.start<b&&row.end>a;
 const unique=()=>crypto.randomUUID();
 let state,rows=[],peaks=[],dirty=false,locked=false,selection=[0,0],anchor=-1,heard,stopAt,drag;
 let ops=0,playingLine=-1,chosen=new Set(),sessions=[],recommendations=[],tapRows=[],marks=[],toastTimer,pollTimer;
+let pinId=null;
 function say(message,error=false,delay=4200){
   clearTimeout(toastTimer);
   $('toast').hidden=!message;
@@ -79,6 +80,7 @@ async function init(result){
   audio.pause();clearTimeout(pollTimer);
   state=result;rows=structuredClone(state.lines);sessions=[];recommendations=[];anchor=-1;
   chosen=new Set(state.media.map(m=>m.id));
+  pinId=null;
   $('empty').hidden=true;$('workspace').hidden=false;stopAt=null;
   $('song').textContent=state.title;document.title=state.title+' · 桂花精修';
   $('total').textContent='/ '+precise(state.duration);
@@ -148,6 +150,7 @@ function select(a,b,update=true){
   a=round(Math.max(0,a));b=round(Math.min(state.duration,b));
   if(!Number.isFinite(a+b)||a>=b){[$('start').value,$('end').value]=selection;return false;}
   selection=[a,b];$('start').value=a;$('end').value=b;
+  updatePinNote();
   $('length').textContent=round(b-a)+' 秒';
   all('#lines .lyric').forEach((el,i)=>el.classList.toggle('sel',includes(rows[i],a,b)));
   if(update)$('words').value=rows.filter(r=>includes(r,a,b)).map(r=>r.text).join('\n');
@@ -468,10 +471,51 @@ $('find').onclick=()=>busy(find,'正在识别副歌与拍点…');
 $('span').onchange=$('find').onclick;
 $('suggestions').onclick=e=>{const el=e.target.closest('[data-choice]');if(el)seek(...recommendations[+el.dataset.choice].range);};
 function renderAssets(){
-  $('media').innerHTML=state.media.map(m=>`<label class="asset"><input type="checkbox" value="${esc(m.id)}" ${chosen.has(m.id)?'checked':''}><span>${esc(m.name)}</span><span class="space"></span><a class="link" target="_blank" rel="noopener" href="${fileUrl('media',m.id)}">查看</a></label>`).join('');
-  $('mediaHint').textContent=chosen.size?'按勾选素材的列表顺序，每 2 拍或 4 拍切换一次。':'未选画面时使用动态音乐背景。可添加图片、视频，或从 MV 联动复用已有镜头。';
+  const order=[...chosen].filter(id=>id!==pinId);
+  $('media').innerHTML=state.media.map(m=>{
+    const i=order.indexOf(m.id),fixed=m.id===pinId,selected=chosen.has(m.id);
+    return `<div class="asset"><label><input type="checkbox" value="${esc(m.id)}" ${selected?'checked':''}>
+      <span class="ordinal">${fixed?'—':i>=0?pad(i+1):''}</span><span title="${esc(m.name)}">${esc(m.name)}</span></label>
+      ${selected?`<button class="link" data-pin="${esc(m.id)}" aria-pressed="${fixed}" aria-label="固定镜头 ${esc(m.name)}">${fixed?'已固定':'固定'}</button>`:''}
+      <a class="link" target="_blank" rel="noopener" href="${fileUrl('media',m.id)}">查看</a></div>`;
+  }).join('');
+  $('pinRange').hidden=!pinId;
+  if(pinId){
+    $('pinName').textContent='两版固定 · '+state.media.find(m=>m.id===pinId).name;
+    updatePinNote();
+  }
+  $('mediaHint').textContent=!chosen.size?'未选画面时使用动态音乐背景。可添加图片、视频，或从 MV 联动复用已有镜头。':
+    pinId?(chosen.size>1?'固定时段外，其他画面按勾选顺序轮播。':'只选了一项素材，两版全程使用该画面。'):
+    '按勾选顺序轮播，快剪每 2 拍切换，慢剪每 4 拍切换。取消再勾选可排到最后。';
 }
-$('media').onchange=e=>{if(e.target.checked)chosen.add(e.target.value);else chosen.delete(e.target.value);renderAssets();};
+function updatePinNote(){
+  if(!pinId)return;
+  const duration=round(selection[1]-selection[0]),a=$('pinStart').valueAsNumber,b=$('pinEnd').valueAsNumber;
+  const valid=a>=0&&a<b&&b<=duration;
+  $('pinStart').max=$('pinEnd').max=duration;
+  $('pinNote').classList.toggle('warn',!valid);
+  $('pinNote').textContent=valid?`短片共 ${duration} 秒，从选区开头的 0 秒算起。`:`请在短片的 0 至 ${duration} 秒内设置起止时间。`;
+}
+$('pinStart').oninput=$('pinEnd').oninput=updatePinNote;
+$('media').onchange=e=>{
+  const id=e.target.value;
+  if(e.target.checked)chosen.add(id);
+  else{chosen.delete(id);if(pinId===id)pinId=null;}
+  renderAssets();
+  all('#media input').find(el=>el.value===id)?.focus({preventScroll:true});
+};
+function togglePin(id){
+  if(!pinId){
+    $('pinStart').value=0;
+    $('pinEnd').value=Math.min(2,round(selection[1]-selection[0]));
+  }
+  pinId=pinId===id?null:id;
+  renderAssets();
+  if(pinId)$('pinStart').focus();
+  else all('[data-pin]').find(el=>el.dataset.pin===id)?.focus();
+}
+$('media').onclick=e=>{if(e.target.dataset.pin)togglePin(e.target.dataset.pin);};
+$('unpin').onclick=()=>togglePin(pinId);
 async function addMedia(f,name){
   checkSize(f,100);
   state=await api(route('media'),f,{'X-Revision':String(state.revision),'X-File-Name':enc(name)});
@@ -488,8 +532,10 @@ async function render(full){
   if(!full&&rows.some(x=>(x.start<start&&x.end>start)||(x.start<end&&x.end>end))){
     if(!confirm('当前边界会截断一句歌词。仍按手选范围导出吗？'))return;
   }
-  const media=state.media.map(m=>m.id).filter(id=>chosen.has(id));
-  state=await post('render',{mode:full?'lyrics':'clips',start,end,media:full?[]:media,bpm:bpm()});
+  const media=full?[]:[...chosen];
+  const pin=!full&&pinId?{index:media.indexOf(pinId),start:$('pinStart').valueAsNumber,end:$('pinEnd').valueAsNumber}:null;
+  if(pin&&!(pin.start>=0&&pin.start<pin.end&&pin.end<=round(end-start)))throw new Error($('pinNote').textContent);
+  state=await post('render',{mode:full?'lyrics':'clips',start,end,media,pin,bpm:bpm()});
   renderJobs();say('本机已开始导出，可以继续编辑。');
 }
 $('render').onclick=()=>busy(()=>render(false));
@@ -501,6 +547,7 @@ function renderJobs(){
   $('render').disabled=$('full').disabled=!!running.length;
   $('jobs').innerHTML=state.jobs.slice().reverse().map(j=>`<div class="job">
     <div class="row"><strong>${esc(j.message)}</strong><span class="space"></span><small>${esc(titleOf(j.version))} · ${rangeText(j.start,j.end)}</small></div>
+    ${j.pin?`<small>短片第 ${esc(j.pin.start)} 至 ${esc(j.pin.end)} 秒固定 · ${esc(state.media.find(m=>m.id===j.media[j.pin.index])?.name)}</small>`:''}
     ${j.status==='running'?'<progress value="'+j.progress+'" max="1"></progress>':''}
     ${j.files.map(f=>{
       const name=({fast:'快剪',slow:'慢剪',lyrics:'动态歌词'})[f.variant];

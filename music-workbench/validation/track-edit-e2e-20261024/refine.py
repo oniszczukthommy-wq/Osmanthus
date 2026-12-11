@@ -500,9 +500,16 @@ class Refine:
             if (
                 not isinstance(chosen, list)
                 or len(chosen) > 32
+                or any(not isinstance(x, str) for x in chosen)
+                or len(set(chosen)) != len(chosen)
                 or not set(chosen).issubset({x['id'] for x in s['media']})
             ):
                 raise ValueError('只能使用本工程素材')
+            pin = body.get('pin')
+            if pin is not None:
+                if variants == ('lyrics',):
+                    raise ValueError('全曲歌词视频不使用固定镜头')
+                p0_shorts.pin_frames(pin, len(chosen), end - start)
             paths = [media_file(self.folder(key) / 'media', x, FORMATS) for x in chosen]
             bpm = number(body['bpm']) if body.get('bpm') is not None else None
             if bpm is not None and not 30 <= bpm <= 300:
@@ -518,6 +525,9 @@ class Refine:
                 start=start,
                 end=end,
                 status='running',
+                media=chosen,
+                pin=pin,
+                mode=body['mode'],
                 progress=0,
                 message='正在分析歌曲',
                 files=[],
@@ -533,7 +543,16 @@ class Refine:
             def worker():
                 try:
                     results = p0_shorts.render_shorts(
-                        src, start, end, s['lines'], paths, out, bpm=bpm, variants=variants, progress=progress
+                        src,
+                        start,
+                        end,
+                        s['lines'],
+                        paths,
+                        out,
+                        bpm=bpm,
+                        variants=variants,
+                        pin=pin,
+                        progress=progress,
                     )
                     files = []
                     for item in results:

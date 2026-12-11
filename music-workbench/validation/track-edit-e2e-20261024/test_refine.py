@@ -149,6 +149,51 @@ class RefineStoreTests(unittest.TestCase):
         )
         self.assertFalse(self.state()['versions'])
 
+    def test_invalid_pin_fails_before_export_and_does_not_change_song(self):
+        from PIL import Image
+
+        frame = io.BytesIO()
+        Image.new('RGB', (64, 64), 'red').save(frame, format='PNG')
+        self.store.add_media(self.key, 1, '画面.png', frame.getvalue())
+        before = self.store.read(self.key)
+        asset = before['media'][0]['id']
+        body = dict(
+            revision=2, start=4, end=6, media=[asset], mode='clips', pin=dict(index=0, start=0, end=1)
+        )
+        for changes in (
+            dict(media=[]),
+            dict(media=[asset, asset]),
+            dict(mode='lyrics'),
+            dict(pin=dict(index=0, start=4, end=5)),
+            dict(pin=dict(index=1, start=0, end=1)),
+        ):
+            self.assertEqual(self.request(self.key + '/render', {**body, **changes})[0], 400)
+        self.assertEqual(self.store.read(self.key), before)
+        self.assertFalse((self.store.folder(self.key) / 'exports').exists())
+
+    @needs_encoder
+    def test_pinned_export_preserves_media_order_and_saved_job_after_restart(self):
+        from PIL import Image
+
+        self.store.update(self.key, dict(revision=1, lines=[]))
+        for color in ('red', 'blue'):
+            frame = io.BytesIO()
+            Image.new('RGB', (64, 64), color).save(frame, format='PNG')
+            self.store.add_media(self.key, self.state()['revision'], color + '.png', frame.getvalue())
+        media = [item['id'] for item in reversed(self.state()['media'])]
+        pin = dict(index=1, start=0.25, end=0.75)
+        body = dict(revision=self.state()['revision'], start=4, end=5, media=media, mode='clips', pin=pin)
+        status, result = self.request(self.key + '/render', body)
+        self.assertEqual(status, 200)
+        self.assertTrue(self.store.render_slot.acquire(timeout=30))
+        self.store.render_slot.release()
+        reopened = Refine(self.root, self.sources.__getitem__, self.bridge)
+        job = reopened.job(self.key, result['jobs'][-1]['id'])
+        self.assertEqual(job['status'], 'ready', job['message'])
+        self.assertEqual((job['media'], job['pin']), (media, pin))
+        self.assertEqual([file['variant'] for file in job['files']], ['fast', 'slow'])
+        self.assertEqual(digest(self.original), self.signature)
+
     @needs_encoder
     def test_http_import_parse_analyze_candidate_and_playback(self):
         status, song = self.request('import', tone(8), {'X-File-Name': 'demo.wav'})

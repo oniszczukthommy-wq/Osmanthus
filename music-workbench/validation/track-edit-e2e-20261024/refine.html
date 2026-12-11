@@ -49,7 +49,14 @@
 <div class="space"></div><button id="find">推荐高潮</button></div>
 <div id="suggestions"></div>
 <div class="row controls"><label for="speed">速度</label><input id="speed" class="bpm" type="number" min="30" max="300" step=".1" placeholder="自动"><small>BPM</small><span class="space"></span><button data-pick="visual">添加画面</button></div>
-<div id="media"></div><p id="mediaHint"></p>
+<div id="media"></div>
+<div id="pinRange" hidden>
+<div class="row"><strong id="pinName"></strong><button class="link" id="unpin">取消固定</button></div>
+<div class="row pin-time"><label>短片第 <input id="pinStart" aria-label="固定镜头起点秒数" type="number" min="0" step=".01"></label>
+<span>至</span><label><input id="pinEnd" aria-label="固定镜头终点秒数" type="number" min="0" step=".01"> 秒</label></div>
+<small id="pinNote" role="status"></small>
+</div>
+<p id="mediaHint"></p>
 <div class="row action"><button class="light" id="render">导出快慢两版</button><button id="full">全曲歌词视频</button></div>
 <p>竖屏 720 × 1280 · 本机合成，使用当前版本和已保存歌词。</p>
 <div id="jobs"></div>

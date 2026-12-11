@@ -253,6 +253,47 @@ def _cuts(start, end, bpm, offset, step, fps):
     return [0, *(f for f in interior if 0 < f < frames - max(1, fps // 8)), frames]
 
 
+def pin_frames(pin, count, duration, fps=24):
+    """Translate one short-relative interval to the same half-open frames for both edits."""
+    if pin is None:
+        return None
+    if not isinstance(pin, dict) or set(pin) != {'index', 'start', 'end'}:
+        raise ValueError('固定镜头缺少素材或起止时间')
+    index = pin['index']
+    if type(index) is not int or not 0 <= index < count:
+        raise ValueError('请先勾选需要固定的素材')
+    if any(isinstance(pin[k], bool) or not isinstance(pin[k], (int, float)) for k in ('start', 'end')):
+        raise ValueError('请填写固定镜头的起止秒数')
+    a, b = _number(pin['start']), _number(pin['end'])
+    if not 0 <= a < b <= duration + 1e-7:
+        raise ValueError('固定镜头须在短片范围内，请从短片开头的 0 秒算起')
+    left = round(a * fps)
+    right = math.ceil(duration * fps - 1e-7) if abs(b - duration) < 1e-7 else round(b * fps)
+    if right <= left:
+        raise ValueError('固定镜头不足一帧，请延长时间')
+    return index, left, right
+
+
+def _shot_plan(cuts, count, pin):
+    """Rotate in selection order, reserving a pinned asset for one uninterrupted shot."""
+    order = list(range(count))
+    if pin:
+        fixed, left, right = pin
+        cuts = sorted({c for c in cuts if not left < c < right} | {left, right})
+        if count > 1:
+            order.remove(fixed)
+    sources = []
+    cursor = 0
+    for start in cuts[:-1]:
+        if pin and start == left:
+            # The same source frame and still-image pan in both variants.
+            sources.append((fixed, 0))
+        else:
+            sources.append((order[cursor % len(order)], cursor))
+            cursor += 1
+    return cuts, sources
+
+
 def _source_info(path):
     if path.suffix.lower() in _STILLS:
         try:
@@ -427,7 +468,7 @@ def _orbit(image, t, pulse, accent, fast):
         )
 
 
-def _frames(variant, clips, cuts, start, energy, lines, w, h, fps):
+def _frames(variant, clips, cuts, start, energy, lines, w, h, fps, sources):
     use_clips = bool(clips) and variant != 'lyrics'
     fast = variant == 'fast'
     if not use_clips:
@@ -447,8 +488,8 @@ def _frames(variant, clips, cuts, start, energy, lines, w, h, fps):
     for shot, (left, right) in enumerate(zip(cuts, cuts[1:])):
         count = right - left
         if use_clips:
-            index = shot if fast else shot + 1
-            path, seconds = clips[index % len(clips)]
+            asset, index = sources[shot]
+            path, seconds = clips[asset]
             source = (
                 _video(path, seconds, index, count, w, h, fps)
                 if seconds
@@ -559,6 +600,7 @@ def render_shorts(
     output_dir,
     *,
     bpm=None,
+    pin=None,
     variants=('fast', 'slow'),
     progress=None,
     width=720,
@@ -596,6 +638,7 @@ def render_shorts(
     if 'lyrics' in variants and not lines:
         raise ValueError('请先完成歌词同步或选择有歌词的片段')
     media = [_local(p) for p in (media_paths or [])] if variants != ['lyrics'] else []
+    fixed = pin_frames(pin, len(media), end - start, fps)
     clips = [(file, _source_info(file)) for file in media]
     folder = Path(output_dir).resolve()
     folder.mkdir(exist_ok=True, parents=True)
@@ -608,8 +651,11 @@ def render_shorts(
             cuts = _cuts(
                 start, end, summary['bpm'], summary['beat_offset'], 2 if variant == 'fast' else 4, fps
             )
+            sources = []
+            if has_clips:
+                cuts, sources = _shot_plan(cuts, len(clips), fixed)
             name = f'{variant}-{token}.mp4'
-            frames = _frames(variant, clips, cuts, start, energy, lines, width, height, fps)
+            frames = _frames(variant, clips, cuts, start, energy, lines, width, height, fps, sources)
 
             def report(frame):
                 notify(

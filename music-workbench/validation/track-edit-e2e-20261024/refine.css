@@ -513,13 +513,51 @@ nav button.on:hover {
   gap: 8px;
   padding: 7px 0
 }
+.asset label {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  flex: 1
+}
 .asset input {
+  margin: 0;
+  flex: 0 0 14px;
+  height: 14px;
   accent-color: var(--gold)
+}
+.asset .ordinal {
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+  color: var(--gold)
 }
 .asset span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap
+}
+.asset button[aria-pressed=false] {
+  color: var(--muted)
+}
+#pinRange {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 13px
+}
+#pinName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--gold)
+}
+.pin-time {
+  margin: 8px 0;
+  gap: 8px;
+  flex-wrap: wrap
 }
 progress {
   width: 100%;

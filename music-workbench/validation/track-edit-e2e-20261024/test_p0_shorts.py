@@ -165,6 +165,56 @@ class ShortsTests(unittest.TestCase):
         self.assertGreater(count_white(2.5), 15)
         self.assertEqual(count_white(3.5), 0)
 
+    def test_both_edits_follow_selection_order_and_share_exact_pinned_frames(self):
+        # Starting mid-song must not shift the short-relative lock. The blue
+        # shot crosses beat cuts and must never appear elsewhere in either MP4.
+        clips = []
+        for color in ('red', 'blue', 'lime'):
+            path = self.root / f'{color}.png'
+            Image.new('RGB', (180, 320), color).save(path)
+            clips.append(path)
+        edits = shorts.render_shorts(
+            self.audio,
+            1.1,
+            7.1,
+            [],
+            clips,
+            self.folder,
+            bpm=120,
+            pin=dict(index=1, start=2.5, end=4.25),
+            **self.small,
+        )
+        for edit in edits:
+            self.probe(edit)
+            data = subprocess.check_output(
+                shorts._FFMPEG
+                + ['-i', edit['path'], '-vf', 'scale=2:2', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
+            )
+            colors = np.frombuffer(data, dtype=np.uint8).reshape(-1, 4, 3).mean(axis=1).argmax(axis=1)
+            self.assertEqual(len(colors), 72)
+            self.assertEqual(colors[0], 0)
+            self.assertEqual(colors[15 if edit['variant'] == 'fast' else 27], 1)
+            np.testing.assert_array_equal(np.flatnonzero(colors == 2), np.arange(30, 51))
+
+    def test_pin_plan_edges_reject_bad_ranges_and_reuse_one_source(self):
+        for index, start, end in (
+            (True, 0, 1),
+            (-1, 0, 1),
+            (1, 0, 1),
+            (0, 1, 1),
+            (0, 0, 1.01),
+            (0, 0, 0.001),
+            (0, -1, 0.5),
+            (0, 0, float('nan')),
+            (0, '0', 1),
+        ):
+            with self.assertRaises(ValueError):
+                shorts.pin_frames(dict(index=index, start=start, end=end), 1, 1)
+        pin = shorts.pin_frames(dict(index=0, start=0, end=1.01), 1, 1.01)
+        self.assertEqual(shorts._shot_plan([0, 10, 20, 25], 1, pin), ([0, 25], [(0, 0)]))
+        self.assertEqual(shorts._shot_plan([0, 10, 20], 2, None)[1], [(0, 0), (1, 1)])
+        self.assertEqual(shorts._shot_plan([0, 10, 20], 1, (0, 5, 10))[1], [(0, 0), (0, 0), (0, 1)])
+
     def test_fallback_silence_no_fabricated_lyrics(self):
         sf.write(self.audio, np.zeros(16000, np.float32), 16000)
         summary = shorts.analyze_song(self.audio, 'plain text')
