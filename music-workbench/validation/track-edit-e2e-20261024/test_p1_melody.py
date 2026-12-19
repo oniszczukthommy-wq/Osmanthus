@@ -42,6 +42,14 @@ class MelodyTests(unittest.TestCase):
             self.assertGreater(notes[2]['start'] - notes[1]['end'], .2)
             self.assertEqual(melody.from_midi(melody.to_midi(notes)), notes)
 
+    def test_opposite_polarity_hum_survives_midi_round_trip(self):
+        voice = humming()
+        for gain in (-1., -.999):
+            stereo = np.column_stack((voice, gain * voice))
+            notes = melody.detect(stereo, 16000)
+            self.assertEqual([n['pitch'] for n in notes], [60, 67, 67, 64])
+            self.assertEqual(melody.from_midi(melody.to_midi(notes)), notes)
+
     def test_silence_short_noise_dc_and_bad_audio(self):
         for data in (np.zeros(16000), np.ones(16000), np.zeros((16000, 2)), np.ones(12),
                      np.random.default_rng(9).normal(0, .15, 32000)):

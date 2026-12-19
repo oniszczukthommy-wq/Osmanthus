@@ -579,6 +579,9 @@ function setupQuality(){
 }
 function showVideo(entry){
   $('result').src=entry.url;$('download').href=entry.url;$('download').download=entry.title+'.mp4';
+  const id=entry.url.match(/^\/visualizer\/exports\/([a-f0-9]{32})\.mp4$/)?.[1];
+  $('toSoundtrack').hidden=!id;
+  if(id)$('toSoundtrack').href='/soundtrack?panel=captions&source=visualizer/'+id;
   $('done').showModal();
 }
 $('done').onclose=()=>{$('result').pause();$('result').removeAttribute('src');$('result').load();};

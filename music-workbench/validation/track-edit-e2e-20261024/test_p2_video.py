@@ -74,7 +74,12 @@ class VideoRoundTripTest(unittest.TestCase):
         rotated = self.d / '手机.mov'
         ff('-f', 'lavfi', '-i', 'testsrc2=size=1400x700:rate=24:duration=0.38',
            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', normal)
-        ff('-i', normal, '-c', 'copy', '-metadata:s:v:0', 'rotate=90', rotated)
+        try:
+            ff('-display_rotation:v:0', '90', '-i', normal, '-c', 'copy', rotated)
+        except subprocess.CalledProcessError as exc:
+            if b'display_rotation' not in exc.stderr:
+                raise
+            ff('-i', normal, '-c', 'copy', '-metadata:s:v:0', 'rotate=90', rotated)
         meta = video.extract(rotated, self.folder)
         self.assertEqual(meta, video.probe(rotated))
         self.assertFalse(meta['has_audio'])

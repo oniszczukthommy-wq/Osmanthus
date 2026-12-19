@@ -81,7 +81,12 @@ def _audio(samples, sr):
     elif np.max(np.abs(x)) > 16.:
         raise ValueError('浮点录音电平超出有效范围')
     if x.ndim == 2:
-        x = np.mean(x, axis=1)
+        mono = np.mean(x, axis=1)
+        # With reversed polarity the usual sum can erase a clear vocal.
+        # Use the difference only if the sum is over 20 dB below both inputs.
+        if x.shape[1] == 2 and mono.var() < .01 * min(x[:, 0].var(), x[:, 1].var()):
+            mono = (x[:, 0] - x[:, 1]) * .5
+        x = mono
     x = x - np.mean(x)
     if sr != _RATE:
         if sr > _RATE:

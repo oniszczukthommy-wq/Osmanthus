@@ -9,6 +9,7 @@ import math
 import numpy as np
 from PIL import Image
 
+METHOD = 'stem-envelope-v2'
 _MAX_SECONDS = 1200
 _TRACKS = ('mix', 'drums', 'vocals')
 
@@ -27,7 +28,7 @@ def _settings(duration, fps):
     return duration, fps, math.ceil(duration * fps)
 
 
-def _mono(samples, limit):
+def _channels(samples, limit):
     if samples is None:
         return None
     x = np.asarray(samples)
@@ -44,12 +45,18 @@ def _mono(samples, limit):
         x = x.astype(np.float32) / (2 ** (8 * x.itemsize - 1)) - (1 if kind == 'u' else 0)
     if not np.isfinite(x).all() or x.max() > 32 or x.min() < -32:
         raise ValueError('分轨含无效采样，请检查原文件')
-    if x.ndim == 2:
-        x = x.mean(axis=1, dtype=np.float32)
     return x.astype(np.float32, copy=False)
 
 
 def _features(x, sr, name):
+    # Combine channel power, never raw waveforms. Wide stereo can have equal
+    # and opposite samples even though both speakers carry a strong signal.
+    if x.ndim == 2:
+        times, left = _features(x[:, 0], sr, name)
+        if x.shape[1] == 1 or np.array_equal(x[:, 0], x[:, 1]):
+            return times, left
+        _, right = _features(x[:, 1], sr, name)
+        return times, np.hypot(left, right) / math.sqrt(2)
     # Center every analysis window on the source time. Use the actual hop in
     # seconds, including at 22.05 kHz, so long clips never drift against video.
     hop = max(1, round(sr * .01))
@@ -122,9 +129,9 @@ def analyze(mix, drums, vocals, sr, duration, fps=30):
     duration, fps, count = _settings(duration, fps)
     frames = np.arange(count) / fps
     result = dict(duration=duration, fps=fps, frame_count=count, kick_times=[], available=[],
-                  method='stem-envelope-v1')
+                  method=METHOD)
     for name, samples in zip(_TRACKS, (mix, drums, vocals)):
-        x = _mono(samples, math.ceil(duration * sr))
+        x = _channels(samples, math.ceil(duration * sr))
         if x is None:
             result[name] = []
             continue

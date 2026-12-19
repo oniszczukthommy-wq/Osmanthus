@@ -206,10 +206,19 @@ class InputTests(unittest.TestCase):
                     decode(self.path_audio, 0, 1)
             with self.assertRaises(ValueError):
                 decode('https://example.invalid/sound.mp3', 0, 1)
+        sf.write(self.path_audio, self.a, SR, subtype='FLOAT')
         link = self.path / 'link.wav'
-        link.symlink_to(self.path_audio)
-        with self.assertRaises(ValueError):
-            decode(link, 0, 1)
+        try:
+            link.symlink_to(self.path_audio)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) != 1314:
+                raise
+            # Windows without developer mode cannot create symlinks.
+            with patch.object(Path, 'is_symlink', return_value=True), self.assertRaisesRegex(ValueError, '未找到'):
+                decode(self.path_audio, 0, 1)
+        else:
+            with self.assertRaisesRegex(ValueError, '未找到'):
+                decode(link, 0, 1)
         self.a[1234] = np.nan
         sf.write(self.path_audio, self.a, SR, subtype='FLOAT')
         with self.assertRaisesRegex(ValueError, '无效'):

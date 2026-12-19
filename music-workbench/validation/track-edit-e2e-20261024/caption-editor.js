@@ -349,7 +349,8 @@ window.createCaptionEditor = function createCaptionEditor(host) {
     });
     $('captionCount').textContent = rows().length + ' 句' + (flagged ? ' · ' + flagged + ' 句待校' : '');
     active = -1;
-    imageKey = '';
+    // An empty key means no current cue. Force paint to hide the previous frame too.
+    imageKey = null;
     capabilities(get().cloudCaps);
     paint(movie.currentTime);
   }

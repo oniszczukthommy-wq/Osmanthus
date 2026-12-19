@@ -83,6 +83,33 @@ class CaptionExports(unittest.TestCase):
         )
         cls.source_hash = fixtures.digest(cls.source)
 
+    def test_handoff_keeps_mix_reopens_edits_and_preserves_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            store = soundtrack.Soundtracks(root, None, 0)
+            ident, take = 'a' * 32, 'b' * 32
+            visual = root / (take + '.mp4')
+            score = root / 'media' / ident / ('mix-' + take + '.mp4')
+            score.parent.mkdir(parents=True)
+            with patch('visualizer.server.EXPORTS', root), patch.dict('os.environ', OSMANTHUS_SCORE_DIR=folder):
+                for source, file in [('visualizer/' + take, visual), ('score/' + ident + '/' + take, score)]:
+                    file.write_bytes(self.source.read_bytes())
+                    state = store.open_export(source)
+                    config = state['config']
+                    self.assertEqual(config['style'], 'none')
+                    self.assertEqual(config['events'], [])
+                    self.assertEqual(config['original'], 1)
+                    self.assertGreater(max(state['peaks']['original']), 0)
+                    self.assertEqual(max(state['peaks']['music']), 0)
+                    saved = store.save(state['id'], dict(revision=state['revision'], config={**config, 'captions': track()}))
+                    reopened = store.open_export(source)
+                    self.assertEqual(reopened['config'], saved['config'])
+                    self.assertEqual(fixtures.digest(file), self.source_hash)
+                self.assertEqual(len(store.library()), 2)
+                for invalid in ('visualizer/../black', 'score/' + ident + '/video', 'visualizer/' + 'c' * 32, None):
+                    with self.assertRaises(ValueError):
+                        store.open_export(invalid)
+
     def test_burn_intervals_audio_sidecars_and_clean_export(self):
         preview = self.s['preview']
         self.change(captions=track())

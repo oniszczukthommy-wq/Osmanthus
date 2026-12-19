@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -221,7 +223,32 @@ class Soundtracks:
                 continue
         return sorted(songs, key=lambda s: -s['updated'])
 
-    def open(self, material):
+    def open_export(self, source):
+        """Only accept finished renders from the two local editors."""
+        if not isinstance(source, str):
+            raise ValueError('请选择桂花导出的成片')
+        if re.fullmatch(r'visualizer/[a-f0-9]{32}', source):
+            from visualizer.server import EXPORTS
+            key = source.split('/')[1]
+            file = media_file(EXPORTS, key + '.mp4', MOVIES)
+            title = '音乐可视化'
+        elif re.fullmatch(r'score/[a-f0-9]{32}/[a-f0-9]{32}', source):
+            _, video, key = source.split('/')
+            base = Path(os.environ.get('OSMANTHUS_SCORE_DIR', Path(__file__).resolve().parents[3] / 'video-score'))
+            media = (base / 'media').resolve()
+            file = media_file(media / video, 'mix-' + key + '.mp4', MOVIES)
+            if file.parent != media / video:
+                raise ValueError('无效的配乐成片')
+            title = '视频配乐'
+        else:
+            raise ValueError('请选择桂花导出的成片')
+        if not 0 < file.stat().st_size <= MAX_BYTES:
+            raise ValueError('精剪支持最大 80 MB 的成片，请缩短片段或降低分辨率')
+        # The same immutable render always reopens its existing edit.
+        identity = str(uuid.uuid5(uuid.NAMESPACE_URL, 'osmanthus:' + source))
+        return self.open({'id': identity, 'name': title + ' · ' + key[:6]}, finished=file)
+
+    def open(self, material, *, finished=None):
         import p2_foley
         import p2_video
 
@@ -233,9 +260,10 @@ class Soundtracks:
         stage = self.root / ('.new-' + uid())
         stage.mkdir()
         try:
-            source = material_file(self.port, material, stage, True)
+            source = finished if finished is not None else material_file(self.port, material, stage, True)
             meta = p2_video.extract(source, stage)
-            source.unlink()
+            if finished is None:
+                source.unlink()
             duration = meta['duration']
             if not 0.1 <= duration <= 60:
                 raise ValueError('请选择 0.1 至 60 秒的视频')
@@ -270,6 +298,9 @@ class Soundtracks:
                 zoom=0.55,
                 reduced=False,
             )
+            if finished is not None:
+                # A finished video already contains the chosen song and mix.
+                config.update(style='none', events=[], duck=False, reference=False)
             s = dict(
                 id=key,
                 title=title,
@@ -419,7 +450,7 @@ class Soundtracks:
                 peak=float(result['peak']),
             )
         visual_key = compact_key([s['tracks'], c.get('reference', True), c['style'], c['bpm'], c['music'], c['original'], c['duck']])
-        if visual_key != old.get('visual_key'):
+        if visual_key != old.get('visual_key') or s.get('activity', {}).get('method') != p2_reactive.METHOD:
 
             def channel(name):
                 item = enabled_stem(s['tracks'], name, c['style'])
@@ -526,7 +557,7 @@ class Soundtracks:
 
         s = self.check(key, body)
         folder = self.folder(key)
-        signature = compact_key([s['config'], s['tracks']])
+        signature = compact_key([s['config'], s['tracks'], s['activity'].get('method')])
         old = next((x for x in s['exports'] if x['signature'] == signature), None)
         if old and all((folder / 'exports' / old['id'] / f).is_file() for f in ('film.mp4', 'tracks.zip')):
             return dict(export=old, project=self.public(s))
@@ -674,6 +705,8 @@ def handle(h, store, path, post=False):
                 body, _ = request_body(h, 'score')
                 if parts == ['open']:
                     state = store.open(body['material'])
+                elif parts == ['from-export']:
+                    state = store.open_export(body.get('source'))
                 elif len(parts) == 2:
                     key = value_id(parts[0])
                     if parts[1] == 'export':

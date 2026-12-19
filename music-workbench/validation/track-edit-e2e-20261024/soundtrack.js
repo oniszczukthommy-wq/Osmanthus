@@ -1219,7 +1219,10 @@
   locked(async () => {
     const query = new URLSearchParams(location.search);
     await library();
-    if (query.has('material')) {
+    if (query.has('source')) {
+      loadState(await post('/api/soundtracks/from-export', { source: query.get('source') }), true);
+      await library();
+    } else if (query.has('material')) {
       const stored = JSON.parse(sessionStorage.getItem('osmanthus-video-scoring-v1') || 'null');
       if (!stored?.material || stored.material.id !== query.get('material'))
         throw Error('请在视频配乐页重新打开这段视频');

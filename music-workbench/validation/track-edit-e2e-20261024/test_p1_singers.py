@@ -125,12 +125,29 @@ class SingerTests(unittest.TestCase):
         path.write_bytes(b'changed')
         with self.assertRaises(ValueError):
             self.request('/' + key + '/voice')
-        path.unlink()
-        path.symlink_to(self.store.folder(self.a) / 'original.wav')
-        with self.assertRaises(ValueError):
-            singers.bind(self.store, self.a, key, None)
         with self.assertRaises(ValueError):
             singers.bind(self.store, '../song', key, None)
+
+    def test_symlink_cannot_be_bound_even_with_matching_digest(self):
+        key = self.add()
+        path = self.request('/' + key + '/voice')
+        target = self.root / 'same-voice.wav'
+        path.rename(target)
+        try:
+            path.symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) != 1314:
+                raise
+            # Without Windows symlink privileges, keep a real file with
+            # the expected digest and simulate just the link attribute.
+            target.rename(path)
+            is_link = Path.is_symlink
+            with patch.object(Path, 'is_symlink', lambda p: p == path or is_link(p)):
+                with self.assertRaises(ValueError):
+                    singers.bind(self.store, self.a, key, None)
+            return
+        with self.assertRaises(ValueError):
+            singers.bind(self.store, self.a, key, None)
 
     def test_failed_cleanup_cannot_restore_access(self):
         key = self.add()
