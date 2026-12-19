@@ -69,3 +69,9 @@
 /music-workbench/validation/track-edit-e2e-20261024/shares/
 
 
+
+# Local visualizer model and drafts
+**/visualizer/models/
+**/visualizer/data/
+**/.private/
+*.dpapi

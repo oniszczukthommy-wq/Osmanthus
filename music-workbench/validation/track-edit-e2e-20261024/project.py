@@ -29,6 +29,12 @@ def finite(value):
     if not math.isfinite(result): raise ValueError('参数必须是有限数字')
     return result
 
+def initial_state(meta, track_ids):
+    """Build an editable project without decoding an extra copy of every stem."""
+    return {'id':meta.get('project_id') or str(uuid.uuid4()),'revision':0,'title':meta['song_title'],
+            'source_sha256':meta['source_sha256'],'cursor':0,'history':[],'track_switches_version':1,
+            'tracks':{k:{'segments':[],'gain_db':0,'muted':False,'solo':False} for k in track_ids}}
+
 class Project:
     def __init__(self, directory=DATA):
         self.directory = Path(directory)
@@ -95,9 +101,7 @@ class Project:
                 self.vocal_assets[asset['id']]=asset
         if self.file.exists(): self.state = json.loads(self.file.read_text(encoding='utf-8'))
         else:
-            self.state = {'id':self.meta.get('project_id') or str(uuid.uuid4()),'revision':0,'title':self.meta['song_title'],
-                          'source_sha256':self.meta['source_sha256'],'cursor':0,'history':[],'track_switches_version':1,
-                          'tracks':{k:{'segments':[],'gain_db':0,'muted':False,'solo':False} for k in self.audio if k not in optional}}
+            self.state = initial_state(self.meta, (k for k in self.audio if k not in optional))
             save_json(self.file,self.state)
         if self.state['source_sha256'] != self.meta['source_sha256']: raise ValueError('工程与音源不匹配')
         if not self.state.get('track_switches_version'):
@@ -292,7 +296,8 @@ class Project:
                 'available_parts':self.available_parts(),
                 'original_audio_url':f'/audio/{self.state["id"]}/original.wav',
                 'preview_cache':dict(self._preview_disk.last_status),
-                'source_sha256':self.state['source_sha256'],'generation_job_id':self.meta.get('generation_job_id'),'instrumental':bool(self.meta.get('instrumental'))}
+                'source_sha256':self.state['source_sha256'],'generation_job_id':self.meta.get('generation_job_id'),
+                'local_upload':self.meta.get('provider')=='local_upload','instrumental':bool(self.meta.get('instrumental'))}
 
     def check_revision(self, revision):
         if revision != self.state['revision']: raise RuntimeError('工程已变化，请刷新状态后重试')

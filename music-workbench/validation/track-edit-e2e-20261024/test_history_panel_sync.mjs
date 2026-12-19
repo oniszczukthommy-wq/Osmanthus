@@ -32,6 +32,32 @@ function fixture(p=project(),{sidebar=true}={}){
 function buttons(f){return[...f.nodes['studio-history-restore'].innerHTML.matchAll(/<button data-history-cursor="(\d+)"([^>]*)>(.*?)<\/button>/g)]
  .map(([,cursor,attrs,label])=>({cursor:Number(cursor),disabled:attrs.includes('disabled'),label}));}
 
+test('Studio level previews a drag, saves one selected-track edit and follows undo',async()=>{
+ const p=project(),f=fixture(p),calls=[];
+ p.tracks=[{id:'vocals',label:'人声',gain_db:0},{id:'drums',label:'鼓组',gain_db:-6}];
+ const slider=f.nodes['track-gain']={dataset:{}};
+ f.nodes['track-gain-title']=node();f.nodes['track-gain-value']=node();
+ const s=f.context.window.trackEditorState;s.selection.track_id='vocals';s.audioReady=true;
+ f.context.guarded=fn=>fn();
+ f.context.engine.previewLevel=(...args)=>calls.push(args);
+ f.context.engine.mutate=async(path,{command})=>{
+  assert.equal(path,'/api/edit');assert.equal(command.track_id,'vocals');
+  assert.equal(command.type,'track_mix');
+  assert.ok(Math.abs(command.gain_db-20*Math.log10(.5))<1e-9);
+  p.tracks[0].gain_db=command.gain_db;p.revision++;
+  calls.push('saved');
+ };
+ f.run(source.slice(source.indexOf('const trackGain='),source.indexOf('new MutationObserver',source.indexOf('const trackGain='))));
+ f.run('renderEditor()');assert.equal(slider.value,100);
+ slider.value=50;slider.oninput();f.run('renderEditor()');
+ assert.equal(slider.value,50);assert.deepEqual(calls,[['vocals',.5]]);
+ await slider.onchange();assert.deepEqual(calls,[['vocals',.5],'saved',[]]);
+ assert.equal(slider.disabled,false);
+ p.tracks[0].gain_db=0;p.revision++;f.run('renderEditor()');assert.equal(slider.value,100);
+ s.selection.track_id='drums';f.run('renderEditor()');assert.equal(slider.value,50);
+ assert.match(f.nodes['track-gain-title'].textContent,/鼓组/);
+});
+
 test('all thirteen modifications remain restorable when the legacy sidebar is absent',()=>{
  const f=fixture(project(),{sidebar:false});f.run('renderEditor()');
  assert.equal(buttons(f).length,14);assert.equal(buttons(f).find(b=>b.disabled).cursor,13);

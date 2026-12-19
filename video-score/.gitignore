@@ -1,0 +1,12 @@
+.private/
+media/
+__pycache__/
+qa/*
+!qa/check_p0.py
+!qa/check_ark_local.py
+/*.mp4
+/*.wav
+*.dpapi
+.env*
+vision-model/
+vision-runtime/

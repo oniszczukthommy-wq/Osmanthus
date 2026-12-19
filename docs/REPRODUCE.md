@@ -1,6 +1,6 @@
 # 在一台新电脑上运行桂花
 
-本说明适用于本机音乐工作台和 MV 工作台。拿到仓库链接后可以点击 Code → Download ZIP，完整解压到可写目录。也可按 [首页](../README.md) 的命令克隆。需要与他人复现**完全相同的代码**时，请记录对方的提交号，下载对应提交的 ZIP，或在新克隆中执行 `git switch --detach 提交号`。不要复制别人的虚拟环境或密钥。
+本说明适用于本机音乐工作台、MV 工作台和视频配乐。拿到仓库链接后可以点击 Code → Download ZIP，完整解压到可写目录。也可按 [首页](../README.md) 的命令克隆。需要与他人复现**完全相同的代码**时，请记录对方的提交号，下载对应提交的 ZIP，或在新克隆中执行 `git switch --detach 提交号`。不要复制别人的虚拟环境或密钥。
 
 ## 1. 准备系统工具
 
@@ -21,7 +21,7 @@ bash scripts/osmanthus.sh start
 bash scripts/osmanthus.sh status
 ```
 
-自检结束应显示 `OK`。启动后状态应显示 `music_ready` 和 `mv_ready` 均为 `true`。访问 <http://127.0.0.1:8603/>，MV 页面位于 <http://127.0.0.1:8603/mv/>。完成后执行 `bash scripts/osmanthus.sh stop`。诊断依赖用 `bash scripts/osmanthus.sh doctor`，重新安装基础依赖用 `bash scripts/osmanthus.sh setup`。关闭网页不会自动停止服务。
+自检结束应显示 `OK`。启动后状态应显示 `music_ready` 、`mv_ready` 和 `score_ready` 均为 `true`。访问 <http://127.0.0.1:8603/>，MV 页面位于 <http://127.0.0.1:8603/mv/>。完成后执行 `bash scripts/osmanthus.sh stop`。诊断依赖用 `bash scripts/osmanthus.sh doctor`，重新安装基础依赖用 `bash scripts/osmanthus.sh setup`。关闭网页不会自动停止服务。
 
 | 自检项目 | 如何验证 |
 | --- | --- |
@@ -47,7 +47,7 @@ bash scripts/osmanthus.sh status
 
 ## 4. 常见问题
 
-- **端口冲突**　关闭之前启动的那一份，或在根目录 `.env` 修改 `MUSIC_EDITOR_PORT` 和 `MUSIC_MV_PORT`，使用两个不同的空闲端口。以启动器打印的访问地址为准。
+- **端口冲突**　关闭之前启动的那一份，或在根目录 `.env` 修改 `MUSIC_EDITOR_PORT` 、`MUSIC_MV_PORT` 和 `MUSIC_SCORE_PORT`（配乐默认 8626），使用三个不同的空闲端口。以启动器打印的访问地址为准。
 - **启动报缺包**　确保没有从另一台机器拷贝 `.venv`。使用新的完整解压目录重新安装。安装依赖需要能访问 Python 包源。
 - **音视频无法编码**　使用完整的 FFmpeg，检查包含 libmp3lame、libx264 和 aac，并让 ffmpeg 与 ffprobe 都在 PATH 中。系统工具可通过依赖诊断检查。
 - **中文缺字**　为修歌和配乐设置 `OSMANTHUS_LYRIC_FONT`，为 MV 设置 `MV_SUBTITLE_FONT`，填本机支持中文的字体文件绝对路径。

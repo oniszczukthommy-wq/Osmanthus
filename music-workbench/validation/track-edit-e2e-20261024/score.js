@@ -103,7 +103,7 @@ export function initializeScore({getProject,transport,settle}){
  }
  async function refresh(force=false){const project=getProject();if(!project||loading)return;
   if(sourceSignature!==signature(project)){window.pauseScorePreview();audio.removeAttribute('src');audio.load();projectId=project.id;sourceSignature=signature(project);job=null;score=null;loadedJob=null;review=null;candidateJob=null;candidateScore=null;candidateViewing=false;selectedNoteId=null;reviewMessage='';error='';paint();force=true;}
-  if(project.instrumental){paint();return;}
+  if(project.instrumental||project.local_upload){paint();return;}
   if(!force&&(!job||!working()))return;loading=true;const id=projectId,expected=sourceSignature;
   try{const data=await request(`/api/scores/project/${id}`);if(signature(getProject())!==expected)return;const previousAcceptance=job?.accuracy_accepted;job=data.job;error='';
    if(job?.stage==='ready'&&loadedJob!==job.id){const next=await request(job.files['score.json']);if(signature(getProject())!==expected)return;

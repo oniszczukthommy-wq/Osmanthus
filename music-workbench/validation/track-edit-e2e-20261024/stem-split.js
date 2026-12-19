@@ -1,4 +1,4 @@
-export function initStemSplitter({root,icons}) {
+export function initStemSplitter({root,icons,openStudio,pausePlayback}) {
   const nav=root.querySelector('.studio-sidebar-nav');
   const button=document.createElement('button');
   button.type='button'; button.dataset.studioNav='stems'; button.setAttribute('aria-pressed','false');
@@ -11,7 +11,11 @@ export function initStemSplitter({root,icons}) {
     <fieldset class="stem-quality"><legend>分离模式</legend><label><input type="radio" name="stem-quality" value="standard" checked><span><strong>标准</strong><small>处理较快</small></span></label><label><input type="radio" name="stem-quality" value="fine" disabled><span><strong>精细</strong><small>耗时更长，效果因歌曲而异</small></span></label><p class="stem-quality-note" role="status">正在检查精细模式是否可用…</p></fieldset>
     <div class="stem-selected" hidden><div><strong class="stem-filename"></strong><span class="stem-size"></span></div><button type="button" class="stem-clear">更换音频</button></div><div class="stem-actions"><button type="button" class="primary stem-start" disabled>开始分离</button><span>音频在本机处理，耗时取决于歌曲长度。</span></div></section>
     <section class="stem-progress" hidden aria-live="polite"><div><strong class="stem-progress-title"></strong><p class="stem-progress-message"></p></div><progress aria-label="音轨分离进度"></progress></section>
-    <section class="stem-results" hidden aria-label="分离结果"><div class="stem-results-header"><div><h2>分离完成</h2><p>选择音轨试听，或下载音频。</p></div><button type="button" class="stem-again">分离另一首</button></div><div class="stem-list"></div></section>
+    <section class="stem-results" hidden aria-label="分离结果">
+      <div class="stem-results-header"><div><h2>分离完成</h2><p></p></div><button type="button" class="stem-again">分离另一首</button></div>
+      <div class="stem-import"><button type="button" class="primary stem-open">在 Studio 中编辑</button>
+        <span>四轨同步导入，工程会保存在作品库。</span><a class="stem-source">下载上传原件</a></div>
+      <div class="stem-list"></div></section>
     <p class="stem-error" role="alert" hidden></p></div>`;
   root.querySelector('[data-studio-home]').before(page);
   const el=s=>page.querySelector(s),input=el('.stem-file'),drop=el('.stem-drop'),selected=el('.stem-selected'),start=el('.stem-start'),notice=el('.stem-error'),progress=el('.stem-progress'),results=el('.stem-results');
@@ -47,11 +51,14 @@ export function initStemSplitter({root,icons}) {
       let url;try{url=new URL(stem.url,location.href);if(url.origin!==location.origin)continue;}catch{continue;}
       const row=document.createElement('div');row.className='stem-row';
       const text=document.createElement('strong');text.textContent=stem.label||stem.id;
-      const audio=document.createElement('audio');audio.controls=true;audio.preload='none';audio.src=url.href;
-      audio.addEventListener('play',()=>list.querySelectorAll('audio').forEach(other=>{if(other!==audio)other.pause();}));
+      const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=url.href;
+      audio.addEventListener('play',()=>{pausePlayback();list.querySelectorAll('audio').forEach(other=>{if(other!==audio)other.pause();});});
       const a=document.createElement('a');a.href=url.href;a.download=`${stem.id}.wav`;a.textContent='下载';row.append(text,audio,a);list.append(row);
     }
     if(!list.children.length){setError('任务已完成，但没有找到可试听的音轨。');return;}
+    el('.stem-card').hidden=true;
+    el('.stem-source').href='/api/stem-split/jobs/'+encodeURIComponent(data.id)+'/source';
+    el('.stem-source').download=data.filename;
     const detail=[data.filename,`${qualityLabel(data.quality)}模式`,Number.isFinite(data.processing_seconds)?`处理约 ${Math.round(data.processing_seconds)} 秒`:null].filter(Boolean);el('.stem-results-header p').textContent=`${detail.join(' · ')} · 选择音轨试听或下载。`;results.hidden=false;start.disabled=true;
   }
   async function poll(){
@@ -74,7 +81,26 @@ export function initStemSplitter({root,icons}) {
       jobId=data.id;try{localStorage.setItem(storageKey,jobId);}catch{};await poll();
     }catch(error){setBusy(false);progress.hidden=true;setError(error.message||'上传失败，请检查服务后重试。');}
   });
-  el('.stem-again').addEventListener('click',()=>{clearTimeout(timer);jobId=null;try{localStorage.removeItem(storageKey);}catch{};file=null;selected.hidden=true;results.hidden=true;progress.hidden=true;setError('');setBusy(false);});
+  const stopStems=()=>page.querySelectorAll('audio').forEach(audio=>audio.pause());
+  const open=el('.stem-open'),again=el('.stem-again');
+  open.addEventListener('click',async()=>{
+    if(!jobId||busy)return;
+    stopStems();setError('');setBusy(true);
+    open.disabled=again.disabled=true;open.textContent='正在载入四轨…';
+    try{
+      await openStudio(jobId);
+      el('.stem-import span').textContent='已保存到作品库，下次打开会保留修改。';
+    }catch(error){setError(error.message||'打开失败，请重试。');}
+    finally{setBusy(false);open.disabled=again.disabled=false;open.textContent='在 Studio 中编辑';}
+  });
+  again.addEventListener('click',()=>{
+    stopStems();clearTimeout(timer);jobId=null;
+    try{localStorage.removeItem(storageKey);}catch{}
+    file=null;selected.hidden=true;results.hidden=true;progress.hidden=true;
+    el('.stem-card').hidden=false;el('.stem-import span').textContent='四轨同步导入，工程会保存在作品库。';
+    setError('');setBusy(false);
+  });
+  new MutationObserver(()=>{if(page.hidden)stopStems();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   try{jobId=localStorage.getItem(storageKey);}catch{};if(jobId){setBusy(true);progressState('正在恢复分离任务','正在查询任务状态。');void poll();}
   void checkCapabilities();
   icons();
