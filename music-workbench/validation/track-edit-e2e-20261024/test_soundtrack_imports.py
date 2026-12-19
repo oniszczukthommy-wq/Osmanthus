@@ -6,6 +6,7 @@ selection, mixing, sample placement, preview and project persistence are real.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from copy import deepcopy
 from hashlib import sha256
 import io
@@ -326,8 +327,21 @@ class SoundtrackImports(unittest.TestCase):
         untrusted = uid()
         outside = self.root / 'outside.wav'
         outside.write_bytes(wav(audible(60)))
-        (self.folder / 'assets' / (untrusted + '.wav')).symlink_to(outside)
-        with self.assertRaises(ValueError):
+        link = self.folder / 'assets' / (untrusted + '.wav')
+        resolution = nullcontext()
+        try:
+            link.symlink_to(outside)
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) != 1314:
+                raise
+            # Windows without symlink privileges: simulate only the target
+            # resolution. The real outside file and parent check remain active.
+            resolve = Path.resolve
+            def redirected(path, *args, **kwargs):
+                return resolve(outside if path == link else path, *args, **kwargs)
+
+            resolution = patch.object(Path, 'resolve', redirected)
+        with resolution, self.assertRaisesRegex(ValueError, '无效文件'):
             self.beds.media(self.folder, dict(initial, assets={untrusted: {}}), untrusted)
         self.assertEqual(initial, self.beds.read(self.key))
 

@@ -55,6 +55,19 @@ class ReactiveTest(unittest.TestCase):
             np.testing.assert_allclose(ix / 30, [.35, .963, seconds - .40], atol=.034)
             self.assertTrue(all(0 <= x <= 1 for name in a['available'] for x in a[name]))
 
+    def test_stereo_phase_does_not_erase_audible_beats_or_vocals(self):
+        drums, vocals = sources()
+        def stereo(x):
+            return np.column_stack((x, -x))
+
+        mono = analyze(drums + vocals, drums, vocals, 16000, 4)
+        wide = analyze(stereo(drums + vocals), stereo(drums), stereo(vocals), 16000, 4)
+        self.assertEqual(wide['kick_times'], mono['kick_times'])
+        self.assertEqual(len(wide['kick_times']), 3)
+        for key in ('drums', 'vocals', 'mix'):
+            self.assertGreater(max(wide[key]), 0.5)
+            np.testing.assert_allclose(wide[key], mono[key], atol=1e-5)
+
     def test_single_stem_switches_and_independence(self):
         d, v = sources()
         a = analyze(v + d, d, v, 16000, 4)

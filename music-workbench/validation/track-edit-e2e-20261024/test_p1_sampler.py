@@ -39,6 +39,12 @@ class SamplerTests(unittest.TestCase):
         x = vowel()
         sf.write(self.path, np.stack([x, x * .85], axis=1), 44100, subtype='PCM_24')
 
+    def test_reversed_stereo_polarity_keeps_vowel_pitch(self):
+        x = vowel()
+        sf.write(self.path, np.column_stack((x, -x)), 44100, subtype='PCM_24')
+        audio = render_sample(self.path, [note(0, 1, 57)], 16000, 1.)
+        self.assertAlmostEqual(fundamental(audio, 16000), 220, delta=1)
+
     def test_pitch_clock_rests_join_and_envelope(self):
         sr = 22050
         notes = [note(.125, 1.25, 57), note(1.45, 2.35, 64), note(2.56, 2.61, 59)]

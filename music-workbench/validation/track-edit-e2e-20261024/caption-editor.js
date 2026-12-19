@@ -137,7 +137,7 @@ window.createCaptionEditor = function createCaptionEditor(host) {
     }
   }
   function capabilities(caps) {
-    hasModel = !!caps.localAsr && !!get().project?.meta.has_audio;
+    hasModel = !!(caps.localAsr || get().project?.clip_asr) && !!get().project?.meta.has_audio;
     $('localAsr').disabled = analyzing || !hasModel;
     $('localAsr').textContent = analyzing ? '转写中…' : '本机转写';
     $('localAsr').title = hasModel
@@ -161,11 +161,13 @@ window.createCaptionEditor = function createCaptionEditor(host) {
     discard();
     message('正在本机识别原声…');
     try {
-      const res = await post('/mv/api/score-assist', {
-        task: 'asr',
-        provider: 'local',
-        materialId: project.source_material || project.id,
-      });
+      const res = project.clip_asr && !get().cloudCaps.localAsr
+        ? await post('/api/soundtracks/' + project.id + '/transcribe', {})
+        : await post('/mv/api/score-assist', {
+            task: 'asr',
+            provider: 'local',
+            materialId: project.source_material || project.id,
+          });
       if (stamp !== requestId) return;
       message('');
       if (!res.result.segments.length) {
@@ -349,7 +351,8 @@ window.createCaptionEditor = function createCaptionEditor(host) {
     });
     $('captionCount').textContent = rows().length + ' 句' + (flagged ? ' · ' + flagged + ' 句待校' : '');
     active = -1;
-    imageKey = '';
+    // An empty key means no current cue. Force paint to hide the previous frame too.
+    imageKey = null;
     capabilities(get().cloudCaps);
     paint(movie.currentTime);
   }

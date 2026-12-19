@@ -80,6 +80,7 @@ function timeLabel(seconds) {
 }
 
 function clearDownload() {
+  el("to-soundtrack").hidden = true;
   el("download").hidden = true;
   el("download").removeAttribute("href");
 }
@@ -479,6 +480,12 @@ el("export").onclick = () => perform("正在混合原声与配乐并导出 MP4�
     const download = el("download");
     download.href = result.video;
     download.hidden = false;
+    const ids = result.video.match(/^\/media\/([a-f0-9]{32})\/mix-([a-f0-9]{32})\.mp4$/);
+    if (ids && window.parent !== window) {
+      const link = el("to-soundtrack");
+      link.search = "?panel=captions&source=score/" + ids[1] + "/" + ids[2];
+      link.hidden = false;
+    }
     message("成片已生成，点击「下载成片」即可保存。");
   } finally {
     el("original").disabled = !state.hasOriginal;

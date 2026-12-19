@@ -72,7 +72,7 @@ textarea::placeholder { color: #879092; }
 .manual summary { cursor: pointer; color: #c1c9c6; }
 .manual-actions { margin: 12px 0 2px; }
 .manual-actions a,.download { color: var(--accent); text-underline-offset: 3px; }
-.export-row { margin-top: 16px; }
+.export-row { margin-top: 16px; flex-wrap: wrap; }
 .export { padding: 8px 15px; font-size: 14px; }
 .download { font-size: 14px; }
 .status { position:sticky; bottom:10px; z-index:3; width:fit-content; max-width:100%; margin: 16px auto 30px; padding:8px 16px; color:#e2e6e7; border:1px solid #393e42; background:#1c2123f5; box-shadow:0 5px 24px #0004; border-radius:12px; font-size:13px; overflow-wrap:anywhere; pointer-events:none; transition:opacity .25s; }

@@ -99,7 +99,7 @@
 </dialog>
 <dialog id="history"><div class="modalHeader"><h2>我的视频</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div><div id="exports"></div></dialog>
 <dialog id="making"><div class="modalHeader"><h2>正在制作视频</h2></div><progress id="bar" max="1" value="0"></progress><p id="percent"></p><button class="white" id="cancel">取消</button></dialog>
-<dialog id="done"><div class="modalHeader"><h2>视频已生成</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div><video id="result" controls playsinline></video><div class="modalActions"><button data-close class="white">继续编辑</button><a id="download" class="primary" download>下载 MP4</a></div></dialog>
+<dialog id="done"><div class="modalHeader"><h2>视频已生成</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div><video id="result" controls playsinline></video><div class="modalActions"><button data-close class="white">继续编辑</button><a id="toSoundtrack" class="white" target="_blank" rel="noopener" hidden>音效与字幕</a><a id="download" class="primary" download>下载 MP4</a></div></dialog>
 <input id="audioFile" type="file" accept="audio/*,.flac,.m4a" hidden><input id="coverFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="lrcFile" type="file" accept=".lrc,.srt,.vtt,.ass" hidden>
 <div id="lineMenu" class="menu" hidden><button data-op="before">在上方插入行</button><button data-op="after">在下方插入行</button><button data-op="delete">删除行</button></div>
 <div id="toast" role="status" hidden></div>
