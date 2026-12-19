@@ -1,9 +1,11 @@
-"""Local, isolated upload-to-stems jobs. No provider calls or project mutation."""
+"""Local upload-to-stems jobs. Only explicit Studio imports create projects."""
 from __future__ import annotations
 from json_compat import read_json_text
-import argparse, json, os, re, shutil, subprocess, sys, threading, time, uuid
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
 from pathlib import Path
-from project import ROOT, save_json
+from media_paths import media_file
+from prepared_cache import prepared_assets_valid
+from project import ROOT, initial_state, save_json
 from runtime_support import check_process, media_binary
 from separation_models import fine_problem, fine_repo
 
@@ -49,6 +51,75 @@ class StemSplit:
         if path.is_symlink() or not path.is_file(): raise ValueError('找不到分轨文件')
         return path
 
+    def imported(self):
+        """Uploaded projects are local songs, never provider generation jobs."""
+        rows=[]
+        for file in (self.root/'projects').glob('*/upload.json'):
+            if not valid_id(file.parent.name) or not (file.parent/'data'/'project.json').is_file():continue
+            try:
+                row=json.loads(read_json_text(file))
+                if row['id']==file.parent.name:rows.append(row)
+            except (OSError,ValueError,KeyError,TypeError):continue
+        return sorted(rows,key=lambda row:row.get('created_at',0),reverse=True)
+
+    def source(self, identifier):
+        if not valid_id(identifier):raise ValueError('无效任务')
+        folder=self.root/'projects'/identifier
+        if (folder/'upload.json').is_file():
+            extension=json.loads(read_json_text(folder/'upload.json'))['extension']
+            return media_file(folder,'upload'+extension,EXTENSIONS)
+        state=self.read(identifier)
+        if state['status']!='ready':raise ValueError('分轨尚未完成')
+        return media_file(self.directory/identifier,'source'+state['extension'],EXTENSIONS)
+
+    def to_project(self, identifier):
+        """Publish one project per split, keeping later edits on every reopen."""
+        if not valid_id(identifier):raise ValueError('无效任务')
+        with self.lock:
+            target=self.root/'projects'/identifier
+            if target.exists():
+                if (target/'upload.json').is_file() and (target/'data'/'project.json').is_file():
+                    return {'project_id':identifier}
+                raise RuntimeError('工程目录已有其他数据，未覆盖文件')
+            state=self.read(identifier)
+            if state['status']!='ready':raise ValueError('分轨尚未完成')
+            folder=self.directory/identifier
+            output=folder/'output'
+            upload=self.source(identifier)
+            try:
+                meta=json.loads(read_json_text(output/'preparation.json'))
+                with (folder/'decoded.wav').open('rb') as audio:
+                    digest=hashlib.file_digest(audio,'sha256').hexdigest()
+                if (meta.get('project_id')!=identifier or
+                        not prepared_assets_valid(output,meta,digest,model=state.get('model','htdemucs'))):
+                    raise ValueError('分轨音源或轨道不匹配，无法创建工程，请重新分离')
+                title=Path(state['filename']).stem.strip() or '上传歌曲'
+                meta.pop('generation_job_id',None)
+                meta.update(provider='local_upload',song_title=title,source=str(target/'decoded.wav'))
+                item={'id':identifier,'title':title,'style':'本地分轨','project_ready':True,
+                      'duration_seconds':meta['duration_seconds'],'created_at':time.time(),
+                      'upload_name':state['filename'],'extension':state['extension']}
+                target.parent.mkdir(exist_ok=True)
+                # Keep immutable WAVs without doubling disk usage. The editable
+                # state and preview cache are independent of the separation job.
+                with tempfile.TemporaryDirectory(dir=target.parent) as staging:
+                    temp=Path(staging)/identifier
+                    data=temp/'data';data.mkdir(parents=True)
+                    files=[(upload,temp/('upload'+state['extension'])),(folder/'decoded.wav',temp/'decoded.wav')]
+                    for key in [*LABELS,'baseline','original']:
+                        wav=media_file(output,key+'.wav',{'.wav'})
+                        files.append((wav,data/wav.name))
+                    for src,dest in files:
+                        try:os.link(src,dest)
+                        except OSError:shutil.copyfile(src,dest)
+                    save_json(data/'preparation.json',meta)
+                    save_json(data/'project.json',initial_state(meta,LABELS))
+                    save_json(temp/'upload.json',item)
+                    temp.rename(target)
+            except OSError as exc:
+                raise RuntimeError('无法保存分轨工程，请检查音频文件和本机可用空间后重试') from exc
+            return {'project_id':identifier}
+
     def capabilities(self):
         problem=fine_problem(self.root)
         return {'standard':True,'fine':problem is None,'fine_error':problem}
@@ -60,7 +131,8 @@ class StemSplit:
         filename=str(filename or '').replace('\\','/').split('/')[-1].strip()
         extension=Path(filename).suffix.lower()
         if extension not in EXTENSIONS: raise ValueError('请上传 MP3、WAV、FLAC 或 M4A 格式的音频')
-        filename=''.join(c for c in filename if c.isprintable())[:180] or 'audio'+extension
+        stem=''.join(c for c in filename[:-len(extension)] if c.isprintable()).strip()
+        filename=(stem[:180-len(extension)] or 'audio')+filename[-len(extension):]
         with self.lock:
             for f in self.directory.glob('*/state.json'):
                 try:
@@ -115,7 +187,7 @@ def worker(root, identifier):
         quality=state.get('quality','standard')
         if quality not in ('standard','fine'): raise ValueError('分轨模式无效')
         if quality=='fine' and (problem:=fine_problem(root)): raise ValueError(problem)
-        command=[sys.executable,str(Path(__file__).resolve().parent/'prepare.py'),'--source',str(decoded),'--output',str(output),'--title',state['filename'],'--project-id',identifier]
+        command=[sys.executable,str(Path(__file__).resolve().parent/'prepare.py'),'--source',str(decoded),'--output',str(output),'--title='+state['filename'],'--project-id',identifier]
         if quality=='fine': command+=['--model','htdemucs_ft','--repo',str(fine_repo(root))]
         result=subprocess.run(command,stdout=sys.stdout,stderr=subprocess.STDOUT,timeout=7200 if quality=='fine' else 1200,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if result.returncode: raise RuntimeError('分轨处理失败，请检查模型与依赖后重试')

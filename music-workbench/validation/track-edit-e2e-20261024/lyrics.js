@@ -4,7 +4,7 @@ export function lyricSource(current,generation,state,preview,playback){
   if(playback?.kind==='engine'&&playback.id===current?.id){generation=null;state={...state,currentTime:playback.time};}
   if(generation&&!generation.project_ready&&generation.stage!=='error'&&(!state.playing||!preview.paused)){
     return {key:'generation:'+generation.id,kind:'generation',id:generation.id,title:generation.title,lyrics:generation.lyrics||'',...(generation.instrumental?{instrumental:true}:{}),time:preview.currentTime||0};}
-  return current?{key:`project:${current.id}:${current.vocal_variant||'original'}:${current.source_sha256}`,kind:'project',id:current.id,title:current.title,...(current.instrumental?{instrumental:true}:{}),time:state.currentTime}:null;
+  return current?{key:`project:${current.id}:${current.vocal_variant||'original'}:${current.source_sha256}`,kind:'project',id:current.id,title:current.title,...(current.instrumental?{instrumental:true}:{}),...(current.local_upload?{local_upload:true}:{}),time:state.currentTime}:null;
 }
 export function lineAt(lines,time){
   // Leave instrumental gaps unhighlighted. Repeated choruses retain distinct indices.
@@ -96,6 +96,11 @@ export function initializeLyrics({getProject,transport}){
       if(rows[active]){rows[active].classList.remove('singing');rows[active].removeAttribute('aria-current');}active=-1;previousLine=-1;
       showText(selected.lyrics||'');setTiming(null);setFollow(true);el('lyric-title').textContent=selected.title;status(selected.kind==='project'?'正在读取这首歌的歌词…':'正在生成歌词…');}
     el('lyric-follow').disabled=!!selected.instrumental;
+    if(selected.local_upload){
+      if(!box.dataset.localTrack){box.dataset.localTrack='true';box.replaceChildren();status('本地分轨工程可在音乐可视化中识别或导入歌词。');}
+      el('lyric-retry').hidden=true;el('lyric-clock').textContent=clock(selected.time);return;
+    }
+    delete box.dataset.localTrack;
     if(selected.instrumental){if(box.dataset.instrumental!=='true'){box.dataset.instrumental='true';box.replaceChildren();const p=document.createElement('p');p.textContent='纯音乐 · 不含演唱与歌词';box.append(p);}status('纯音乐，无需加载歌词');el('lyric-retry').hidden=true;el('lyric-clock').textContent=clock(selected.time);paintSurfaces(selected,-1);return;}delete box.dataset.instrumental;
     if(selected.kind==='generation'){showText(selected.lyrics);status('歌词随歌曲一并生成 · 演唱同步将在整曲分轨完成后准备');}
     else if(!fetching&&now>=pollAt)void load(selected,serial);

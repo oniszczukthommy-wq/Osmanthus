@@ -49,6 +49,7 @@ export function initializeSections({getProject,transport,onSelectRange,mount=nul
   async function load(force=false){
     if(destroyed)return;const current=getProject(),next=sectionProjectKey(current);if(!next)return;
     if(next!==key){key=next;serial++;mutation++;controller?.abort();reading=false;view=null;selectedId='';dirty=false;staleDraft=false;error='';pollAt=0;paint();status('正在读取当前歌曲的段落与歌词…');}
+    if(current.local_upload){status('本地分轨工程可直接使用秒数选区。');return;}
     if(reading||saving||(!force&&performance.now()<pollAt))return;
     reading=true;const expected=key,token=serial,version=mutation;controller=new AbortController();const requestController=controller,timeout=setTimeout(()=>requestController.abort(),12000);
     try{const value=await request('/api/sections/project/'+current.id,null,requestController.signal);if(token!==serial||expected!==sectionProjectKey(getProject())||version!==mutation)return;if(value.project_id!==current.id)throw Error('段落地图与当前歌曲不匹配');error='';apply(value);pollAt=performance.now()+(value.stage==='ready'?15000:3000);}

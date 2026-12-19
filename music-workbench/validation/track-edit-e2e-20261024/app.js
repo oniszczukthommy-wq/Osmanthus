@@ -250,7 +250,7 @@ function render(){
   const order=['vocals','drums','bass','other','piano','guitar'];
   const rank=t=>order.includes(t.id)?order.indexOf(t.id):order.length;
   const ordered=[...project.tracks].sort((a,b)=>rank(a)-rank(b));
-  if(!ordered.some(t=>t.id===selected))selected=ordered[0].id;
+  if(!ordered.some(t=>t.id===selected))selected=ordered[0]?.id||'';
   $('track-select').replaceChildren(...ordered.map(t=>new Option(t.label,t.id)));$('track-select').value=selected;
   $('tracks').replaceChildren();
   const hasSolo=ordered.some(t=>t.solo);
@@ -479,6 +479,15 @@ if(window.osmanthusIntegrated)window.osmanthusEngine={
   getProject:()=>project,ready:()=>!busy&&hasProjectAudio(),
   setSelection(track,start,end){if(track)$('track-select').value=track;$('start').value=start;$('end').value=end;updateSelection();},
   playRange:(start,end)=>play(start,end),pause:()=>stop(),toggleTrack,
+  previewLevel(id,level){
+    if(!id)return paintSwitches();
+    if(!playing||mode!=='mix'||busy)return;
+    const track=project.tracks.find(t=>t.id===id),node=nodes.find(n=>n.id===id);
+    if(!track||!node||!enabledTrack(track))return;
+    node.targetGain=level*project.master_gain;
+    node.gain.gain.cancelScheduledValues(audioContext.currentTime);
+    node.gain.gain.setTargetAtTime(node.targetGain,audioContext.currentTime,.01);
+  },
   attachSeekHandle,drawWave,exportSong,
   async reload(){await accept(await api('/api/project'));},
 };

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能配乐 · 桂花 Osmanthus</title>
+<style>body{margin:0;background:#0b0b0d;color:#efeff1;font:16px system-ui}iframe{width:100%;height:100dvh;border:0;display:block}main{text-align:center;margin:32vh auto}a{color:#eee}</style>
+<iframe hidden title="桂花智能配乐" allow="autoplay; fullscreen; clipboard-write"></iframe>
+<main hidden>配乐工作台暂时没有启动。<p><a href="/video-scoring/classic">打开经典版配乐</a>　<a href="/">返回桂花</a></p></main>
+<script>
+const frame=document.querySelector('iframe');
+const fallback = () => { document.querySelector('main').hidden = false; };
+fetch('/api/scoring-health', {cache:'no-store'}).then(r=>r.json()).then(v=>{
+  if (!v.ready || !Number.isInteger(v.port)) return fallback();
+  frame.src = 'http://127.0.0.1:' + v.port + '/';
+  frame.hidden = false;
+}).catch(fallback);
+</script></html>

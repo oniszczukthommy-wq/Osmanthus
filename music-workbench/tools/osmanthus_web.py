@@ -19,6 +19,12 @@ from runtime_support import load_env, media_binary, venv_python
 
 load_env(ROOT.parent / '.env')
 load_env(ROOT / 'validation/.env.local')
+if os.environ.get('OSMANTHUS_CONFIG_DIR'):
+    config = Path(os.environ['OSMANTHUS_CONFIG_DIR'])
+    load_env(config / '.env')
+    load_env(config / 'music-workbench/validation/.env.local')
+SCORE = Path(os.environ.get('OSMANTHUS_SCORE_DIR', ROOT.parent / 'video-score')).resolve()
+SCORE_PORT = int(os.environ.get('MUSIC_SCORE_PORT', '8626'))
 MV_DEFAULT = ROOT.parent / 'mv-studio'
 if not MV_DEFAULT.is_dir():
     MV_DEFAULT = ROOT.parent / 'ai video/mv-studio'
@@ -47,6 +53,12 @@ def request(route, port=MUSIC_PORT):
 
 
 def ready(kind):
+    if kind == 'score':
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f'http://127.0.0.1:{SCORE_PORT}/', timeout=2) as response:
+                return b'Osmanthus' in response.read(4096)
+        except OSError:
+            return False
     data = request('/api/project') if kind == 'music' else request('/api/capabilities', MV_PORT)
     return isinstance(data, dict) and (('tracks' in data and 'revision' in data) if kind == 'music'
         else data.get('kind') == 'local-ai-music-video-workspace')
@@ -88,6 +100,8 @@ def python_binary():
 
 
 def spec(kind):
+    if kind == 'score':
+        return [python_binary(), '-B', '-X', 'utf8', str(SCORE / 'server.py')], SCORE, SCORE_PORT
     if kind == 'mv':
         if not (MV / 'server.mjs').is_file():
             raise RuntimeError('未找到视频源码，请重新下载完整仓库。')
@@ -105,7 +119,7 @@ def save(state):
 def start_service(kind, state):
     import psutil
     if ready(kind):
-        print(('音乐' if kind == 'music' else '视频') + '服务已在运行。')
+        print({'music':'音乐','mv':'MV','score':'智能配乐'}[kind] + '服务已在运行。')
         return
     command, directory, port = spec(kind)
     if listening(port):
@@ -119,6 +133,12 @@ def start_service(kind, state):
     if (MV / '.env').is_file():
         env.setdefault('MV_ENV_FILE', str(MV / '.env'))
     RUNTIME.mkdir(parents=True, exist_ok=True)
+    env.update(PYTHONDONTWRITEBYTECODE='1', TEMP=str(RUNTIME), TMP=str(RUNTIME))
+    if kind == 'score':
+        # The independent media worker loads its own local settings.
+        env['MUSIC_SCORE_PORT'] = str(SCORE_PORT)
+        for key in ('DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY'):
+            env.pop(key, None)
     process_options = {'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS} if os.name == 'nt' else {'start_new_session':True}
     with (RUNTIME / (kind + '.log')).open('ab') as log:
         child = subprocess.Popen(command, cwd=directory, env=env, stdin=subprocess.DEVNULL,
@@ -128,7 +148,7 @@ def start_service(kind, state):
     save(state)
     for _ in range(120):
         if ready(kind):
-            print(('音乐' if kind == 'music' else '视频') + '服务已就绪。')
+            print({'music':'音乐','mv':'MV','score':'智能配乐'}[kind] + '服务已就绪。')
             return
         if child.poll() is not None:
             raise RuntimeError(f'{kind} 启动失败，日志：{RUNTIME / (kind + ".log")}')
@@ -200,15 +220,16 @@ def main():
     args=parser.parse_args();state=read_json(STATE)
     if args.action=='doctor':return doctor()
     if args.action=='start':
-        for kind in ('music','mv'):start_service(kind,state)
-        print(f'\nOsmanthus 网页：{BASE}/\nMV：{BASE}/mv/')
+        for kind in ('music','mv','score'):
+            start_service(kind,state)
+        print(f'\nOsmanthus 网页：{BASE}/\nMV：{BASE}/mv/\n视频配乐：{BASE}/video-scoring')
         if args.open:webbrowser.open(BASE+'/')
     elif args.action=='status':
-        result={'url':BASE+'/', 'music_ready':ready('music'), 'mv_ready':ready('mv')}
+        result={'url':BASE+'/', 'music_ready':ready('music'), 'mv_ready':ready('mv'),'score_ready':ready('score')}
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 0 if result['music_ready'] and result['mv_ready'] else 1
+        return 0 if result['music_ready'] and result['mv_ready'] and result['score_ready'] else 1
     else:
-        for kind in ('mv','music'):stop_service(kind,state)
+        for kind in ('score','mv','music'):stop_service(kind,state)
         print('已停止本启动器记录的服务；歌曲与工程仍保留。')
     return 0
 

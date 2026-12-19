@@ -91,16 +91,19 @@ class PortableTests(unittest.TestCase):
                 '.venv', '__pycache__', '.local', 'data', 'projects', 'workflow', 'exports', '*-jobs',
                 'audits', '.env*', 'active-project.json', 'models', 'checkpoints', 'weights',
                 'shares', 'artwork', 'mv-handoffs', 'node_modules', 'candidate-reviews', 'qa-data',
-                'before-public', 'reverse-analysis', 'conda-env', 'env', '*.safetensors', '*.ckpt',
+                'vision-model', 'vision-runtime', '.private', 'media', 'before-public', 'reverse-analysis', 'conda-env', 'env', '*.safetensors', '*.ckpt',
             )
-            for name in ['music-workbench','mv-studio']:
+            for name in ['music-workbench','mv-studio','video-score']:
                 shutil.copytree(ROOT/name,workspace/name,ignore=ignore)
             music=workspace/'music-workbench/validation/track-edit-e2e-20261024'
             launcher=workspace/'music-workbench/tools/osmanthus_web.py'
             music_port,mv_port=port(),port()
             while music_port==mv_port:mv_port=port()
             env=offline_environment()
-            env.update(MUSIC_EDITOR_PORT=str(music_port), MUSIC_MV_PORT=str(mv_port))
+            score_port = port()
+            while score_port in (music_port, mv_port):
+                score_port = port()
+            env.update(MUSIC_EDITOR_PORT=str(music_port), MUSIC_MV_PORT=str(mv_port), MUSIC_SCORE_PORT=str(score_port))
             base=f'http://127.0.0.1:{music_port}'
             command=[sys.executable,'-X','utf8',str(launcher)]
             state=workspace/'music-workbench/.local/osmanthus-web/services.json'
@@ -109,6 +112,9 @@ class PortableTests(unittest.TestCase):
                 if started.returncode:
                     logs='\n'.join(f.read_text(encoding='utf-8',errors='replace')[-5000:] for f in state.parent.glob('*.log'))
                     self.fail(started.stdout+started.stderr+logs)
+                self.assertEqual(call(base, '/api/scoring-health'), {'ready': True, 'port': score_port})
+                self.assertIn(b'/api/scoring-health', call(base, '/video-scoring'))
+                self.assertIn(b'<canvas', call(base, '/visualizer/'))
                 empty=call(base,'/api/project')
                 self.assertTrue(empty['empty']);self.assertEqual(empty['tracks'],[])
                 self.assertFalse((music/'data/project.json').exists(),'Empty startup must not invent or overwrite a song')

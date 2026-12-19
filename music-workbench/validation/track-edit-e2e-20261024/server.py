@@ -99,7 +99,7 @@ def send_file_chunk(connection,data):
             sent=connection.send(view)
             if not sent:return False
             view=view[sent:];deadline=time.monotonic()+30
-        except (BrokenPipeError,ConnectionResetError):return False
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):return False
         except OSError as error:
             if error.errno not in (errno.ENOBUFS,errno.EAGAIN,errno.EWOULDBLOCK,errno.EINTR) or time.monotonic()>deadline:raise
             time.sleep(.01)
@@ -123,6 +123,9 @@ def artwork_reference(identifier):
 
 def song_lyrics(identifier,start=False):
     job=WORKFLOW.jobs.get(identifier)
+    if not job and valid_id(identifier) and (PROJECTS/identifier/'upload.json').is_file():
+        if start:raise ValueError('本地分轨工程暂无歌词可供同步')
+        return {'lyrics':'','job':None,'can_align':False}
     if not job:raise ValueError('找不到该歌曲')
     if job.get('instrumental'):return {'lyrics':'','job':None,'instrumental':True,'can_align':False}
     try:directory=project_directory(identifier)
@@ -400,9 +403,10 @@ def refine_source(key):
 
 REFINE = Refine(ROOT, refine_source, MV_HANDOFFS)
 SOUNDTRACKS = Soundtracks(ROOT, REFINE, MV_PORT)
+from visualizer.server import Handler as VisualizerHandler
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(VisualizerHandler):
     def parse_request(self):
         if not super().parse_request():return False
         if not local_request_allowed(self.headers,self.server.server_port,self.requestline.split()[1]):
@@ -451,6 +455,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         from workshop import ASSETS as WORKSHOP_ASSETS
+        route = urlparse(self.path).path
+        if route == '/favicon.ico':return self.serve(ROOT/'assets/brand/osmanthus-logo.png')
+        if route == '/api/scoring-health':
+            score_port = int(os.environ.get('MUSIC_SCORE_PORT', '8626'))
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f'http://127.0.0.1:{score_port}/', timeout=2) as result:
+                    ready = result.status == 200 and b'Osmanthus' in result.read(4096)
+            except OSError:
+                ready = False
+            return self.json(200,{'ready':ready, 'port':score_port})
+        if route == '/visualizer':
+            self.send_response(302)
+            self.send_header('Location', '/visualizer/' + ('?' + urlparse(self.path).query if '?' in self.path else ''))
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if route.startswith('/visualizer/'):
+            return VisualizerHandler.dispatch(self)
         path=unquote(urlparse(self.path).path)
         if path in ('/soundtrack','/soundtrack.js','/soundtrack.css','/score-captions.js','/caption-editor.js','/api/soundtracks') or path.startswith('/api/soundtracks/'):
             return handle_soundtrack(self,SOUNDTRACKS,path)
@@ -471,6 +493,10 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:return self.json(404,{'error':str(exc)})
             except RuntimeError as exc:return self.json(409,{'error':str(exc)})
         if path=='/api/stem-split/capabilities':return self.json(200,STEM_SPLIT.capabilities())
+        match=re.fullmatch(r'/api/stem-split/jobs/([a-f0-9-]+)/source',path)
+        if match:
+            try:return self.serve(STEM_SPLIT.source(match[1]))
+            except (ValueError,OSError,KeyError):return self.json(404,{'error':'无法找到上传原件'})
         match=re.fullmatch(r'/api/stem-split/jobs/([a-f0-9-]+)(?:/stems/([a-z]+\.wav))?',path)
         if match:
             try:return self.serve(STEM_SPLIT.asset(match[1],match[2])) if match[2] else self.json(200,STEM_SPLIT.public(STEM_SPLIT.read(match[1])))
@@ -582,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             try:return self.json(200,GENERATION_PAIRS.public(GENERATION_PAIRS.read(match[1])))
             except ValueError as exc:return self.json(404,{'error':str(exc)})
-        if path=='/api/generation/jobs':return self.json(200,{'jobs':WORKFLOW.list(),'legacy_project_id':LEGACY_ID})
+        if path=='/api/generation/jobs':return self.json(200,{'jobs':WORKFLOW.list(),'stem_projects':STEM_SPLIT.imported(),'legacy_project_id':LEGACY_ID})
         if path=='/api/generation/sources':return self.json(200,{'sources':[{k:s[k] for k in ('key','title')} for s in WORKFLOW.sources()]})
         match=re.fullmatch(r'/api/generation/jobs/([a-f0-9-]+)',path)
         if match:
@@ -595,6 +621,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/','/studio','/studio/'):
             return self.serve(ROOT/'studio.html')
         if path in ('/video-scoring','/video-scoring/'):
+            return self.serve(ROOT/'scoring-workspace.html')
+        if path in ('/video-scoring/classic','/video-scoring/classic/'):
             return self.serve(ROOT/'video-scoring.html')
         if path in ('/video-scoring.js','/video-scoring.css'):
             return self.serve(ROOT/path[1:])
@@ -632,6 +660,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.json(404,{'error':'接口不存在'})
 
     def do_HEAD(self):
+        if self.path.startswith('/visualizer/'):
+            return VisualizerHandler.dispatch(self)
         if urlparse(self.path).path.startswith('/mv/'):return proxy_mv(self,MV_PORT)
         self.send_response(405);self.send_header('Content-Length','0');self.end_headers()
 
@@ -644,6 +674,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.json(405,{'error':'接口不支持DELETE'})
 
     def do_POST(self):
+        if self.path.startswith('/visualizer/'):
+            return VisualizerHandler.dispatch(self)
         global PROJECT
         if urlparse(self.path).path.startswith('/api/soundtracks/'):
             return handle_soundtrack(self,SOUNDTRACKS,unquote(urlparse(self.path).path),True)
@@ -683,6 +715,8 @@ class Handler(BaseHTTPRequestHandler):
             body=json.loads(self.rfile.read(length))
             if not isinstance(body,dict):raise ValueError('请求必须是JSON对象')
             path=urlparse(self.path).path; started=time.perf_counter()
+            match=re.fullmatch(r'/api/stem-split/jobs/([a-f0-9-]+)/project',path)
+            if match:return self.json(200,STEM_SPLIT.to_project(match[1]))
             if path=='/api/mv/handoffs':return self.json(201,MV_HANDOFFS.create(body,lambda intent:mv_source(intent['project_id'],intent,True)))
             if path=='/api/artwork/jobs':return self.json(202,ARTWORK.ensure(artwork_reference(body.get('project_id'))))
             match=re.fullmatch(r'/api/artwork/jobs/([a-f0-9-]+)/(resume|retry)',path)
