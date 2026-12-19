@@ -1,5 +1,6 @@
 """Draft lyric timings for a local clip, using FFmpeg's whisper.cpp filter."""
 import math
+from functools import lru_cache
 from pathlib import Path
 import re
 import subprocess
@@ -7,6 +8,21 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 MODEL = "models/ggml-small-q5_1.bin"
+
+
+@lru_cache(maxsize=1)
+def available():
+    """Report this engine only when both the local model and filter exist."""
+    if not (ROOT / MODEL).is_file():
+        return False
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-filters"], capture_output=True, timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
+        return result.returncode == 0 and b" whisper " in result.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def _seconds(stamp):

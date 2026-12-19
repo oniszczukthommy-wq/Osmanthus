@@ -716,7 +716,8 @@
       ? '仅发送视频原声。返回文本和时间戳，可逐句检查后导出。'
       : '原视频没有音轨，无需转写。';
     $('assistCost').textContent =
-      !caps.ali && !caps.ark
+      project.render_only ? '成片在本机编辑。使用云端辅助需另行导入视频素材。'
+      : !caps.ali && !caps.ark
         ? '本机未启用云端辅助。已有的分析结果仍可查看。'
         : '新分析可能按量计费，发送前会再次确认。相同请求优先从本机读取。';
   }
@@ -869,7 +870,7 @@
     assistControls();
     const caps = await request(cloudRoute).catch(() => ({}));
     if (generation !== assistGeneration) return;
-    cloudCaps = caps;
+    cloudCaps = project.render_only ? {} : caps;
     if (!caps.ali && caps.ark) $('cueProvider').value = 'ark';
     assistControls();
   }

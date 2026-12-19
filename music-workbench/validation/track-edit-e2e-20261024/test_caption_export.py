@@ -97,6 +97,18 @@ class CaptionExports(unittest.TestCase):
                     state = store.open_export(source)
                     config = state['config']
                     self.assertEqual(config['style'], 'none')
+                    self.assertTrue(store.public(state)['render_only'])
+                    with patch('soundtrack.local_whisper.available', return_value=True), patch(
+                        'soundtrack.local_whisper.transcribe', return_value=[{'start': 0, 'end': 1, 'text': '你好'}]
+                    ) as recognize:
+                        result = store.transcribe(state['id'])
+                        self.assertTrue(store.public(state)['clip_asr'])
+                        self.assertEqual(result['result']['segments'][0]['text'], '你好')
+                        recognize.assert_called_once_with(store.file(state, ['original']), 0, state['duration'])
+                    with patch('soundtrack.local_whisper.available', return_value=False):
+                        with self.assertRaises(ValueError):
+                            store.transcribe(state['id'])
+                    self.assertEqual(state['revision'], store.read(state['id'])['revision'])
                     self.assertEqual(config['events'], [])
                     self.assertEqual(config['original'], 1)
                     self.assertGreater(max(state['peaks']['original']), 0)

@@ -21,6 +21,7 @@ import soundfile as sf
 
 import score_reference
 import score_captions
+from visualizer import transcribe as local_whisper
 
 from media_paths import media_file
 from mv_bridge import atomic, valid_id
@@ -316,6 +317,8 @@ class Soundtracks:
                 exports=[],
                 assets={},
             )
+            if finished is not None:
+                s['source_material'] = None  # This local render has no MV library record.
             (stage / 'assets').mkdir()
             for kind in p2_foley.KINDS:
                 write_wave(stage / 'assets' / (kind + '.wav'), p2_foley.effect(kind, SR), 'PCM_16')
@@ -337,7 +340,22 @@ class Soundtracks:
     def public(s):
         state = {k: v for k, v in s.items() if k not in ('assets', 'cache', 'history')}
         state['can_undo'] = bool(s.get('history'))
+        state['render_only'] = s.get('source_material', s['id']) is None
+        state['clip_asr'] = bool(s['meta']['has_audio']) and local_whisper.available()
         return state
+
+    def transcribe(self, key):
+        from visualizer.server import ENCODERS
+        import subprocess
+        s = self.read(key)
+        if not s['meta']['has_audio'] or not local_whisper.available():
+            raise ValueError('需要带原声的成片和可用的本机 Whisper')
+        try:
+            with ENCODERS:
+                lines = local_whisper.transcribe(self.file(s, ['original']), 0, s['duration'])
+        except subprocess.TimeoutExpired:
+            raise ValueError('本机转写超时，请稍后重试或手动导入字幕') from None
+        return {'result': {'segments': lines, 'model': 'whisper-small-q5_1'}}
 
     @staticmethod
     def checkpoint(s):
@@ -682,6 +700,9 @@ def handle(h, store, path, post=False):
         ):
             h.close_connection = True
             return h.json(403, {'error': '请从桂花本机工作台提交'})
+        if len(parts) == 2 and parts[1] == 'transcribe':
+            request_body(h, 'score')
+            return h.json(200, store.transcribe(value_id(parts[0])))
         if not SLOT.acquire(blocking=False):
             h.close_connection = True
             raise RuntimeError('上一项配乐操作尚未完成，请稍后重试')
