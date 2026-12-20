@@ -39,14 +39,37 @@
         <div class="file-line"><p class="note file-formats">4–60 秒短片或 JPG、PNG、WebP · 最大 80 MB</p>
         <a id="source-download" class="source-download" download="待配乐视频.mp4" hidden>下载参考视频 ↓</a></div>
         <div class="section-rule"></div>
-        <div class="mix-heading"><h2>混音试听</h2><button class="text-button" id="import" type="button" disabled>＋ 导入配乐</button></div>
+        <div class="mix-heading"><h2>混音试听</h2><div class="source-actions"><button class="outline" id="scenes" type="button" disabled>场景曲库</button><button class="text-button" id="import" type="button" disabled>＋ 导入配乐</button></div></div>
         <div class="versions" id="versions" aria-label="切换配乐版本，保留播放位置"></div>
+        <details class="manual" id="track-source" hidden><summary>样曲来源与使用说明</summary>
+          <p id="track-credit"></p><button class="text-button" id="copy-credit" type="button">复制署名</button>
+        </details>
         <div class="mix-options"><label class="toggle"><input id="original" type="checkbox" disabled> <span id="original-label">保留视频原声</span></label>
           <label class="toggle" id="duck-control" hidden><input type="checkbox" id="duck" checked> 对白避让</label>
         </div>
         <p class="note" id="speech-note" hidden></p>
         <div class="mix-control"><label for="volume">配乐音量</label><input id="volume" type="range" min="0" max="100" value="45"><output id="volume-text" for="volume">45%</output></div>
         <p id="mix-state" class="note">配乐就绪后，播放上方视频即可试听混音。</p>
+        <details class="manual patch-panel" id="smart-panel" hidden>
+          <summary>智能卡点与时长适配</summary>
+          <div class="smart-tools">
+            <label for="fit-length">目标时长</label>
+            <select id="fit-length"><option value="">跟随原片</option><option value="15">15 秒</option><option value="30">30 秒</option><option value="60">60 秒</option></select>
+            <button type="button" class="text-button" id="fit-return" hidden>返回原片</button>
+          </div>
+          <p id="fit-note"></p>
+          <div class="smart-tools">
+            <button type="button" id="pin-accent" class="outline">＋ 标记播放位置</button>
+            <button type="button" id="auto-accents" class="text-button">选择转场</button>
+            <button type="button" id="clear-accents" class="text-button">清空</button>
+          </div>
+          <div id="accent-list" aria-label="已选卡点"></div>
+          <p>最多标记 8 处，优先使用附近的重音。留空只适配时长。试听版在本机处理，可随时切回旧版。</p>
+          <div class="smart-tools">
+            <button type="button" class="export" id="smart-cut">制作试听版</button>
+            <button type="button" class="outline" id="listen-fit" hidden>试听卡点</button>
+          </div>
+        </details>
         <div id="align-options" hidden><select id="cut" aria-label="选择重音对齐的转场"></select><button class="outline" id="align" type="button">重音对齐转场</button></div>
         <details class="manual patch-panel" id="patch" hidden>
           <summary>只换一段配乐</summary>
@@ -62,7 +85,7 @@
         </details>
         <div class="export-row">
           <button class="export" id="export" type="button" disabled>导出 MP4</button>
-          <a id="to-soundtrack" class="download" href="http://127.0.0.1:{{EDITOR_PORT}}/soundtrack" target="_blank" rel="noopener" hidden>音效与字幕</a>
+          <a id="to-soundtrack" class="download" href="http://127.0.0.1:{{EDITOR_PORT}}/soundtrack" target="_blank" rel="noopener" hidden>分轨、音效与字幕</a>
           <a id="download" class="download" download="桂花-视频配乐.mp4" hidden>下载成片 ↓</a>
         </div>
         <audio id="music" preload="auto"></audio>

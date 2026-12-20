@@ -4,6 +4,7 @@ __pycache__/
 qa/*
 !qa/check_p0.py
 !qa/check_ark_local.py
+!qa/check_smart_cut.py
 /*.mp4
 /*.wav
 *.dpapi

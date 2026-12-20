@@ -82,6 +82,11 @@
           <span id="saved" role="status"></span><button id="undo" title="撤回上一次修改">撤销</button>
           <button id="export" class="primary">导出成片与分轨</button>
         </div>
+        <div id="scoreChoice" class="row" hidden>
+          <span id="scoreNote"></span><div class="spacer"></div>
+          <button id="keepScore">继续上次编辑</button>
+          <button id="applyScore" class="primary">换成本次配乐与音量</button>
+        </div>
         <div class="stage">
           <section class="player" aria-label="同步预览">
             <div id="viewer">
@@ -129,8 +134,12 @@
               >
               <p id="tempoNote" class="subtle"></p>
               <div id="levels"></div>
-              <label class="switch"><input id="duck" type="checkbox" /> 原声响起时压低配乐</label>
+              <label class="switch"><input id="duck" type="checkbox" /><span id="duckLabel">原声响起时压低配乐</span></label>
               <div id="musicFile" class="slot"></div>
+              <details id="scoreCredit" hidden>
+                <summary>配乐署名 · 随分轨 ZIP 保存</summary>
+                <p id="scoreCreditText"></p>
+              </details>
               <details id="songChoice">
                 <summary>从桂花歌曲导入</summary>
                 <p>有分轨的歌曲会同时载入可听鼓轨和人声轨。画面从下方设置的音乐位置开始响应。</p>
