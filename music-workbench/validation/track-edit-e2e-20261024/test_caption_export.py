@@ -122,6 +122,77 @@ class CaptionExports(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         store.open_export(invalid)
 
+    def test_editable_score_handoff_with_speech_captions_two_versions_and_restore(self):
+        video, first, second = '1' * 32, '2' * 32, '3' * 32
+        directory = self.root / 'media' / video
+        directory.mkdir(parents=True)
+        (directory / 'video.mp4').write_bytes(self.source.read_bytes())
+        (directory / 'info.json').write_text(json.dumps(dict(speech=[[0.5, 0.9]])), 'utf-8')
+        (directory / f'track-{first}.json').write_text(json.dumps(dict(
+            title='一首测试曲', credit='测试署名', smart=dict(aligned=[0.7], bpm=122)
+        )), 'utf-8')
+        for take, freq in ((first, 440), (second, 880)):
+            subprocess.run(
+                [media_binary('ffmpeg'), '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+                 f'sine=frequency={freq}:sample_rate=48000:duration=2', '-c:a', 'aac',
+                 directory / f'track-{take}.m4a'], check=True, timeout=15
+            )
+        a = f'score-edit/{video}/{first}/60/1/1'
+        b = f'score-edit/{video}/{second}/75/0/0'
+        with patch.dict('os.environ', OSMANTHUS_SCORE_DIR=str(self.root)):
+            for invalid in (a.replace('/60/', '/101/'), a.replace(first, '../bad'), a.replace(first, '4' * 32)):
+                with self.assertRaises(ValueError):
+                    self.app.open_export(invalid)
+            request = fixtures.LocalRequest(dict(source=a))
+            status, state = soundtrack.handle(request, self.app, soundtrack.BASE + 'from-export', True)
+            self.assertEqual(status, 200)
+            self.key = state['id']
+            self.folder = self.app.folder(self.key)
+            self.s = self.app.read(self.key)
+            self.assertEqual(self.s['config']['style'], 'import')
+            self.assertEqual(self.s['config']['events'], [])
+            self.assertTrue(self.s['config']['duck'])
+            self.assertEqual(self.s['config']['bpm'], 122)
+            self.assertEqual(self.s['tracks']['music']['accents'], [0.7])
+            self.assertEqual(self.s['tracks']['music']['label'], '一首测试曲')
+            self.assertEqual(self.s['config']['music'], .6)
+            dry = self.app._prepare(self.folder, self.s, self.s['config'])[1]
+            mix = self.app._mix(self.folder, self.s, self.s['config'])[0]
+            np.testing.assert_allclose(mix['music'][:18000], dry[:18000] * .6)
+            np.testing.assert_allclose(mix['music'][26000:40000], dry[26000:40000] * .15)
+            self.assertGreater(np.abs(mix['original']).max(), 0)
+            self.change(events=[fixtures.door(1.3)], captions=track(), duck=False)
+            cut = self.export()
+            self.change(music=.25)
+            lowered = self.export()
+            for name in ('original.wav', 'effects.wav'):
+                self.assertEqual(fixtures.digest(self.file(cut, name)), fixtures.digest(self.file(lowered, name)))
+            with zipfile.ZipFile(self.file(lowered, 'tracks.zip')) as archive:
+                self.assertIn('字幕.srt', archive.namelist())
+                self.assertEqual(archive.read('配乐署名.txt').decode('utf-8'), '测试署名')
+                self.assertNotIn(b'score-edit/', archive.read('时间轴.json'))
+            np.testing.assert_array_equal(soundtrack.read_audio(self.file(lowered, 'music.wav')), dry * .25)
+            self.app = soundtrack.Soundtracks(self.root, None, 0)
+            self.assertEqual(self.app.open_export(a), self.s)
+            # A new take is proposed first. Opening a link alone cannot overwrite edits.
+            self.assertEqual(self.app.open_export(b), self.s)
+            with self.assertRaises(RuntimeError):
+                self.app.open_export(b, self.s['revision'] - 1)
+            newer = self.app.open_export(b, self.s['revision'])
+            self.assertEqual(newer['id'], self.key)
+            self.assertEqual(newer['config']['original'], 0)
+            self.assertEqual(newer['config']['music'], .75)
+            self.assertNotEqual(newer['tracks'], self.s['tracks'])
+            for prop in ('events', 'captions'):
+                self.assertEqual(newer['config'][prop], self.s['config'][prop])
+            restored = self.app.undo(self.key, dict(revision=newer['revision']))
+            self.assertEqual(restored['tracks'], self.s['tracks'])
+            self.assertEqual(restored['config'], self.s['config'])
+            recovered = self.app.restore(self.key, dict(revision=restored['revision'], export=cut))
+            self.assertEqual(recovered['config']['music'], .6)
+            self.assertEqual(recovered['config']['captions'], track())
+            self.assertEqual(fixtures.digest(directory / 'video.mp4'), self.source_hash)
+
     def test_burn_intervals_audio_sidecars_and_clean_export(self):
         preview = self.s['preview']
         self.change(captions=track())

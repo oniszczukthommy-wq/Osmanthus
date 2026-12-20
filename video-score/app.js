@@ -26,6 +26,10 @@ function controls() {
   el("copy-prompt").disabled = state.busy || !el("prompt").value.trim();
   el("restore-analysis").disabled = state.busy;
   el("import").disabled = state.busy || !state.videoId;
+  el("scenes").disabled = el("import").disabled;
+  el("smart-panel").hidden = !state.audio;
+  for (const control of el("smart-panel").querySelectorAll("button,select")) control.disabled = state.busy;
+  el("clear-accents").disabled = state.busy || !state.accents?.length;
   el("example-score").disabled = state.busy || !state.sample;
   el("original").disabled = state.busy || !state.hasOriginal;
   el("export").disabled = state.busy || !state.audio;
@@ -80,7 +84,14 @@ function timeLabel(seconds) {
 }
 
 function clearDownload() {
-  el("to-soundtrack").hidden = true;
+  // Send the dry inputs and current mix settings, never a flattened MP4.
+  const link = el("to-soundtrack");
+  const ids = state.audio.match(/^\/media\/([a-f0-9]{32})\/track-([a-f0-9]{32})\.m4a$/);
+  link.hidden = !ids || ids[1] !== state.videoId || window.parent === window;
+  if (!link.hidden) {
+    link.search = "?source=" + ["score-edit", ids[1], ids[2], el("volume").value,
+      Number(el("original").checked), Number(duckOn())].join("/");
+  }
   el("download").hidden = true;
   el("download").removeAttribute("href");
 }
@@ -123,6 +134,7 @@ function showVideo(result, name, sample, selection = "") {
   state.versions = result.versions || [];
   state.image = Boolean(result.image);
   state.duration = result.duration;
+  setupFit(result);
   el("photo-options").hidden = true;
   el("from").max = el("to").max = result.duration;
   el("from").value = 0;
@@ -268,6 +280,15 @@ function selectSound() {
 function readyScore(result, fallbackLabel, scorePrompt = "") {
   if (!result.audio || result.id!==state.videoId) throw new Error("未取得配乐文件，请检查任务结果。");
   state.active = result;
+  el("track-source").hidden = !result.credit;
+  el("track-credit").textContent = result.credit || "";
+  el("listen-fit").hidden = !result.smart;
+  el("listen-fit").textContent = result.smart?.marks?.length ? "试听卡点" : "播放试听";
+  if (result.smart) {
+    el("fit-length").value = "";
+    state.accents = result.smart.marks.slice();
+  }
+  showAccents();
   state.audio = result.audio;
   state.scorePrompt = scorePrompt || "";
   if (!state.versions.some(item=>item.audio===state.audio)) state.versions.unshift(result);
@@ -388,9 +409,141 @@ el("align").onclick = () => perform("正在分析转场附近的重音…",async
   message(result.note);
 });
 
-async function importScore(file, name, official = false) {
+function fitSeconds() {
+  return Number(el("fit-length").value) || state.duration;
+}
+
+function checkAccent(t) {
+  if (t < .6 || t > fitSeconds()-.6) return "卡点需要距片头和片尾至少 0.6 秒。";
+  if (state.accents.some(a=>Math.abs(a-t)<.8999)) return "相邻卡点至少间隔 0.9 秒。";
+  if (state.accents.length>=8) return "最多选择 8 处卡点。";
+  return "";
+}
+
+function showAccents() {
+  const list = el("accent-list");
+  list.replaceChildren();
+  const report = state.active?.smart;
+  const unchanged = report && String(report.marks) === String(state.accents) && fitSeconds()===state.duration;
+  for (const mark of state.accents) {
+    const item = document.createElement("span");
+    const link = document.createElement("button");
+    const missed = unchanged && report.missed.includes(mark);
+    if (missed) item.className = "missed";
+    link.textContent = timeLabel(mark) + (missed ? " 未匹配" : unchanged ? " ✓" : "");
+    link.title = "从卡点前半秒试听";
+    link.onclick = () => listenAt(mark);
+    const remove = document.createElement("button");
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "移除 " + timeLabel(mark) + " 的卡点");
+    remove.onclick = () => { state.accents = state.accents.filter(a=>a!==mark); showAccents(); };
+    item.append(link, remove);
+    list.append(item);
+  }
+  el("clear-accents").disabled = state.busy || !state.accents.length;
+  el("fit-note").textContent = fitSeconds() < state.duration
+    ? "另存前 " + fitSeconds() + " 秒的画面与新配乐。原片和旧版配乐将保留。"
+    : "当前片长 " + state.duration + " 秒。可截取不超过原片的时长，短音乐将循环，长音乐尽量保留尾段。";
+}
+
+function autoAccents() {
+  state.accents = [];
+  for (const t of state.cues) if (!checkAccent(t)) state.accents.push(t);
+  showAccents();
+}
+
+function setupFit(result) {
+  state.cues = (result.cues || []).map(c=>c.time);
+  state.parent = result.parent || "";
+  el("fit-return").hidden = !state.parent;
+  el("fit-length").value = "";
+  for (const option of el("fit-length").options) option.disabled = Number(option.value)>state.duration;
+  el("auto-accents").hidden = !state.cues.length;
+  el("listen-fit").hidden = true;
+  el("track-source").hidden = true;
+  el("smart-panel").open = false;
+  autoAccents();
+}
+
+function listenAt(mark) {
+  video.currentTime = Math.max(0, mark-.5);
+  video.play().catch(()=>message("请在上方播放器点击播放。",true));
+}
+
+el("pin-accent").onclick = () => {
+  const t = Number(video.currentTime.toFixed(3));
+  const error = checkAccent(t);
+  if (error) return message(error,true);
+  state.accents.push(t);
+  state.accents.sort((a,b)=>a-b);
+  showAccents();
+};
+el("auto-accents").onclick = autoAccents;
+el("clear-accents").onclick = () => { state.accents = []; showAccents(); };
+el("fit-length").onchange = () => {
+  state.accents = state.accents.filter(t=>t<=fitSeconds()-.6);
+  showAccents();
+};
+el("listen-fit").onclick = () => listenAt(state.active?.smart?.marks[0] || 0);
+el("fit-return").onclick = () => perform("正在打开原片…", async () => {
+  const base = await request("/api/video?id="+encodeURIComponent(state.parent));
+  showVideo(base, el("clip-name").textContent.replace(/ · 前\d+秒$/, ""), false, state.active?.smart?.source);
+  el("smart-panel").open = true;
+});
+el("smart-cut").onclick = () => perform("正在匹配声画重音和片长…", async () => {
+  video.pause();
+  const duration = fitSeconds();
+  const {clip,score} = await postJson("/api/smart-cut", {
+    id:state.videoId,audio:state.audio,duration,marks:state.accents
+  });
+  if (clip) {
+    const original = el("original").checked, duck = el("duck").checked;
+    showVideo(clip, el("clip-name").textContent+" · 前"+duration+"秒", false, score.audio);
+    el("original").checked = original && state.hasOriginal;
+    video.muted = !el("original").checked;
+    el("duck").checked = duck;
+    selectSound();
+    clearDownload();
+  } else {
+    readyScore(score, "智能卡点");
+    video.currentTime = Math.max(0,(score.smart.marks[0] || 0)-.5);
+  }
+  el("smart-panel").open = true;
+  message("已选中试听版。可以播放核对、导出，或切回旧版。");
+});
+
+el("scenes").onclick = () => perform("正在打开场景曲库…", async () => {
+  const {openScenes} = await import("/scene-picker.js");
+  video.pause();
+  openScenes({onPlay:()=>video.pause(), apply: async ({url,title,credit})=>{
+    if (state.busy) throw new Error("请等当前操作完成。");
+    state.busy = true;
+    controls();
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("暂时无法读取这首样曲。");
+      await importScore(await response.blob(), title+".mp3", false, {title,credit});
+    } finally {
+      state.busy = false;
+      controls();
+    }
+  }});
+});
+el("copy-credit").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el("track-credit").textContent);
+    message("署名已复制，发布时请附上。");
+  } catch {
+    window.getSelection()?.selectAllChildren(el("track-credit"));
+    message("已选中署名，请手动复制。");
+  }
+};
+
+async function importScore(file, name, official = false, scene = null) {
   if (file.size > 80 * 1024 * 1024) throw new Error("配乐文件超过 80 MB，请缩短或压缩后重试。");
-  const result = await postFile("/api/audio?id=" + encodeURIComponent(state.videoId) + (official?"&example=1":""), file, name);
+  const query = new URLSearchParams({id:state.videoId,...scene});
+  if (official) query.set("example","1");
+  const result = await postFile("/api/audio?" + query, file, name);
   const combined = result.hasVideo ?? (file.type.startsWith("video/") || (!file.type && /\.(mp4|mov|mkv|m4v|webm|avi)$/i.test(name)));
   el("original").checked = state.hasOriginal && !combined;
   video.muted = !el("original").checked;
@@ -480,13 +633,7 @@ el("export").onclick = () => perform("正在混合原声与配乐并导出 MP4�
     const download = el("download");
     download.href = result.video;
     download.hidden = false;
-    const ids = result.video.match(/^\/media\/([a-f0-9]{32})\/mix-([a-f0-9]{32})\.mp4$/);
-    if (ids && window.parent !== window) {
-      const link = el("to-soundtrack");
-      link.search = "?panel=captions&source=score/" + ids[1] + "/" + ids[2];
-      link.hidden = false;
-    }
-    message("成片已生成，点击「下载成片」即可保存。");
+    message(window.parent === window ? "成片已生成，可下载保存。" : "成片已生成，可下载保存或继续分轨编辑。");
   } finally {
     el("original").disabled = !state.hasOriginal;
     el("volume").disabled = false;

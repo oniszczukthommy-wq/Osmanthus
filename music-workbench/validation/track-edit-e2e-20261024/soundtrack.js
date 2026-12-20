@@ -369,6 +369,7 @@
       play();
     }
   });
+  const accents = () => draft.style === 'import' ? project.tracks.music?.accents || [] : [];
   function draw() {
     if (!project) return;
     const canvas = $('wave'),
@@ -406,6 +407,8 @@
         if (amp > 0) g.fillRect((j * w) / a.length, y - amp, Math.max(1, (w / a.length) * 0.8), amp * 2);
       });
     });
+    g.fillStyle = '#b8fee7';
+    for (const t of accents()) g.fillRect(x(t), 63, 2, 38);
   }
   new ResizeObserver(() => {
     fit();
@@ -426,8 +429,10 @@
     for (const el of $('points').children) pressed(el, el.dataset.id === id);
   }
   function at(t, snap = false) {
-    if (snap && $('snap').checked && project.beats.length)
-      t = project.beats.reduce((v, b) => (Math.abs(b - t) < Math.abs(v - t) ? b : v));
+    if (snap && $('snap').checked) {
+      const targets = [...project.beats, ...accents()];
+      if (targets.length) t = targets.reduce((v, b) => (Math.abs(b - t) < Math.abs(v - t) ? b : v));
+    }
     return Math.max(0, Math.min(Math.floor((project.duration - 0.001) * 1000) / 1000, Number(t.toFixed(3))));
   }
   function move(id, t) {
@@ -653,18 +658,20 @@
     const a = project.analysis,
       c = draft;
     const from = { audio: '按原声节奏估算', visual: '按画面节奏估算', fallback: '节奏不明确，使用默认速度' };
-    $('summary').textContent = `${a.cuts.length} 处切镜 · ${c.events.length} 条音效 · ${bpmLabel(c.bpm)} BPM`;
+    $('summary').textContent = `${a.cuts.length} 处切镜 · ${c.events.length} 条音效 · ${bpmLabel(c.bpm)} BPM` +
+      (accents().length ? ` · ${accents().length} 处配乐卡点` : '');
     const useSource = project.meta.has_audio && c.reference !== false;
     const ref = project.reference_info;
     const tempo = useSource ? a : ref?.visual || a;
     shown('referenceRow', project.meta.has_audio && !!ref);
     $('reference').checked = useSource;
     const label = useSource && ref?.timbre ? ref.timbre.label + '。' : '';
+    const estimate = c.style === 'import' && project.tracks.music?.bpm;
     $('tempoNote').textContent =
-      from[tempo.beat_source] +
-      ' ' +
-      bpmLabel(tempo.bpm) +
-      ' BPM。' +
+      (estimate && c.bpm === estimate
+        ? '智能卡点估算配乐速度'
+        : c.bpm === tempo.bpm ? from[tempo.beat_source] : '当前节拍网格') +
+      ' ' + bpmLabel(c.bpm) + ' BPM。' +
       (c.style === 'import' ? '导入的音乐保持原速。' : label);
     const stems = stem('drums') || stem('vocals');
     for (const b of document.querySelectorAll('[data-mode]')) {
@@ -989,6 +996,9 @@
     $('bpm').value = bpmLabel(draft.bpm);
     $('duck').checked = draft.duck;
     $('duck').disabled = !project.meta.has_audio;
+    $('duckLabel').textContent = project.meta.speech?.length
+      ? '对白期间压低配乐至 25%'
+      : '原声响起时压低配乐';
     $('reduced').checked = draft.reduced;
     controls('levels', { original: '原声', music: '配乐', effects: '音效' }, 1.5);
     controls('motionLevels', { zoom: '底鼓缩放', light: '人声亮度' }, 1);
@@ -1002,6 +1012,9 @@
     $('audioFile').click();
   }
   function renderSlots() {
+    const credit = draft.style === 'import' && project.tracks.music?.credit;
+    shown('scoreCredit', !!credit);
+    $('scoreCreditText').textContent = credit || '';
     for (const [k, [id, label]] of Object.entries(slots)) {
       const item = project.tracks[k],
         name = document.createElement('span');
@@ -1059,6 +1072,7 @@
     draft = clone(s.config);
     active = '';
     if (fresh) {
+      shown('scoreChoice', false);
       bypass = false;
       pressed($('bypass'), false);
       $('bypass').textContent = '对比原片';
@@ -1068,7 +1082,8 @@
       $('length').textContent = time(s.duration);
       $('seek').max = s.duration;
       $('facts').textContent =
-        `${s.meta.width} × ${s.meta.height} · ${s.meta.has_audio ? '含原声' : '静音视频'}`;
+        `${s.meta.width} × ${s.meta.height} · ${s.meta.has_audio ? '含原声' : '静音视频'}` +
+        (s.meta.speech ? ' · 配乐独立可调' : '');
       shown('empty', false);
       shown('editor', true);
       history.replaceState(null, '', '/soundtrack?id=' + s.id);
@@ -1221,7 +1236,20 @@
     const query = new URLSearchParams(location.search);
     await library();
     if (query.has('source')) {
-      loadState(await post('/api/soundtracks/from-export', { source: query.get('source') }), true);
+      const source = query.get('source');
+      const path = '/api/soundtracks/from-export';
+      loadState(await post(path, { source }), true);
+      if (source.startsWith('score-edit/') && (project.tracks.music?.score_source !== source || draft.style !== 'import')) {
+        const [, , , volume, original] = source.split('/');
+        $('scoreNote').textContent = `已恢复上次编辑。换用本次配乐（音量 ${volume}% · ${original === '1' ? '保留原声' : '原声静音'}）会保留音效和字幕，可撤销。`;
+        shown('scoreChoice', true);
+        $('keepScore').onclick = () => shown('scoreChoice', false);
+        $('applyScore').onclick = () => locked(async () => {
+          loadState(await post(path, { source, revision: project.revision }));
+          shown('scoreChoice', false);
+          notice('已换用配乐，音效和字幕未变');
+        }, '正在载入独立配乐…');
+      }
       await library();
     } else if (query.has('material')) {
       const stored = JSON.parse(sessionStorage.getItem('osmanthus-video-scoring-v1') || 'null');

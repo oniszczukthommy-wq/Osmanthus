@@ -92,6 +92,17 @@ textarea::placeholder { color: #879092; }
 .versions button[aria-pressed="true"] { border-color:#8da569; background:#283323; color:var(--accent); }
 .mix-control { margin-top:10px; }
 #align-options { margin-top:12px; }
+.mix-heading,.source-actions { flex-wrap:wrap; }
+#smart-panel summary,#scenes,#smart-panel .text-button,#copy-credit { color:var(--accent); }
+#track-credit { user-select:text; white-space:pre-wrap; overflow-wrap:anywhere; }
+.smart-tools,#accent-list { display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; margin-top:12px; }
+#accent-list:empty { display:none; }
+#fit-length { width:auto; padding:5px 10px; }
+#accent-list span { display:inline-flex; align-items:center; background:#232a23; color:var(--accent); border-radius:8px; border:1px solid #435043; }
+#accent-list button { background:none; border:none; padding:6px 9px; font-variant-numeric:tabular-nums; }
+#accent-list button + button { border-left:1px solid #435043; }
+#accent-list .missed { background:#322921; color:#ffe1ba; border-color:#65472c; }
+#track-source { padding-top:0; margin-bottom:10px; }
 .patch-panel { margin-top:10px; border-top:1px solid var(--line); }
 .patch-controls { margin:10px 0 14px; color:var(--muted); align-items:end; }
 .patch-controls input { background:#0e1112; width:90px; color:#f3f4f4; display:block; border:1px solid #414748; border-radius:7px; padding:5px 8px; margin-top:3px; }

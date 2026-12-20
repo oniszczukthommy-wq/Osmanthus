@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from preview_cache import for_project, lease
+import studio_clips
 
 ROOT = Path(os.environ.get('MUSIC_WORKBENCH_ROOT', str(Path(__file__).resolve().parent))).resolve()
 DATA = ROOT/'data'
@@ -157,9 +158,8 @@ class Project:
         if variant!='original':value['vocal_asset_sha256']=self.vocal_assets[variant]['sha256']
         return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
-    def track_digest(self, name):
-        value={'segments':self.state['tracks'][name]['segments'],
-               'piano_split':name=='other' and 'piano' in self.state['tracks']}
+    def _audio_inputs(self, name):
+        value={'piano_split':name=='other' and 'piano' in self.state['tracks']}
         value['source_sha256']=next(t['sha256'] for t in self.meta['tracks'] if t['id']==name)
         if name=='vocals':
             variant=self.state['tracks'][name].get('voice_variant','original')
@@ -168,6 +168,15 @@ class Project:
             value['piano_source_sha256']=self.piano_hashes[self.piano_level()]
         if name=='other' and 'guitar' in self.state['tracks']:
             value['guitar_source_sha256']=next(t['sha256'] for t in self.meta['tracks'] if t['id']=='guitar')
+        return value
+
+    def track_digest(self, name):
+        settings=self.state['tracks'][name]
+        value=self._audio_inputs(name)
+        value['segments']=settings['segments']
+        if 'clips' in settings:
+            value['clips']=settings['clips']
+            value['inputs']={src:self._audio_inputs(src) for src in {c['source'] for c in settings['clips']}}
         raw = json.dumps(value,sort_keys=True,separators=(',',':')).encode()
         return hashlib.sha256(raw).hexdigest()[:16]
 
@@ -185,13 +194,19 @@ class Project:
                 env[b-fade:b] = g+(right-g)*ramp
         return env
 
-    def render_track(self, name):
+    def _source_audio(self, name):
         source=self.audio[name]
         if name=='vocals':source=self.vocal_source(self.state['tracks'][name].get('voice_variant','original'))
         if name=='piano':source=self.piano_variants[self.piano_level()]
         if name=='other' and 'piano' in self.state['tracks']:
             source=source-self.piano_variants[self.piano_level()]
         if name=='other' and 'guitar' in self.state['tracks']:source=source-self.audio['guitar']
+        return source
+
+    def render_track(self, name):
+        clips=self.state['tracks'][name].get('clips')
+        source=self._source_audio(name) if clips is None else studio_clips.arrange(
+            clips,self._source_audio,self.audio[name].shape)
         return source*self.envelope(name)[:,None]
 
     def vocal_source(self,variant):
@@ -355,12 +370,19 @@ class Project:
                 a,b=meta['range_seconds'];label=f'加入新编钢琴伴奏（{a:g}–{b:g}秒候选）'
                 if meta.get('operation')=='reorchestrate':
                     source=meta['replaces_track_id'];after[name]=deepcopy(before[source])
+                    after[name].pop('clips',None)
                     after[source]['segments'].append({'start_frame':round(a*self.sr),'end_frame':round(b*self.sr),'gain':0.})
                     label=f'{source} {a:g}–{b:g}秒重新编配为木吉他（替换源声部）'
             else:
                 after[name]=deepcopy(after['other'])
                 after[name].pop('removed',None)
+                if any(c['source']=='other' for k,v in before.items() if k!='other' for c in v.get('clips',[])):
+                    raise ValueError('其他声部已有跨轨片段，请先撤销跨轨移动再拆分乐器')
+                if 'clips' in after[name]:
+                    after[name]['clips']=[dict(c,source=name) for c in after[name]['clips'] if c['source']=='other']
                 label='加入'+{'piano':'钢琴','guitar':'吉他'}[name]+'分离候选（存在性待确认）'
+        elif str(command.get('type')).startswith('clip_'):
+            label=studio_clips.edit(after,name,command,self.meta['frames'],self.sr)
         elif command.get('type')=='remove_track':
             if not t.get('removed'):
                 if sum(not x.get('removed') for x in after.values())<=1:raise ValueError('请至少保留一条轨道')

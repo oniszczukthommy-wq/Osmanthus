@@ -137,6 +137,7 @@ def start_service(kind, state):
     if kind == 'score':
         # The independent media worker loads its own local settings.
         env['MUSIC_SCORE_PORT'] = str(SCORE_PORT)
+        env['OSMANTHUS_SCENE_LIBRARY'] = str(MUSIC)
         for key in ('DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY'):
             env.pop(key, None)
     process_options = {'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS} if os.name == 'nt' else {'start_new_session':True}

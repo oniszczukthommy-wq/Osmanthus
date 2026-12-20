@@ -4,6 +4,7 @@ import {createGenerationAutoplay} from './studio-generation-autoplay.js';
 import {startPromptSuggestions} from './prompt-suggestions.js';
 import {creationProgress,candidateProgress,createBrowserDraft} from './studio-creation-request.js';
 import './app.js';
+import {openScenes} from './scene-picker.js';
 import {createCreationRequestRecovery,generationIsBlocked} from './studio-creation-request.js';
 const engine=window.osmanthusEngine,root=document.getElementById('os-mix-28');
 const q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)],$=id=>document.getElementById(id);
@@ -179,7 +180,7 @@ async function prepareProject(id){if(!await engine.settle())throw Error('请等�
 function dialog(name){if(name==='history')renderHistory(engine?.getProject(),true);all('[data-studio-content]').forEach(e=>e.hidden=e.dataset.studioContent!==name);$('studio-dialog-title').textContent={score:'歌词与演唱谱',tools:'声音与音轨',history:'修改记录',export:'导出','song-menu':'歌曲操作',share:'分享歌曲',lyrics:'歌词','lyric-approval':'核对歌词'}[name]||name;$('studio-dialog-status').hidden=true;if(!$('studio-dialog').open)$('studio-dialog').showModal();}
 $('studio-dialog-close').onclick=()=>$('studio-dialog').close();
 function ensureDialogSection(name,id){let el=$(id);if(el)return el;el=document.createElement('section');el.id=id;el.dataset.studioContent=name;el.hidden=true;$('studio-dialog').append(el);return el;}
-function songMore(id){const song=songMetadata(id);if(!song)return;const box=ensureDialogSection('song-menu','studio-song-menu');box.innerHTML=`<div class="studio-menu-song">${songCover(song)}<strong>${esc(song.title)}</strong></div><button data-song-detail="${id}">查看歌曲详情</button><button data-project-open="${id}">在Studio中打开</button><button data-share-project="${id}">分享</button><button data-song-download="${id}">下载音频</button><button data-refine-song="${id}">修歌与短片</button><button data-visualize="${id}">音乐可视化</button><button data-mv-song="${id}">创作MV</button><p class="studio-mv-handoff-hint">如另一页面正在编辑画布，请先保存。</p>${song.project_ready&&!song.upload_name?`<button data-song-score="${id}">导出演唱谱</button>`:''}`;
+function songMore(id){const song=songMetadata(id);if(!song)return;const box=ensureDialogSection('song-menu','studio-song-menu');box.innerHTML=`<div class="studio-menu-song">${songCover(song)}<strong>${esc(song.title)}</strong></div><button data-song-detail="${id}">查看歌曲详情</button><button data-project-open="${id}">在Studio中打开</button><button data-song-remix="${id}">${hasPreset(song)?'制作同款':'选相近风格'}</button><button data-share-project="${id}">分享</button><button data-song-download="${id}">下载音频</button><button data-refine-song="${id}">修歌与短片</button><button data-visualize="${id}">音乐可视化</button><button data-mv-song="${id}">创作MV</button><p class="studio-mv-handoff-hint">如另一页面正在编辑画布，请先保存。</p>${song.project_ready&&!song.upload_name?`<button data-song-score="${id}">导出演唱谱</button>`:''}`;
  if(song.upload_name){
   const source=document.createElement('a');
   source.href='/api/stem-split/jobs/'+id+'/source';
@@ -190,7 +191,7 @@ function songMore(id){const song=songMetadata(id);if(!song)return;const box=ensu
  }
  dialog('song-menu');}
 function ensureDetails(){if(q('[data-studio-detail]'))return;const main=document.createElement('main');main.dataset.studioDetail='';main.className='studio-song-detail';main.hidden=true;main.innerHTML='<div class="studio-detail-body"></div>';root.append(main);for(const [id,title] of [['studio-song-drawer','歌曲详情'],['studio-queue-drawer','播放队列']]){const aside=document.createElement('aside');aside.id=id;aside.className='studio-drawer '+(id.includes('queue')?'studio-queue-drawer':'studio-detail-drawer');aside.hidden=true;aside.innerHTML=`<header><h2>${title}</h2><button class="studio-drawer-close" data-close-drawers aria-label="关闭${title}"><i data-lucide="x"></i></button></header><div class="studio-drawer-body"></div>`;root.append(aside);}}
-function detailMarkup(song,compact=false){return`<div class="studio-detail-art" data-record-song="${song.id}"><span class="studio-detail-vinyl">${songCover(song)}</span></div><div class="studio-detail-copy"><p class="studio-detail-eyebrow">Osmanthus</p><h1>${esc(song.title)}</h1><p class="studio-detail-style">${esc(song.style||'中文歌曲')}</p><div class="studio-detail-actions"><button type="button" class="rs-primary" data-detail-play data-song-play="${song.id}" aria-label="播放" title="播放" aria-pressed="false"><i data-lucide="play"></i></button><button type="button" data-project-open="${song.id}" aria-label="在 Studio 中打开" title="在 Studio 中打开"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-share-project="${song.id}" aria-label="分享" title="分享"><i data-lucide="share-2"></i></button><button type="button" data-refine-song="${song.id}" aria-label="修歌与短片" title="修歌与短片"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-visualize="${song.id}" title="音乐可视化" aria-label="音乐可视化"><i data-lucide="audio-lines"></i></button><button type="button" data-mv-song="${song.id}" aria-label="创作 MV" title="创作 MV"><i data-lucide="clapperboard"></i></button><button type="button" data-song-more="${song.id}" aria-label="更多操作" title="更多操作"><i data-lucide="ellipsis"></i></button></div><p class="studio-mv-handoff-hint">创作 MV 前，如另一页面正在编辑画布，请先保存。</p><div class="studio-detail-lyric-heading"><h2>歌词</h2>${song.instrumental||song.upload_name?'':'<button type="button" data-lyrics-follow aria-pressed="true">跟随播放</button>'}</div><div class="studio-detail-lyrics" data-lyrics-song="${song.id}" tabindex="0" aria-label="${esc(song.title)}歌词">${song.instrumental?'<p>纯音乐 · 不含演唱与歌词</p>':song.lyrics?song.lyrics.split('\n').map(t=>t.trim()).filter(t=>t&&!t.startsWith('[')).map((t,i)=>`<p data-lyric-index="${i}">${esc(t)}</p>`).join(''):'<p>这首歌曲暂无歌词。</p>'}</div></div>`;}
+function detailMarkup(song,compact=false){return`<div class="studio-detail-art" data-record-song="${song.id}"><span class="studio-detail-vinyl">${songCover(song)}</span></div><div class="studio-detail-copy"><p class="studio-detail-eyebrow">Osmanthus</p><h1>${esc(song.title)}</h1><p class="studio-detail-style">${esc(song.style||'中文歌曲')}</p><div class="studio-detail-actions"><button type="button" class="rs-primary" data-detail-play data-song-play="${song.id}" aria-label="播放" title="播放" aria-pressed="false"><i data-lucide="play"></i></button><button type="button" data-project-open="${song.id}" aria-label="在 Studio 中打开" title="在 Studio 中打开"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-song-remix="${song.id}" aria-label="${hasPreset(song)?'制作同款':'选相近风格'}" title="${hasPreset(song)?'制作同款':'选相近风格'}"><i data-lucide="copy-plus"></i></button><button type="button" data-share-project="${song.id}" aria-label="分享" title="分享"><i data-lucide="share-2"></i></button><button type="button" data-refine-song="${song.id}" aria-label="修歌与短片" title="修歌与短片"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-visualize="${song.id}" title="音乐可视化" aria-label="音乐可视化"><i data-lucide="audio-lines"></i></button><button type="button" data-mv-song="${song.id}" aria-label="创作 MV" title="创作 MV"><i data-lucide="clapperboard"></i></button><button type="button" data-song-more="${song.id}" aria-label="更多操作" title="更多操作"><i data-lucide="ellipsis"></i></button></div><p class="studio-mv-handoff-hint">创作 MV 前，如另一页面正在编辑画布，请先保存。</p><div class="studio-detail-lyric-heading"><h2>歌词</h2>${song.instrumental||song.upload_name?'':'<button type="button" data-lyrics-follow aria-pressed="true">跟随播放</button>'}</div><div class="studio-detail-lyrics" data-lyrics-song="${song.id}" tabindex="0" aria-label="${esc(song.title)}歌词">${song.instrumental?'<p>纯音乐 · 不含演唱与歌词</p>':song.lyrics?song.lyrics.split('\n').map(t=>t.trim()).filter(t=>t&&!t.startsWith('[')).map((t,i)=>`<p data-lyric-index="${i}">${esc(t)}</p>`).join(''):'<p>这首歌曲暂无歌词。</p>'}</div></div>`;}
 let detailKey='';function renderDetail(force=true){const song=songMetadata(detailId);if(!song)return;const key=JSON.stringify([song.id,song.title,song.cover_url,song.lyrics,song.instrumental]);if(!force&&key===detailKey)return;detailKey=key;const full=q('.studio-detail-body');if(full)full.innerHTML=detailMarkup(song);const drawer=$('studio-song-drawer');if(drawer&&!drawer.hidden)drawer.querySelector('.studio-drawer-body').innerHTML=detailMarkup(song,true);applyPlaybackState(player?.state);icons();}
 function openDetails(id,{drawer=false}={}){ensureDetails();detailId=id;if(drawer){const wasOpen=!$('studio-song-drawer').hidden;closeDrawers();if(wasOpen)return;$('studio-song-drawer').hidden=false;root.classList.add('has-detail-drawer');q('#studio-player [data-player="details-toggle"]')?.setAttribute('aria-expanded','true');}else navigate('detail');renderDetail();}
 function openQueue(){ensureDetails();const box=$('studio-queue-drawer'),wasOpen=!box.hidden;closeDrawers();if(wasOpen)return;box.hidden=false;root.classList.add('has-queue-drawer');q('#studio-player [data-player="queue"]')?.setAttribute('aria-expanded','true');const current=player.state.id;box.querySelector('.studio-drawer-body').innerHTML=library.filter(s=>!queueOmitted.has(s.id)||s.id===current).map(s=>`<div class="studio-queue-row ${s.id===current?'is-current':''}"><button data-song-play="${s.id}" aria-label="播放${esc(s.title)}">${songCover(s)}</button><button data-song-detail="${s.id}">${esc(s.title)}</button><time>${clock(s.duration)}</time>${s.id!==current?`<button data-queue-remove="${s.id}" aria-label="从队列移除${esc(s.title)}"><i data-lucide="x"></i></button>`:''}</div>`).join('')||'<p>暂无歌曲</p>';icons();}
@@ -477,4 +478,48 @@ root.addEventListener('osmanthus:playback',event=>{if(event.detail?.playing&&!st
 const librarySort=document.createElement('select');librarySort.setAttribute('aria-label','作品排序');librarySort.innerHTML='<option value="new">最新</option><option value="old">最早</option><option value="favorite">已喜欢</option>';q('.tl-toolbar').append(librarySort);librarySort.onchange=()=>{sort=librarySort.value;lastLibrary='';renderLibrary();};
 const {initializeInspiration}=await import('./studio-inspiration.js');initializeInspiration({root,api,onIdea:idea=>{$('studio-simple-prompt').value=idea;saveFormDraft();updateGenerateButton();}});
 const {initializeSpeech}=await import('./studio-speech.js');initializeSpeech(window.osmanthusStudio);
+function reuseSong(item){
+ const style=$('studio-custom-style'),voice=$('studio-custom-voice');
+ const previous={style:style.value,voice:voice.value,instrumental,mode};
+ function fill(data){
+  setMode('advanced');setInstrumental(!!data.instrumental);
+  style.value=String(data.style||'').slice(0,style.maxLength);
+  voice.value=String(data.voice??previous.voice).slice(0,voice.maxLength);
+  style.dispatchEvent(new Event('input',{bubbles:true}));
+  if(data.mode==='simple')setMode('simple');
+  saveFormDraft();updateGenerateButton();
+ }
+ showCreate();fill(item);
+ // A previous track must not be sent on the strength of an earlier approval.
+ const consent=q('.reference-track input[type=checkbox]');
+ if(consent)consent.checked=false;
+ formDraftNotice('已套用《'+item.title+'》的风格。'+(instrumental?'可以继续调整配器。':'写下自己的歌词就能创作。'));
+ const undo=document.createElement('button');undo.type='button';undo.textContent='恢复上次设置';
+ undo.onclick=()=>{fill(previous);formDraftNotice('已恢复之前的创作设置。')};
+ draftNotices[0].append(' ',undo);style.focus();
+}
+function hasPreset(song){
+ return !!song?.style?.trim()&&!song.upload_name&&!song.local_upload&&song.style!=='本地分轨';
+}
+function browseScenes(){
+ openScenes({onPlay:()=>{player?.pause();pauseStylePreview();generationAutoplay.cancel()},
+  create:(t,scene)=>reuseSong({title:t.title,style:'适合'+scene+'视频，'+t.hint+'。'+t.style.prompt,instrumental:true})});
+}
+const scenes=document.createElement('button');
+scenes.type='button';scenes.title='场景曲库';scenes.setAttribute('aria-label',scenes.title);
+scenes.innerHTML='<i data-lucide="headphones"></i><span>场景曲库</span>';
+scenes.onclick=browseScenes;
+q('[data-studio-nav="library"]').after(scenes);
+root.addEventListener('click',event=>{
+ const button=event.target.closest('[data-song-remix]');if(!button)return;
+ const song=songMetadata(button.dataset.songRemix);
+ if(!song)return status('找不到原作品，请重新选择。',true);
+ if(hasPreset(song))reuseSong(song);
+ else{
+  home();
+  styleLibrary?.querySelector('[data-style-filter="全部"]')?.click();
+  styleLibrary?.scrollIntoView({block:'start'});
+  status('这首歌没有保存创作参数，请先试听并选用相近风格。',false);
+ }
+});
 ensureDetails();home();$('studio-write-lyrics').hidden=true;$('studio-write-lyrics').closest('.studio-lyric-helper').hidden=true;if($('studio-lyric-instruction'))$('studio-lyric-instruction').hidden=true;renderPendingCreation();await refresh();const entry=new URLSearchParams(location.search);if(entry.get('view')==='studio'&&songMetadata(entry.get('song'))?.project_ready)await guarded(()=>openProject(entry.get('song')));else if(entry.get('view')==='library')home(true);else if(entry.get('view')==='stems')navigate('stems');else if(entry.get('view')==='create'){showCreate();if(!restoredForm){if(entry.has('idea'))$('studio-simple-prompt').value=(entry.get('idea')||'').slice(0,2000);if(entry.get('voice'))$('studio-custom-voice').value=entry.get('voice').slice(0,240);if(entry.has('idea')||entry.has('voice'))saveFormDraft();}else if(entry.has('idea')||entry.has('voice'))formDraftNotice('已恢复本机草稿，链接中的新内容未自动覆盖。');updateGenerateButton();}else if(entry.get('view')==='detail'&&songMetadata(entry.get('song')))openDetails(entry.get('song'));if(creationRecovery.state.pending)await guarded(()=>creationRecovery.inspect());renderEditor(true);icons();setInterval(()=>void refresh(),4000);setInterval(()=>{if(generationAutoplay?.state?.stage==='armed')void refresh();},1500);setInterval(()=>renderEditor(),250);window.addEventListener('resize',()=>renderEditor(true));

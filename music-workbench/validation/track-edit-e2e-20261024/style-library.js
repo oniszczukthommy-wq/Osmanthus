@@ -57,7 +57,7 @@ export function applyStylePreset(text, selected) {
 }
 
 // Each excerpt keeps its original credit and licence alongside the player.
-const PREVIEW_CREDITS = {
+export const PREVIEW_CREDITS = {
   "chinese-pop": {
     "title": "心跳的声音",
     "artist": "Adeline Yeo (HP)",

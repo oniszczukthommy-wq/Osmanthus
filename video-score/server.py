@@ -19,8 +19,11 @@ import studio_score
 import scene_brief
 import scene_vision
 import mixing
+import smart_cut
 
 ROOT = Path(__file__).resolve().parent
+WORKBENCH = Path(os.environ.get('OSMANTHUS_SCENE_LIBRARY',
+    ROOT.parent/'music-workbench'/'validation'/'track-edit-e2e-20261024')).resolve()
 MEDIA = ROOT / 'media'
 LIMIT = 80 * 1024 * 1024
 PORT = int(os.environ.get('MUSIC_SCORE_PORT', '8626'))
@@ -82,7 +85,7 @@ def enrich(folder, video):
     return result
 
 
-def analyze(source, digest, image_seconds=12):
+def analyze(source, digest, image_seconds=12, *, excerpt=None):
     with source.open('rb') as handle:
         header = handle.read(12)
     image = header.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n')) or header[8:] == b'WEBP'
@@ -100,7 +103,7 @@ def analyze(source, digest, image_seconds=12):
             raise ValueError('需要含画面的视频。')
         if image and m['format']['format_name'] not in ('jpeg_pipe','png_pipe','webp_pipe'):
             raise ValueError('请选择 JPG、PNG 或 WebP 静态图片。')
-        dur = image_seconds if image else seconds(m,v)
+        dur = excerpt["duration"] if excerpt else image_seconds if image else seconds(m,v)
         if not 4 <= dur <= 60.001:
             raise ValueError('请选择 4 至 60 秒的视频。')
         if max(v['width'],v['height']) > 8192 or v['width']*v['height'] > 35000000:
@@ -119,7 +122,10 @@ def analyze(source, digest, image_seconds=12):
             ffmpeg(*ALLOWED_INPUT,'-i',source,'-map',f"0:{v['index']}",'-map','0:a:0?', '-t', dur, '-vf',vf,'-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-crf','19','-c:a','aac','-ac','2','-ar','48000','-movflags','+faststart',out)
             norm = info(out)
             dur = round(seconds(norm,stream(norm,'video')),3)
-            result = enrich(temp,dict(id=digest,duration=dur,image=image,video=f'/media/{digest}/video.mp4',hasOriginal=bool(stream(norm,'audio'))))
+            video = dict(id=digest,duration=dur,image=image,video=f'/media/{digest}/video.mp4',hasOriginal=bool(stream(norm,'audio')))
+            if excerpt:
+                video.update(parent=excerpt["id"],image=excerpt["image"])
+            result = enrich(temp, video)
             temp.rename(folder)
             return result
         finally:
@@ -151,13 +157,24 @@ def import_track(ident, source):
     if length < dur-0.1:
         note = f'配乐比视频短 {dur-length:.1f} 秒，末尾已补静音。'
     filters += ['apad',f'atrim=duration={dur}']
-    ffmpeg(*ALLOWED_INPUT,'-i',source,'-map',f"0:{a['index']}",'-vn','-af',','.join(filters),'-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',folder/name)
+    extra = []
+    if length > dur+0.1:
+        # Non-public source copy for phrase-aware edits. Don't archive uploaded video.
+        extra = ['-map',f"0:{a['index']}",'-vn','-ar','48000','-t',smart_cut.MAX_SOURCE,
+                 '-c:a','aac','-b:a','192k','-ac','2',folder/('source-'+name)]
+        note += f' 智能卡点可使用原音乐前 {smart_cut.MAX_SOURCE} 秒。' if length > smart_cut.MAX_SOURCE else ' 智能卡点可利用原曲尾段。'
+    ffmpeg(*ALLOWED_INPUT,'-i',source,'-map',f"0:{a['index']}",'-vn','-af',','.join(filters),'-c:a','aac','-b:a','192k','-ac','2','-movflags','+faststart',folder/name,*extra)
     return dict(id=ident,audio=f'/media/{ident}/{name}',providerLabel='导入的音轨',hasVideo=bool(stream(metadata,'video')),note=note)
 
 
-def save_version(result):
+def save_version(result, base=None):
     folder, video = current(result['id'])
     track = mixing.track_path(folder, result['audio'])
+    if base:
+        original = studio_score._read(base.with_suffix('.json'))
+        for key in ('hasVideo','credit','title'):
+            if key in original:
+                result[key] = original[key]
     if video.get('speech'):
         result['ducked'] = mixing.duck(ffmpeg, folder, video, track)
     studio_score._write(track.with_suffix('.json'), result)
@@ -174,6 +191,23 @@ def versions(video):
     if history:
         return {**video,'versions':history,'latestScore':history[0]}
     return video
+
+
+def smart_version(params):
+    folder, video = current(params.get('id'))
+    track = mixing.track_path(folder,params.get('audio'))
+    duration, marks = smart_cut.options(video, params)
+    target = folder
+    clip = None
+    if duration < video['duration']:
+        ident = hashlib.sha256(f"{folder.name}-trim-{int(duration)}".encode()).hexdigest()[:32]
+        clip = analyze(folder/'video.mp4',ident,
+                       excerpt=dict(id=folder.name, duration=duration, image=video.get('image',False)))
+        target = MEDIA/ident
+    result = smart_cut.render(ffmpeg,target,track,duration,marks)
+    result['smart']['source'] = params['audio']
+    save_version(result,track)
+    return dict(score=result, clip=versions(clip) if clip else None)
 
 
 def export(params):
@@ -228,7 +262,7 @@ class Studio(BaseHTTPRequestHandler):
             size = int(self.headers.get('Content-Length','0'))
             if not 0 < size <= LIMIT:
                 return self.json({'error':'素材不能为空，单个文件最大 80 MB。'},413)
-            if path.path in ('/api/export','/api/ark/score','/api/align'):
+            if path.path in ('/api/export','/api/ark/score','/api/align','/api/smart-cut'):
                 if size > 16384:
                     raise ValueError('请求内容过长。')
                 if self.headers.get_content_type() != 'application/json':
@@ -238,11 +272,14 @@ class Studio(BaseHTTPRequestHandler):
                     raise ValueError('无效的导出设置。')
                 if path.path == '/api/ark/score':
                     result = studio_score.generate(params,current=current,import_track=import_track,ffmpeg=ffmpeg)
-                    return self.json(save_version(result))
+                    base = mixing.track_path(current(result['id'])[0],params['audio']) if result.get('partial') else None
+                    return self.json(save_version(result,base))
+                if path.path == '/api/smart-cut':
+                    return self.json(smart_version(params))
                 if path.path == '/api/align':
                     folder,meta = current(params.get('id'))
                     base = mixing.track_path(folder,params.get('audio'))
-                    return self.json(save_version(mixing.edit(ffmpeg,folder,meta,base,mark=params.get('mark'))))
+                    return self.json(save_version(mixing.edit(ffmpeg,folder,meta,base,mark=params.get('mark')),base))
                 return self.json(export(params))
             if path.path not in ('/api/video','/api/audio','/api/replace'):
                 return self.json({'error':'接口不存在。'},404)
@@ -263,11 +300,15 @@ class Studio(BaseHTTPRequestHandler):
                 folder,meta = current(query.get('id'))
                 base = mixing.track_path(folder,query.get('audio'))
                 span = mixing.interval(meta,dict(start=float(query.get('start',-1)),end=float(query.get('end',-1))))
-                result = save_version(mixing.edit(ffmpeg,folder,meta,base,patch=temp,span=span,extra=ALLOWED_INPUT))
+                result = save_version(mixing.edit(ffmpeg,folder,meta,base,patch=temp,span=span,extra=ALLOWED_INPUT),base)
             else:
                 result = import_track(query.get('id'),temp)
                 if query.get('example')=='1':
                     result['providerLabel'] = 'Seed Audio 1.5 官方样音'
+                elif query.get('title') and query.get('credit'):
+                    result['title'] = query['title'][:120]
+                    result['credit'] = query['credit'][:1000]
+                    result['providerLabel'] = '场景曲库 · ' + result['title']
                 save_version(result)
             self.json(result)
         except ark_score.ArkError as e:
@@ -300,9 +341,17 @@ class Studio(BaseHTTPRequestHandler):
                 return self.json({'error':'无法重新分析这段视频，请重试上传。'},500)
         if path in ('/','/index.html','/app.js','/styles.css','/sample.mp4','/station.mp4','/example-score.wav'):
             file = ROOT / (path.lstrip('/') or 'index.html')
+        elif path in ('/scene-picker.js','/scene-picker.css','/style-library.js'):
+            file = WORKBENCH/path[1:]
+        elif re.fullmatch(r'/assets/style-covers/[a-z0-9-]+\.webp',path):
+            file = WORKBENCH/path[1:]
+        elif re.fullmatch(r'/style-previews/[a-z0-9-]+\.mp3',path):
+            file = WORKBENCH/'assets'/path[1:]
         elif re.fullmatch(r'/media/'+VIDEO_ID+r'/(?:video\.mp4|(?:duck-)?'+AUDIO_FILE+r'|mix-[0-9a-f]{32}\.mp4|scene-\d+-\d{2}\.jpg)',path):
             file = MEDIA / path.removeprefix('/media/')
         else:
+            return self.send_error(404)
+        if file.is_relative_to(WORKBENCH) and not file.resolve().is_relative_to(WORKBENCH.resolve()):
             return self.send_error(404)
         if not file.is_file():
             return self.send_error(404)

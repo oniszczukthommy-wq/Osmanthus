@@ -182,6 +182,47 @@ def compact_key(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def score_media():
+    base = Path(os.environ.get('OSMANTHUS_SCORE_DIR', Path(__file__).resolve().parents[3] / 'video-score'))
+    return (base / 'media').resolve()
+
+
+def load_score_track(folder, state, config, source, video_dir):
+    """Import a dry scoring take, retaining edits on the other lanes."""
+    import p2_inputs
+
+    _, _, take, volume, original, duck = source.split('/')
+    item = next((a for a in state['assets'].values() if a.get('score_source') == source), None)
+    if item is None:
+        audio = media_file(video_dir, 'track-' + take + '.m4a', ('.m4a',))
+        if audio.parent != video_dir or not 0 < audio.stat().st_size <= MAX_BYTES:
+            raise ValueError('找不到当前视频的配乐版本，请重新选择')
+        samples = p2_inputs.decode(audio, 0, state['duration'])
+        item = dict(id=uid(), label='视频配乐 · ' + take[:6], duration=state['duration'], start=0, score_source=source)
+        if audio.with_suffix('.json').is_file():
+            record = media_file(video_dir, 'track-' + take + '.json', ('.json',))
+            version = json.loads(record.read_text('utf-8'))
+            if version.get('title'):
+                item['label'] = str(version['title'])[:100]
+            if version.get('credit'):
+                item['credit'] = str(version['credit'])[:1000]
+            smart = version.get('smart', {})
+            if smart.get('aligned'):
+                item['accents'] = [number(t) for t in smart['aligned'][:8] if 0 <= t < state['duration']]
+            if smart.get('bpm') and 30 <= smart['bpm'] <= 240:
+                item['bpm'] = number(smart['bpm'])
+        write_wave(folder / 'assets' / (item['id'] + '.wav'), samples)
+        state['assets'][item['id']] = item
+    state['tracks'] = {k: v for k, v in state['tracks'].items() if not v.get('linked')}
+    state['tracks']['music'] = item
+    if config['mode'] == 'stems' and len(state['tracks']) == 1:
+        config['mode'] = 'off'
+    keep = bool(int(original)) and state['meta']['has_audio']
+    config.update(style='import', music=int(volume) / 100, original=float(keep), duck=keep and duck == '1')
+    if item.get('bpm'):
+        config['bpm'] = item['bpm']
+
+
 class Soundtracks:
     def __init__(self, root, store, port):
         self.root = Path(root) / '.local' / 'soundtracks'
@@ -224,10 +265,31 @@ class Soundtracks:
                 continue
         return sorted(songs, key=lambda s: -s['updated'])
 
-    def open_export(self, source):
-        """Only accept finished renders from the two local editors."""
+    def open_score(self, source, revision):
+        """One editable project per scored clip. Changing take requires explicit adoption."""
+        _, video, *_ = source.split('/')
+        key = str(uuid.uuid5(uuid.NAMESPACE_URL, 'osmanthus:score-edit/' + video))
+        directory = score_media() / video
+        folder = self.folder(key)
+        if (folder / 'project.json').is_file():
+            if revision is None:
+                return self.read(key)
+            state = self.check(key, {'revision': revision})
+            self.checkpoint(state)
+            config = state['config'].copy()
+            load_score_track(folder, state, config, source, directory)
+            return self._preview(folder, state, config)
+        video_file = media_file(directory, 'video.mp4', MOVIES)
+        if video_file.parent != directory or not 0 < video_file.stat().st_size <= MAX_BYTES:
+            raise ValueError('分轨编辑支持最大 80 MB 的本机视频')
+        return self.open({'id': key, 'name': '视频配乐 · ' + video[:6]}, finished=video_file, score=source)
+
+    def open_export(self, source, revision=None):
+        """Read registered score inputs or legacy finished renders from the local editors."""
         if not isinstance(source, str):
             raise ValueError('请选择桂花导出的成片')
+        if re.fullmatch(r'score-edit/[a-f0-9]{32}/[a-f0-9]{32}/(?:100|[1-9]?[0-9])/[01]/[01]', source):
+            return self.open_score(source, revision)
         if re.fullmatch(r'visualizer/[a-f0-9]{32}', source):
             from visualizer.server import EXPORTS
             key = source.split('/')[1]
@@ -235,8 +297,7 @@ class Soundtracks:
             title = '音乐可视化'
         elif re.fullmatch(r'score/[a-f0-9]{32}/[a-f0-9]{32}', source):
             _, video, key = source.split('/')
-            base = Path(os.environ.get('OSMANTHUS_SCORE_DIR', Path(__file__).resolve().parents[3] / 'video-score'))
-            media = (base / 'media').resolve()
+            media = score_media()
             file = media_file(media / video, 'mix-' + key + '.mp4', MOVIES)
             if file.parent != media / video:
                 raise ValueError('无效的配乐成片')
@@ -249,7 +310,7 @@ class Soundtracks:
         identity = str(uuid.uuid5(uuid.NAMESPACE_URL, 'osmanthus:' + source))
         return self.open({'id': identity, 'name': title + ' · ' + key[:6]}, finished=file)
 
-    def open(self, material, *, finished=None):
+    def open(self, material, *, finished=None, score=None):
         import p2_foley
         import p2_video
 
@@ -300,7 +361,7 @@ class Soundtracks:
                 reduced=False,
             )
             if finished is not None:
-                # A finished video already contains the chosen song and mix.
+                # Do not add unrequested background music or suggested effects.
                 config.update(style='none', events=[], duck=False, reference=False)
             s = dict(
                 id=key,
@@ -324,6 +385,15 @@ class Soundtracks:
                 write_wave(stage / 'assets' / (kind + '.wav'), p2_foley.effect(kind, SR), 'PCM_16')
             (stage / 'exports').mkdir()
             (stage / 'previews').mkdir()
+            if score:
+                info = json.loads(media_file(source.parent, 'info.json', ('.json',)).read_text('utf-8'))
+                speech = info.get('speech') or []
+                if not isinstance(speech, list) or len(speech) > 256 or any(
+                    not 0 <= number(a) < number(b) <= 60 for a, b in speech
+                ):
+                    raise ValueError('视频对白时间无效，请重新分析原片')
+                meta['speech'] = speech
+                load_score_track(stage, s, config, score, source.parent)
             self._preview(stage, s, config)
             stage.rename(folder)
             return s
@@ -445,8 +515,19 @@ class Soundtracks:
         import p2_mix
 
         original, music, events, beats = self._prepare(folder, s, c)
+        speech = s['meta'].get('speech')
+        if speech and c['duck'] and c['original'] and music is not None:
+            # Match the scoring desk's 80 ms attack and 300 ms release. Apply
+            # once to the dry track so the user can still switch ducking off.
+            gain = np.ones(len(music), dtype='float32')
+            for start, end in speech:
+                a, b = round(start * SR), round(end * SR)
+                i, j = max(0, a - 3840), min(len(gain), b + 14400)
+                level = np.interp(np.arange(i, j), [a - 3840, a, b, b + 14400], [1, .25, .25, 1])
+                gain[i:j] = np.minimum(gain[i:j], level)
+            music *= gain[:, None]
         result = p2_mix.mix(
-            original, music, events, SR, s['duration'], c['original'], c['music'], c['effects'], c['duck']
+            original, music, events, SR, s['duration'], c['original'], c['music'], c['effects'], c['duck'] and not speech
         )
         return result, beats
 
@@ -596,6 +677,9 @@ class Soundtracks:
             ) as z:
                 for k in NAMES:
                     z.write(stage / (k + '.wav'), NAMES[k] + '.wav')
+                music = s['tracks'].get('music', {})
+                if s['config']['style'] == 'import' and music.get('credit'):
+                    z.writestr('配乐署名.txt', music['credit'].encode('utf-8'))
                 if captions.get('rows'):
                     for ext, content in score_captions.sidecars(captions['rows']).items():
                         z.writestr('字幕.' + ext, content)
@@ -612,7 +696,7 @@ class Soundtracks:
                     frame_rate=30,
                     beats=s['beats'],
                     settings=s['config'],
-                    inputs=s['tracks'],
+                    inputs={k: {a: b for a, b in v.items() if a != 'score_source'} for k, v in s['tracks'].items()},
                     motion=s['controls'],
                 )
                 z.writestr('时间轴.json', json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -727,7 +811,7 @@ def handle(h, store, path, post=False):
                 if parts == ['open']:
                     state = store.open(body['material'])
                 elif parts == ['from-export']:
-                    state = store.open_export(body.get('source'))
+                    state = store.open_export(body.get('source'), body.get('revision'))
                 elif len(parts) == 2:
                     key = value_id(parts[0])
                     if parts[1] == 'export':
@@ -748,7 +832,7 @@ def handle(h, store, path, post=False):
             return h.json(200, store.public(state))
         finally:
             SLOT.release()
-    except (BrokenPipeError, ConnectionResetError):
+    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
         h.close_connection = True
     except (TypeError, KeyError, IndexError, json.JSONDecodeError, OverflowError, UnicodeError):
         return h.json(400, {'error': '配乐参数不完整，请检查输入'})

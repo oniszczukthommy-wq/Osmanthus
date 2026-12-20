@@ -641,7 +641,7 @@ class Handler(VisualizerHandler):
         if match:
             try:return self.serve(style_preview_file(ROOT,match[1]))
             except ValueError:return self.json(404,{'error':'文件不存在'})
-        if path in ('/studio.js','/studio.css','/studio-design.css','/studio-icons.js','/studio-speech.js','/studio-player.js','/studio-idea.js','/studio-inspiration.js','/studio-generation-autoplay.js','/studio-create.js','/studio-creation-request.js','/prompt-suggestions.js','/stem-split.js','/stem-split.css','/style-library.js','/style-library.css'):
+        if path in ('/studio.js','/studio-clips.js','/studio-clips.css','/scene-picker.js','/scene-picker.css','/studio.css','/studio-design.css','/studio-icons.js','/studio-speech.js','/studio-player.js','/studio-idea.js','/studio-inspiration.js','/studio-generation-autoplay.js','/studio-create.js','/studio-creation-request.js','/prompt-suggestions.js','/stem-split.js','/stem-split.css','/style-library.js','/style-library.css'):
             return self.serve(ROOT/path[1:])
         if path in ('/','/app.js','/seek-control.js','/score.js','/vocals.js','/svc.js','/voice-library.js','/lyrics.js','/generation.js','/generation.css','/style.css','/interactions.css','/sections.js','/candidate_review.js'):
             return self.serve(ROOT/('index.html' if path=='/' else path[1:]))
