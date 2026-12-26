@@ -75,6 +75,7 @@ def build():
 <section data-studio-content="song-menu" hidden><div id="studio-song-menu"></div></section>
 </dialog><div hidden><div data-create-resume-wrap hidden><button type="button" data-create-resume><span data-create-resume-label></span></button></div><div data-create-draft-empty></div><div data-create-home></div><section id="studio-drafts" aria-label="历史歌词草稿"></section>{unused}<audio id="generation-audio" preload="none"></audio></div>
 <div id="studio-global-status" role="status" aria-live="polite" hidden></div></div>
+<link rel="stylesheet" href="/guihua-assistant.css"><script defer src="/guihua-assistant.js"></script>
 <script>window.osmanthusIntegrated=true;</script><script type="module" src="/studio.js"></script></body></html>'''
     (ROOT/'studio.html').write_text(shell)
     (ROOT/'studio-source.json').write_text(json.dumps({'engine_source':str(ROOT/'index.html'),'engine_sha256':hashlib.sha256((ROOT/'index.html').read_bytes()).hexdigest(),'design_reference':'Measured Suno workflow, 2026-10-28; original Osmanthus implementation and real engine integration.','reference_manifest':str(ROOT.parent.parent/'research/suno-rea-replay-20261028/source-manifest.json'),'scripts':'Only real backend integration; no borrowed application scripts.'},ensure_ascii=False,indent=2))

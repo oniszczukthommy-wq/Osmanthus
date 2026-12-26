@@ -618,6 +618,14 @@ class Handler(VisualizerHandler):
             job=WORKFLOW.jobs.get(match[1])
             if not job:return self.json(404,{'error':'找不到该任务'})
             return STREAM.Handler.send_stream(self,job,kind='preview_complete') if match[2]=='preview-complete' else STREAM.Handler.send_stream(self,job) if match[2]=='stream' else STREAM.Handler.send_complete(self,job)
+        if path in ('/guihua-assistant.js','/guihua-assistant.css'):
+            # The portable launcher starts at the install root, then changes cwd to this editor.
+            install = Path(__file__).resolve().parents[3]
+            configured = os.environ.get('OSMANTHUS_MV_DIR')
+            mv = install / (configured or 'mv-studio')
+            if not configured and not mv.is_dir():
+                mv = install / 'ai video' / 'mv-studio'
+            return self.serve(mv.resolve() / 'public' / path[1:])
         if path in ('/','/studio','/studio/'):
             return self.serve(ROOT/'studio.html')
         if path in ('/video-scoring','/video-scoring/'):

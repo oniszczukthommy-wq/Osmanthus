@@ -280,6 +280,8 @@ function render(){
   updateSelection();renderRuler();setBusy(busy);
 }
 function originalKey(value){return value?value.id+'|'+value.original_audio_url:null;}
+// The editor reuses one textarea. Keep unsent edits in this tab, keyed by song.
+const promptDrafts=new Map();
 function hasProjectAudio(){return !!project&&!!original&&originalProjectKey===originalKey(project)&&project.tracks.every(t=>buffers.get(t.id)?.key===t.audio_key);}
 async function prepareAudio(){
   if(hasProjectAudio())return project;
@@ -303,6 +305,10 @@ async function accept(next){const old=project,serial=++audioAcceptSerial;
   if(serial!==audioAcceptSerial)throw Error('歌曲音频载入已被新的工程替换，请重试。');
   for(const [id,item] of loaded)buffers.set(id,item);project=next;original=decodedOriginal;originalProjectKey=originalKey(next);
   if(old?.id!==next.id){stop(true);selected='bass';mode='mix';$('listen-mode').value=mode;$('messages').replaceChildren();
+    const prompt=$('prompt');
+    if(old?.id&&!old.empty&&prompt.value)promptDrafts.set(old.id,prompt.value);
+    prompt.value=promptDrafts.get(next.id)??'';
+    promptDrafts.delete(next.id);
     arrangementJob=null;arrangementProject=null;arrangementError='';candidateId=null;
     $('start').value=next.duration>45?30:0;$('end').value=Math.min(45,next.duration);}
   for(const id of buffers.keys())if(!next.tracks.some(t=>t.id===id))buffers.delete(id);
@@ -381,9 +387,9 @@ $('stop').onclick=()=>stop(true);$('play-selection').onclick=async()=>{try{if(!(
 const editorSeek=initializeSeekControl({input:$('seek'),getProject:()=>project,getTime:liveTime,getEnd:()=>playUntil,isPlaying:()=>playing,canSeek:()=>!busy&&hasProjectAudio(),pause:()=>stop(),setTime:at=>{position=at;},resume:play,onError:e=>notice(e.message,true),onSeek:at=>window.dispatchEvent(new CustomEvent('osmanthus:user-seek',{detail:{project_id:project.id,time:at,duration:project.duration}}))});
 $('listen-mode').onchange=e=>{const wasPlaying=playing;stop();mode=e.target.value;if(wasPlaying)play().catch(e=>notice(e.message,true));};
 function appendMessage(text,type){const div=document.createElement('div');div.className='message '+type;div.textContent=text;$('messages').append(div);}
-$('chat-form').onsubmit=async e=>{e.preventDefault();const message=$('prompt').value.trim();if(!message||busy||chatPending)return;
-  if(!await settleTrackSwitches()||busy)return;
-  const id=project.id;chatPending=true;$('send').disabled=true;appendMessage(message,'user');
+$('chat-form').onsubmit=async e=>{e.preventDefault();const message=$('prompt').value.trim(),id=project?.id;if(!message||!id||busy||chatPending)return;
+  if(!await settleTrackSwitches()||busy||chatPending||project?.id!==id)return;
+  chatPending=true;$('send').disabled=true;appendMessage(message,'user');
   try{const result=await api('/api/assistant',{message,project_id:id,revision:project.revision,selection:{track_id:selected,start_seconds:selection[0],end_seconds:selection[1]}});
     if(project.id!==id)return;
     if(result.resolved_selection){$('start').value=result.resolved_selection.start_seconds;$('end').value=result.resolved_selection.end_seconds;updateSelection();}
