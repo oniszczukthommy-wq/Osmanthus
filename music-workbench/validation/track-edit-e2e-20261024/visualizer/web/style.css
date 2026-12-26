@@ -144,3 +144,92 @@ dialog::backdrop{background:#15152350;backdrop-filter:blur(5px)}.modalHeader{mar
 #fixLyrics{position:relative;font-size:12px;color:#454454}#fixLyrics summary{cursor:pointer}
 #fixLyrics>div{display:grid;gap:4px;position:absolute;right:0;top:140%;z-index:3;background:white;padding:10px 12px;border-radius:10px;border:1px solid var(--line);box-shadow:0 5px 24px #17153815;width:235px}
 #fixLyrics button{padding:9px;color:#252531;justify-content:start;font-size:13px}#fixLyrics button:hover{background:var(--light)}#fixLyrics small{font-size:11px;padding:0 8px 7px}
+
+/* The catalog is a dark sleeve, the precision editor is warm paper. */
+:root {
+  --rt-spot:#ff7448; --ink:#111115; --paper:#fff7eb; --soft:#b5b3c1;
+  --light:#f6f0e9; --line:#e8dfd6; --gray:#77737d;
+  --accent:color-mix(in srgb,var(--rt-spot) 57%,#31203c);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+:root[data-palette=mint] { --rt-spot:#65e3bc }
+:root[data-palette=lilac] { --rt-spot:#b6a4ff }
+#shell { background:var(--ink); color:var(--paper); --accent:var(--rt-spot) }
+#sidebar { background:#17171d; border-color:#30303b }
+#sidebar :is(.new,nav>*,.songMini),#recent button { color:var(--soft); border-radius:11px; transition:background .17s,color .17s }
+#sidebar .new { color:var(--ink); background:var(--rt-spot); border-color:transparent; font-weight:730 }
+#sidebar .new:hover { filter:brightness(1.08) }
+#sidebar :is(nav>.on,nav>*:hover,.songMini:hover),#recent button:hover { background:#282831; color:var(--paper) }
+#sidebar .recent,#quickSong { border-color:#33333d }
+#sidebar :is(small,.recent h3) { color:var(--soft) }
+#sidebar #quickSong:empty { display:none }
+#hero {
+  height:auto; min-height:clamp(265px,22vw,345px); margin:clamp(20px,3vw,55px) clamp(22px,3vw,64px) 12px;
+  padding:clamp(26px,3.5vw,54px); place-items:center start; background:#ffdc76;
+  border-radius:22px; color:var(--ink);
+}
+#hero .heroText { text-align:left; color:inherit; text-shadow:none; width:100%; max-width:50% }
+.viz-label { display:block; margin-bottom:12px; font:700 11px/1.2 ui-monospace,monospace; letter-spacing:.17em }
+#hero h1 { -webkit-text-stroke:0; font-size:clamp(39px,4.2vw,72px); line-height:1.14; font-weight:830; letter-spacing:-.046em }
+#hero p { font-weight:550; margin-top:10px; font-size:15px; letter-spacing:0 }
+.viz-search { display:flex; align-items:center; gap:8px; width:min(300px,100%); margin-top:22px; padding:10px 13px; border:1.5px solid var(--ink); border-radius:12px; background:var(--paper); color:var(--ink) }
+.viz-search input { width:100%; min-width:0; padding:0; border:0; background:none; line-height:1.4; font-size:14px; outline:none }
+.viz-search input::placeholder { color:#605c66 }
+.viz-search:focus-within { box-shadow:3px 3px 0 var(--ink) }
+#bars { inset:-5% 3% -3% 53%; gap:clamp(3px,.4vw,10px); transform:rotate(-12deg) }
+#bars b { background:var(--rt-spot); border:2px solid var(--ink); border-radius:99px; opacity:1; box-shadow:3px 4px 0 var(--ink) }
+#bars b:nth-child(4n+1) { background:#beadff }
+#bars b:nth-child(4n+2) { background:var(--paper) }
+#bars b:nth-child(4n+3) { background:#75dfc3 }
+#bars::after,#bars::before { content:"✦"; position:absolute; color:var(--ink); font-size:clamp(36px,5vw,80px); line-height:1; right:1%; top:15%; transform:rotate(12deg) }
+#bars::before { left:0; right:auto; bottom:20%; top:auto; font-size:35px }
+.catalog .tabs { border-color:#34343e; margin-bottom:22px; gap:16px }
+.catalog :is(#filters button,.videos,.card p) { color:var(--soft) }
+.catalog :is(#filters button:hover,.videos:hover) { color:var(--paper) }
+.catalog #filters .active { color:var(--rt-spot); border-color:var(--rt-spot) }
+.catalog #filters button[data-featured]::after { color:#b6a4ff }
+#viz-result { margin:0 0 22px; color:var(--soft) }
+#grid .card strong { font-weight:670; font-size:16px }
+#grid .art { background:#272730; transition:transform .2s,box-shadow .2s }
+#grid .card:is(:hover,:focus-within) .art { transform:translateY(-3px); box-shadow:0 0 0 2px var(--rt-spot) }
+#grid .use { background:var(--rt-spot); font-weight:700; color:var(--ink) }
+#grid .star { width:32px; height:32px; background:#15151ba8 }
+#shell :focus-visible { outline:2px solid var(--rt-spot); outline-offset:3px }
+#shell #template-search:focus-visible { outline:none }
+#editor,.settings,.settings .footer,dialog { background:var(--paper); color:var(--ink) }
+#editor .footer { border-color:var(--line) }
+#editor #make { color:var(--ink); background:var(--rt-spot); font-weight:680 }
+#editor .typeControls input,#editor input[type=range] { accent-color:var(--accent) }
+#editor .line.current,#qualityMenu button.active,.presets button.active { background:color-mix(in srgb,var(--rt-spot) 23%,white); color:var(--ink); box-shadow:none }
+#strip .active canvas { outline-color:var(--rt-spot) }
+@media(max-width:740px) {
+  #shell main { display: flow-root }
+  #hero { min-height:0; margin:50px 14px 8px; padding:23px 20px; border-radius:17px }
+  #hero .heroText { max-width:100% }
+  #hero h1 { font-size:clamp(27px,7vw,39px) }
+  #hero p { max-width:56%; font-size:13px; line-height:1.55 }
+  .viz-label { margin-bottom:9px; font-size:10px }
+  .viz-search { margin-top:16px; background:var(--paper); width:70%; padding:8px 10px }
+  .viz-search input { font-size:13px }
+  #bars { inset:-5% -8% 6% 67%; gap:3px }
+  #bars b { border-width:1.5px; box-shadow:2px 2px 0 var(--ink) }
+  #bars b:nth-child(even) { display:none }
+  #bars::after { display:none }
+  #bars::before { left:36%; bottom:5%; font-size:22px }
+  #shell .mobileBack { color:var(--paper); font-size:14px }
+  .catalog .tabs { gap:12px; margin-bottom:17px }
+  #grid .card strong { font-size:14px }
+  #grid .star { width:28px; height:28px }
+}
+@media(prefers-reduced-motion:reduce) {
+  #grid .art,#grid .use { transition:none }
+  #grid .card:is(:hover,:focus-within) .art { transform:none }
+}
+
+.brand .os-logo { color:var(--rt-spot); flex:none; width:27px; height:27px; transform:rotate(-16deg) }
+.brand .os-logo svg { display:block; width:100%; height:100%; stroke:none }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .brand .os-logo { transition:transform .28s cubic-bezier(.2,.76,.32,1.2) }
+  .brand:hover .os-logo { transform:rotate(25deg) }
+}
+@media(max-width:520px) { .brand .os-logo { width:24px; height:24px } }

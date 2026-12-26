@@ -9,7 +9,7 @@
 <body>
 <div id="shell">
   <aside id="sidebar">
-    <div class="brand"><span class="mark"><b></b><b></b><b></b><b></b><b></b></span><strong>Osmanthus</strong><button id="collapse" title="切换侧栏"><i data-lucide="panel-left-close"></i></button></div>
+    <div class="brand"><span class="mark os-logo" aria-hidden="true"><svg viewBox="0 0 40 40"><path fill="currentColor" d="M20 12C16-5 1 1 2 10c0 5 5 9 11 10C-4 23 1 39 11 38c5 0 8-5 9-11 4 17 19 12 18 2 0-5-5-8-11-9C44 17 39 1 29 2c-5 0-8 5-9 10Z"/><path fill="#18171b" d="M20 13q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"/></svg></span><strong>Osmanthus</strong><button id="collapse" title="切换侧栏"><i data-lucide="panel-left-close"></i></button></div>
     <button id="new" class="new"><i data-lucide="plus"></i><span>新建视频</span></button>
     <nav>
       <a href="/" title="桂花首页"><i data-lucide="house"></i><span>首页</span></a>
@@ -23,10 +23,15 @@
   </aside>
   <main>
     <a class="mobileBack" href="/">‹ 桂花首页</a><header id="hero">
-      <div id="bars" aria-hidden="true"></div><div class="heroText"><h1>音乐可视化</h1><p>将你的歌曲制作成随节拍同步的视频</p></div>
+      <div id="bars" aria-hidden="true"></div><div class="heroText">
+        <span class="viz-label">VISUALIZER</span><h1>音乐可视化</h1>
+        <p>选一个模板，让画面跟着音乐跳动。</p>
+        <label class="viz-search"><i data-lucide="search"></i><input type="search" id="template-search" placeholder="搜索模板或风格" autocomplete="off" aria-label="在当前分类搜索模板或风格"></label>
+      </div>
     </header>
     <section class="catalog">
       <div class="tabs"><div id="filters"></div><button class="videos">我的视频 <i data-lucide="chevron-right"></i></button></div>
+      <div id="viz-result" role="status" hidden></div>
       <div id="grid"></div>
     </section>
   </main>

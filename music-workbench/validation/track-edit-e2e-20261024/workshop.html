@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-record-tool="workshop">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -13,6 +13,8 @@
     <script defer src="/vocal.js"></script>
     <script defer src="/hum-recorder.js"></script>
     <script defer src="/workshop.js"></script>
+    <link rel="stylesheet" href="/record-tools.css" />
+    <script defer src="/record-tools.js"></script>
   </head>
   <body>
     <header>
@@ -30,8 +32,17 @@
     <main>
       <div id="status" role="status" hidden></div>
       <section id="welcome" hidden>
-        <h1>从一段旋律开始</h1>
-        <p>录一段单人哼唱，或导入歌曲。每次改编都会留下一个可试听的版本。</p>
+        <div class="rt-start">
+          <div class="rt-copy"><div class="rt-kicker">ARRANGEMENT</div>
+            <h1>从一段旋律开始</h1>
+            <p aria-live="polite">录一段单人哼唱，或导入歌曲。每次改编都会留下一个可试听的版本。</p>
+            <div class="rt-actions">
+              <button type="button" class="light" data-trigger="record">录一段哼唱</button>
+              <button type="button" data-trigger="import">导入歌曲</button>
+            </div>
+          </div>
+          <div class="rt-art" data-print="keys" aria-hidden="true"></div>
+        </div>
         <div id="recents"></div>
       </section>
       <div id="session" hidden>

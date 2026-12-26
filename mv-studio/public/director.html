@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-record-mv="director">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Osmanthus · 创作 MV</title>
-  <link rel="icon" href="./assets/brand/osmanthus-logo.png">
+  <link rel="icon" href="./record-mv-flower.svg">
   <link rel="stylesheet" href="./osmanthus-theme.css"><link rel="stylesheet" href="./mv-director.css">
 <link rel="stylesheet" href="./guihua-assistant.css"><script defer src="./guihua-assistant.js"></script>
+<link rel="stylesheet" href="./record-mv.css"><script src="./record-mv.js"></script>
 </head>
 <body class="osmanthus-director" id="mv-workbench">
   <aside class="studio-sidebar" id="mv-sidebar" aria-label="工作台导航">
-    <div class="sidebar-top"><a id="music-home" class="brand" aria-label="Osmanthus 首页"><img src="./assets/brand/osmanthus-logo.png" alt="桂花与高音谱号标志" width="28" height="42"><strong>Osmanthus</strong></a><button id="sidebar-toggle" class="icon-button" type="button" aria-label="收起侧边栏" aria-expanded="true" aria-controls="mv-sidebar" title="收起侧边栏"><span data-icon="panel-close"></span></button></div>
+    <div class="sidebar-top"><a id="music-home" class="brand" aria-label="Osmanthus 首页"><span class="os-logo" aria-hidden="true"></span><strong>Osmanthus</strong></a><button id="sidebar-toggle" class="icon-button" type="button" aria-label="收起侧边栏" aria-expanded="true" aria-controls="mv-sidebar" title="收起侧边栏"><span data-icon="panel-close"></span></button></div>
     <nav class="sidebar-nav">
       <a id="nav-music-home" aria-label="首页" title="首页"><span data-icon="home"></span><span>首页</span></a>
       <a id="nav-music-create" aria-label="创作音乐" title="创作音乐"><span data-icon="music"></span><span>创作音乐</span></a>
@@ -24,7 +25,7 @@
     <main id="app"><div class="page-loading" role="status"><span class="loading-dot"></span>正在打开歌曲…</div></main>
   </div>
   <footer class="song-bar" id="song-bar" aria-label="歌曲播放器" hidden>
-    <div class="song-now"><div class="vinyl" aria-hidden="true"><div class="vinyl-label"><img src="./assets/brand/osmanthus-logo.png" alt=""></div></div><div class="song-copy"><strong id="song-title"></strong><span id="song-info"></span><span id="playing-lyric" aria-live="off"></span></div></div>
+    <div class="song-now"><div class="vinyl" aria-hidden="true"><div class="vinyl-label"><span class="os-logo" aria-hidden="true"></span></div></div><div class="song-copy"><strong id="song-title"></strong><span id="song-info"></span><span id="playing-lyric" aria-live="off"></span></div></div>
     <div class="song-center"><div class="playback-controls"><button id="music-restart" class="icon-button" aria-label="回到歌曲开头" title="回到歌曲开头"><span data-icon="restart"></span></button><button id="music-toggle" class="icon-button music-toggle" aria-label="播放歌曲" title="播放歌曲"><span data-icon="play"></span></button><span id="music-loading" class="loading-dot" role="status" aria-label="歌曲加载中" hidden></span></div><div class="song-progress"><output id="music-current">0:00</output><input id="music-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="歌曲播放进度" disabled><output id="music-duration">0:00</output></div></div>
     <div class="song-volume"><button id="music-mute" class="icon-button" aria-label="静音歌曲" aria-pressed="false" title="静音歌曲"><span data-icon="volume"></span></button><input id="music-volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="歌曲音量"></div>
     <audio id="music" preload="metadata" hidden></audio>

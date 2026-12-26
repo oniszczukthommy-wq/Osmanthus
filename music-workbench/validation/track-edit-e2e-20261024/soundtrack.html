@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-record-tool="soundtrack">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -8,6 +8,8 @@
     <script defer src="/score-captions.js"></script>
     <script defer src="/caption-editor.js"></script>
     <script defer src="/soundtrack.js"></script>
+    <link rel="stylesheet" href="/record-tools.css" />
+    <script defer src="/record-tools.js"></script>
   </head>
   <body>
     <header>
@@ -64,14 +66,14 @@
         </form>
       </dialog>
       <section id="empty" hidden>
-        <div class="emptyState">
-          <svg viewBox="0 0 66 48" aria-hidden="true">
-            <path d="M5 24v4m7-13v20m7-26v32m7-28v24m7-17v9m7-22v36m7-28v20m7-24v27m7-16v5" />
-          </svg>
+        <div class="emptyState rt-start">
+          <div class="rt-copy"><div class="rt-kicker">SOUND DESIGN</div>
           <h1>让声音跟上画面</h1>
           <p>拖入视频，从原声和镜头变化中找节拍。先听本地配乐，再给动作加上声音。</p>
           <button class="primary" id="pickFirst">选择一段视频</button>
           <small>MP4、MOV 或 WebM，最长 60 秒，最大 80 MB<br />本机导出 30 帧每秒，长边最多 1280 像素</small>
+          </div>
+          <div class="rt-art" data-print="film" aria-hidden="true"></div>
         </div>
       </section>
       <div id="editor" hidden>

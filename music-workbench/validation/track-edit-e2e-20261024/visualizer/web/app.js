@@ -87,6 +87,39 @@ document.addEventListener('keydown',event=>{
 });
 for(const el of all('[data-close]'))el.onclick=()=>el.closest('dialog').close();
 $('collapse').onclick=()=>$('shell').classList.toggle('collapsed');
+const paletteKey='osmanthus:palette:v1';
+function applyPalette(){
+  let value;
+  try{value=localStorage.getItem(paletteKey);}catch{}
+  document.documentElement.dataset.palette=['mint','lilac'].includes(value)?value:'amber';
+}
+applyPalette();
+addEventListener('storage',event=>{if(!event.key || event.key===paletteKey)applyPalette();});
+function filterTemplates(){
+  const query=$('template-search').value.trim().toLocaleLowerCase();
+  const cards=all('#grid .card');
+  let matches=0;
+  for(const card of cards){
+    const match=!query || card.dataset.filter.includes(query);
+    card.hidden=!match;
+    if(match)matches++;
+  }
+  const status=$('viz-result');
+  status.hidden=!query||!cards.length;
+  status.textContent=status.hidden?'':matches?('当前分类中找到 '+matches+' 个模板'):'当前分类中没有匹配的模板，试试其他分类。';
+}
+$('template-search').addEventListener('input',filterTemplates);
+$('filters').addEventListener('keydown',event=>{
+  const keys=['ArrowLeft','ArrowRight','Home','End'];
+  if(!keys.includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
+  const group=Array.from($('filters').children);
+  const i=group.indexOf(event.target);
+  if(i<0)return;
+  event.preventDefault();
+  const pos=[i-1,i+1,0,group.length-1][keys.indexOf(event.key)];
+  const button=group[(pos+group.length)%group.length];
+  button.focus();button.click();
+});
 function hero(){
   const colors=['#9c86ff','#8872fd','#9765ff','#9064f6','#a578fb','#b472fa','#9372fc','#9974fe','#a476f8','#9380ff','#c8a4fb','#f7c84e','#ffdf4f','#e1dc81','#b6ddd0','#a6d9ee'];
   const heights=[41,48,54,59,62,69,77,87,82,74,67,66,58,55,49,43];
@@ -105,7 +138,10 @@ function thumbs(t){
 }
 function selectTab(tab){
   currentTab=tab;
-  for(const b of $('filters').children)b.classList.toggle('active',b.textContent===tab);
+  for(const b of $('filters').children){
+    b.classList.toggle('active',b.textContent===tab);
+    b.setAttribute('aria-pressed',String(b.textContent===tab));
+  }
   for(const id of ['visuals','myFav'])$(id).classList.toggle('on',(id==='myFav')===(tab==='收藏'));
   cancelAnimationFrame(hoverFrame);
   const grid=$('grid');grid.replaceChildren();
@@ -125,6 +161,7 @@ function selectTab(tab){
   for(const t of list){
     const item=node('article',undefined,'card');
     item.dataset.id=t.id;
+    item.dataset.filter=[t.name,t.info,t.tags].join(' ').toLocaleLowerCase();
     const art=node('div',undefined,'art'),canvas=thumbs(t);
     const star=button('',e=>{
       e.stopPropagation();
@@ -145,6 +182,7 @@ function selectTab(tab){
     item.append(art,node('strong',t.name),node('p',t.info));
     item.onclick=()=>openTemplate(t);
     item.onmouseenter=()=>{
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
       cancelAnimationFrame(hoverFrame);
       const start=performance.now();let prior=0;
       function animate(now){
@@ -157,6 +195,7 @@ function selectTab(tab){
     grid.append(item);
   }
   if(!list.length)grid.append(node('p','点模板右上角的星标，即可在这里找到它。','empty'));
+  filterTemplates();
 }
 function showRecents(){
   const recent=$('recent');recent.replaceChildren();

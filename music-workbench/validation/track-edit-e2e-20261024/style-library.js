@@ -218,6 +218,7 @@ export function initStyleLibrary({root,onSelect,icons,onPreviewPlay,styles=STYLE
       return `<article class="style-library-card"><div class="style-library-card-body"><div class="style-library-card-header"><div class="style-library-art" aria-hidden="true">${cover}</div><div class="style-library-card-info"><div class="style-library-card-top"><h3>${escapeHtml(style.name)}</h3><span class="style-library-category">${escapeHtml(style.category)}</span></div><p class="style-library-description">${escapeHtml(style.description)}</p></div></div><div class="style-library-tags">${tags.map(tag=>`<span>${escapeHtml(tag)}</span>`).join('')}</div>${sample}<button type="button" class="style-library-use" data-style-use="${escapeHtml(style.id)}" aria-label="选用${escapeHtml(style.name)}风格"><span>选用风格</span><span aria-hidden="true">↗</span></button></div></article>`;
     }).join('');
     grid.querySelectorAll('audio').forEach(audio=>audio.addEventListener('play',()=>{grid.querySelectorAll('audio').forEach(other=>{if(other!==audio)other.pause();});onPreviewPlay?.(audio);}));
+    section.dispatchEvent?.(new CustomEvent('osmanthus:styles', { bubbles:true }));
   }
   async function loadLocalPreviews(){
     try{
