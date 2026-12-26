@@ -17,7 +17,7 @@ function message(text, error = false) {
 }
 
 function controls() {
-  for (const id of ["upload", "sample", "station", "prompt", "from", "to", "pin", "cut", "align", "patch-prompt", "replace", "photo-use", "photo-cancel", "volume"]) el(id).disabled = state.busy;
+  for (const id of ["upload", "empty-screen", "sample", "station", "prompt", "from", "to", "pin", "cut", "align", "patch-prompt", "replace", "photo-use", "photo-cancel", "volume"]) el(id).disabled = state.busy;
   for (const button of el("versions").children) button.disabled = state.busy;
   el("duck").disabled = state.busy || !el("original").checked;
   el("align-options").hidden = !state.audio || el("cut").options.length < 2;
@@ -667,3 +667,23 @@ async function initialClip() {
 
 checkArk();
 initialClip();
+
+// This workspace can be opened directly or embedded on the editor's other local port.
+(() => {
+  const key = 'osmanthus:palette:v1';
+  const editor = new URL(document.querySelector('.mast .brand').href);
+  const origins = new Set([editor.origin, 'http://localhost:' + editor.port]);
+  const apply = value => {
+    document.documentElement.dataset.palette = ['mint', 'lilac'].includes(value) ? value : 'amber';
+  };
+  try { apply(localStorage.getItem(key)); } catch { apply('amber'); }
+  addEventListener('storage', event => {
+    if (window.parent === window && event.key === key) apply(event.newValue);
+  });
+  addEventListener('message', event => {
+    if (event.source === window.parent && origins.has(event.origin) && event.data?.type === key) {
+      apply(event.data.palette);
+    }
+  });
+  el('empty-screen').addEventListener('click', () => el('upload').click());
+})();

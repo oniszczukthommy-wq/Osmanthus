@@ -1,0 +1,209 @@
+/* Osmanthus • the editing rooms */
+:root[data-record-tool] {
+  color-scheme: dark;
+  --rt-spot: #ff7448;
+  --rt-ink: #111115;
+  --bg: var(--rt-ink);
+  --panel: #1b1b22;
+  --line: #33333d;
+  --text: #fffaf3;
+  --muted: #b4b3bf;
+  --gold: var(--rt-spot);
+  --mint: #75dfc3;
+  --shade: color-mix(in srgb, var(--rt-spot) 13%, var(--panel));
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-synthesis: none;
+  accent-color: var(--rt-spot);
+}
+:root[data-palette="mint"] { --rt-spot: #65e3bc }
+:root[data-palette="lilac"] { --rt-spot: #b6a4ff }
+[hidden] { display: none !important }
+* { box-sizing: border-box }
+::selection { background: var(--rt-spot); color: var(--rt-ink) }
+body { min-height: 100svh }
+body > header,body > header.bar { background: var(--bg); border-bottom: 1px solid var(--line) }
+header .bar > span,header .top strong { color: var(--muted); font-size: 14px; font-weight: 530 }
+header .back { letter-spacing: -.025em; font-size: 18px; font-weight: 750 }
+header .back svg { color: var(--rt-spot) }
+header #library { border-color: var(--line); background: var(--panel); min-height: 36px; border-radius: 10px }
+body :is(input,select,textarea):not([type=range],[type=checkbox],[type=radio]):focus {
+  border-color: var(--rt-spot); box-shadow: 0 0 0 3px color-mix(in srgb,var(--rt-spot) 14%,transparent);
+}
+body :is(a,button,input,select,textarea,canvas,summary,[tabindex]):focus-visible {
+  outline: 2px solid var(--rt-spot); outline-offset: 4px;
+}
+button, a, select, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+button, a, select { transition: color .16s,background-color .16s,border-color .16s,box-shadow .16s,transform .16s }
+body button:enabled:active { transform: translateY(1px) }
+body button:is(.light,.primary),body button:is(.round,#play):not(.quiet) {
+  background: var(--rt-spot); border-color: transparent; color: var(--rt-ink); font-weight: 700
+}
+body button:is(.light,.primary,.round,#play):enabled:hover {
+  color: var(--rt-ink); background: color-mix(in srgb,var(--rt-spot) 83%,white);
+  border-color: transparent;
+}
+body :is(.sheet,.tools,.player,.editor,.deck,.transport,#deck,#auditions) { border-color: var(--line) }
+body :is(#deck,.sheet,.tools,.deck,#auditions,.editor) { background: var(--panel); border-radius: 16px }
+body .version { color: var(--rt-spot); background: var(--shade); border-radius: 25px; padding: 4px 11px }
+body :is(.tabs,.tools nav) button:is(.chosen,.selected,.on) {
+  color: var(--rt-spot); border-color: var(--rt-spot);
+}
+body .title h1,.heading h1 { font-weight: 720; letter-spacing: -.035em }
+body :is(#elapsed,#clock,#totalTime,#times) { font-variant-numeric: tabular-nums }
+body dialog { color: var(--text); border-color: var(--line); background: var(--panel); box-shadow: 0 35px 110px #0008 }
+body dialog::backdrop { background: #08080bd4; backdrop-filter: blur(5px) }
+
+/* The action and the illustration always stay in the same reading order. */
+body main :is(#empty,#welcome),body main .emptyState {
+  width: 100%; max-width: 1080px; padding: 0; margin: clamp(28px,8vh,90px) auto 0; text-align: left;
+}
+.rt-start {
+  display: grid; grid-template-columns: 1.23fr 1fr; align-items: stretch;
+  overflow: hidden; background: var(--panel); border: 1px solid var(--line);
+  border-radius: clamp(18px,2.3vw,28px); isolation: isolate;
+}
+.rt-copy {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  min-width: 0; padding: clamp(32px,5vw,70px);
+}
+.rt-kicker {
+  display: flex; align-items: center; gap: 10px; color: var(--rt-spot);
+  font: 650 11px/1.4 ui-monospace,"SFMono-Regular",Consolas,monospace; letter-spacing: .15em;
+}
+.rt-kicker::before {
+  content: ""; width: 19px; height: 19px; border-radius: 50%;
+  background: radial-gradient(circle,transparent 0 11%,currentColor 12% 38%,transparent 39% 51%,currentColor 52% 100%);
+}
+body main :is(#empty,#welcome) .rt-copy h1 {
+  font-size: clamp(30px,3.4vw,49px); font-weight: 770; line-height: 1.19; letter-spacing: -.042em;
+  margin: 22px 0 15px; color: var(--text); overflow: visible; white-space: normal; max-width: none;
+}
+body main :is(#empty,#welcome) .rt-copy p {
+  max-width: 26em; margin: 0 0 30px; color: var(--muted);
+  font-size: 15px; line-height: 1.85; text-wrap: balance;
+}
+.rt-actions { display: flex; flex-wrap: wrap; gap: 12px }
+body .rt-copy button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 46px; padding: 0 22px; border-radius: 13px; margin: 0;
+  font-size: 15px; font-weight: 700; gap: 12px;
+}
+body .rt-copy button:is(.primary,.light)::after { content: "↗"; font: 19px/1 system-ui }
+body main :is(#empty,#welcome) .rt-copy small {
+  font-size: 12px; line-height: 1.75; margin: 16px 0 0; color: var(--muted); font-variant-numeric: tabular-nums
+}
+.rt-art {
+  position: relative; background: var(--rt-spot); min-height: clamp(330px,33vw,440px); overflow: hidden;
+}
+body .rt-art svg,body .rt-film svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  fill: initial; stroke: none; stroke-width: 1; transition: transform .38s cubic-bezier(.21,.82,.27,1)
+}
+.rt-art::after,.rt-film::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(#15141e33 .75px,transparent .95px) 0 0/3px 3px;
+}
+@media (hover:hover) {
+  .rt-start:has(button:hover) .rt-art svg,button:hover .rt-film svg { transform: scale(1.035) rotate(-2deg) }
+}
+body main :is(#recent,#recents) { width: 100%; margin: 30px 0 0 }
+body main :is(#recent,#recents):empty { display: none }
+body main :is(#recent,#recents):not(:empty)::before {
+  content: "最近编辑"; display: block; margin-bottom: 10px; font-size: 15px; font-weight: 660
+}
+body main :is(#recent,#recents) button {
+  padding: 15px 16px; gap: 12px; width: 100%; border: none;
+  border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; margin: 0;
+  font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere;
+}
+body main :is(#recent,#recents) button::before {
+  content: ""; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%;
+  background: radial-gradient(circle,#19191c 0 8%,var(--rt-spot) 9% 36%,#3c3b48 37% 60%,#262535 61% 100%);
+}
+body main :is(#recent,#recents) button:nth-child(even)::before { --rt-spot: #b6a4ff }
+body main :is(#recent,#recents) button:hover { background: var(--panel); color: var(--rt-spot) }
+body :is(#recent,#recents) button :is(small,span) { margin: 0 0 0 auto; font: 13px/1.4 ui-monospace,monospace; color: var(--muted) }
+[data-record-tool="workshop"] main:has(#welcome:not([hidden])) .tabs { max-width:1080px; margin: 28px auto 0 }
+
+/* Classic scoring and the offline fallback */
+[data-record-tool="classic"] .rt-kicker { margin-bottom: 12px }
+.rt-edition { font-size: 13px; line-height: 1; margin-left: 16px; padding: 6px 10px; color: #d0c3ff; letter-spacing: 0; vertical-align: middle; border: 1px solid #50496b; border-radius: 24px }
+body .local-score a,body #movie,body .mix a { color: var(--rt-spot) }
+body .local-score { border-color: var(--line) }
+body .panel { background: var(--panel); border-color: var(--line) }
+body #drop { background: var(--panel); border-radius: 16px }
+body .dropzone { border-color: #555361; gap: 7px; border-radius: 16px; font-weight: 540 }
+body #drop.over .dropzone,body .dropzone:hover { border-color: var(--rt-spot); background: var(--shade) }
+.rt-film { display: block; width: 32%; aspect-ratio: 1.37; position: relative; border: 2px solid var(--rt-ink); border-radius: 12px; margin-bottom: 6px; overflow: hidden; transform: rotate(-6deg) }
+body #gain { accent-color: var(--rt-spot) }
+[data-record-tool="score"] main { margin: 20vh auto; width: min(520px,92%) }
+.rt-fallback { padding: 38px 22px; color: var(--muted); font-size: 14px; background:var(--panel); border:1px solid var(--line); border-radius: 20px }
+.rt-fallback .rt-kicker { justify-content:center }
+.rt-fallback h1 { color: var(--text); font-size: clamp(22px,4.4vw,30px); margin: 20px 0 10px }
+.rt-fallback p { display:flex; justify-content:center; gap:12px; margin: 26px 0 0; font-size: 0 }
+.rt-fallback a { text-decoration:none; color: var(--text); background: #31313b; padding: 11px 14px; font-weight: 650; font-size: 14px; border-radius:10px }
+.rt-fallback a:first-child { color:var(--rt-ink); background:var(--rt-spot) }
+.rt-fallback a:hover { filter: brightness(1.1) }
+
+/* Share page: the disc is a playback indicator. */
+[data-record-tool="share"] body { background: var(--bg) }
+[data-record-tool="share"] .brand { display:inline-flex; align-items:center; gap:10px; font: 740 24px/1 system-ui,sans-serif; letter-spacing: -.055em; color: var(--text) }
+[data-record-tool="share"] .work { gap:clamp(54px,6vw,96px) }
+.rt-sleeve { position:relative; padding-right:15%; isolation:isolate }
+.rt-pressing { position: absolute; right: 0; top: 3%; width: 80%; aspect-ratio: 1; border-radius: 100%; border: 1px solid #535262;
+  background: radial-gradient(circle,#16151c 0 2%,var(--rt-spot) 2.5% 20%,transparent 20.5%),
+    repeating-radial-gradient(circle,#11111666 0 2px,#fff1 2px 3px),conic-gradient(#202027,#656572,#202028,#666674,#202027);
+  animation: rt-spin 6s linear infinite paused;
+}
+.rt-playing .rt-pressing { animation-play-state:running }
+@keyframes rt-spin { to {transform:rotate(1turn)} }
+.rt-sleeve .cover { position:relative; z-index:1; border-radius:8px; overflow:hidden; background: var(--rt-spot) }
+.rt-sleeve .cover p { color: var(--rt-ink); font-weight: 700 }
+.copy .eyebrow { color:var(--rt-spot); font-weight:650; font-size:14px; letter-spacing:.06em }
+.copy h1 { font-weight:740; letter-spacing:-.04em; margin:15px 0 20px }
+.copy blockquote { border-color:var(--rt-spot); color:var(--text); line-height:1.75; font-size:18px; overflow-wrap:anywhere }
+.copy :is(#share-creator,#share-status,.scope) { color:var(--muted); overflow-wrap:anywhere }
+.copy :is(button,.actions a) { border-color:var(--line); color:var(--text); background: var(--panel); padding:11px 15px; border-radius:11px }
+.copy :is(button,.actions a):hover { background:var(--shade); border-color:var(--rt-spot) }
+.copy #share-copy { background:var(--rt-spot); color:var(--rt-ink); border-color:transparent; font-weight:700 }
+@media (max-width:800px) {
+  .rt-start { grid-template-columns: 1fr }
+  body main :is(#empty,#welcome),body main .emptyState { margin: 20px auto 0 }
+  body main .emptyState { margin:0 }
+  .rt-art { grid-row: 1; min-height: 0; height: clamp(180px,54vw,250px) }
+  .rt-art[data-print=keys] { background:#beadff }
+  .rt-art[data-print=film] { background:#75dfc3 }
+  body .rt-art svg { width: auto; height:103%; inset:-1.5% auto auto 50%; translate:-50% 0; overflow:visible }
+  .rt-copy { padding: clamp(22px,5.2vw,36px) }
+  body main :is(#empty,#welcome) .rt-copy h1 { margin:13px 0 10px; font-size:clamp(27px,7.1vw,36px) }
+  body main :is(#empty,#welcome) .rt-copy p { margin: 0 0 21px; line-height:1.7; font-size:14px; max-width: none }
+  body .rt-copy button { padding-inline: 16px; font-size:14px; min-height:43px }
+  body main :is(#empty,#welcome) .rt-copy small { font-size:11.5px; margin:12px 0 0 }
+  .rt-kicker { font-size:10px }
+  .rt-kicker::before { width:16px; height:16px }
+  .rt-actions { gap:8px }
+  .rt-sleeve { max-width: 340px; width: 100%; margin:auto }
+  [data-record-tool="share"] .work { gap: 28px; padding-top:34px }
+}
+@media(max-width:520px) {
+  .rt-film { width: 28%; margin-bottom:0 }
+  body .dropzone { gap:5px }
+  body .dropzone strong { font-size:16px }
+  body .dropzone small { font-size:12px }
+  [data-record-tool="classic"] .brand { font-size:19px; gap:6px }
+  [data-record-tool="classic"] .home { font-size:12px }
+  .rt-fallback p { gap: 6px }
+}
+@media(prefers-reduced-motion:reduce) {
+  body *, body *::before, body *::after { transition:none!important; animation:none!important }
+}
+
+.brand .os-logo { color:var(--rt-spot); flex:none; width:30px; height:30px; transform:rotate(-16deg) }
+.brand .os-logo svg { display:block; width:100%; height:100%; stroke:none }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .brand .os-logo { transition:transform .28s cubic-bezier(.2,.76,.32,1.2) }
+  .brand:hover .os-logo { transform:rotate(25deg) }
+}
+@media(max-width:520px) { .brand .os-logo { width:24px; height:24px } }

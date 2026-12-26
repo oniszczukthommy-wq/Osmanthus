@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 370" fill="none">
+  <defs>
+    <clipPath id="frame"><rect x="41" y="87" width="338" height="206" rx="3"/></clipPath>
+    <linearGradient id="record" x1="90" x2="280" y1="0" y2="270" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4c495d"/><stop offset=".32" stop-color="#19181f"/><stop offset=".68" stop-color="#0d0d13"/><stop offset="1" stop-color="#35313f"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" x2="0" y1="90" y2="287" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9880ea"/><stop offset=".51" stop-color="#ebbad7"/><stop offset="1" stop-color="#ffd08c"/>
+    </linearGradient>
+    <pattern id="perfs" width="23" height="18" patternUnits="userSpaceOnUse"><rect width="14" height="9" x="4" y="3" rx="1.8" fill="#fff4d7"/></pattern>
+    <path id="star" d="M0-25Q2-2 20 0Q2 2 0 25Q-2 2-20 0Q-2-2 0-25Z"/>
+    <path id="groove" d="M0-143A143 143 0 1 1-.1-143M0-139A139 139 0 1 1-.1-139M0-135A135 135 0 1 1-.1-135M0-130A130 130 0 1 1-.1-130M0-126A126 126 0 1 1-.1-126"/>
+  </defs>
+  <g transform="translate(354 183) rotate(-27)">
+    <circle r="165" fill="#101017" stroke="#575260" stroke-width="2"/>
+    <circle r="158" fill="url(#record)" stroke="#393643" stroke-width="2"/>
+    <g stroke="#a29caf" opacity=".39" stroke-width="1.2">
+      <use href="#groove"/><use href="#groove" transform="scale(.84)"/><use href="#groove" transform="scale(.69)"/><use href="#groove" transform="scale(.57)"/>
+    </g>
+    <path d="M-1 0L-51-149Q-4-166 46-151L0 0M0 0L46 151Q-4 166-51 149Z" fill="#fff" opacity=".05"/>
+    <circle r="66" fill="#ff7448"/><circle r="54" stroke="#271f29" stroke-dasharray="1 4" stroke-width="5"/>
+    <circle r="29" fill="#ffd17b"/><circle r="8" fill="#19181f"/>
+    <use href="#star" fill="#ffdc76" transform="translate(8 -41) scale(.43)"/>
+  </g>
+  <g transform="rotate(-9 202 184) translate(13 0) scale(.89 .94)">
+    <rect x="24" y="60" width="373" height="260" rx="10" fill="#17151d" stroke="#f9dfbb" stroke-width="3"/>
+    <rect x="35" y="72" width="350" height="13" fill="url(#perfs)"/>
+    <rect x="35" y="297" width="350" height="13" fill="url(#perfs)"/>
+    <g clip-path="url(#frame)">
+      <path fill="url(#sky)" d="M41 87H379V293H41Z"/>
+      <circle cx="243" cy="196" r="72" fill="#ffdc76"/>
+      <path fill="#ff7545" d="M41 223L80 215L150 225L227 209L285 227L379 195V293H41Z"/>
+      <path fill="#f64c2e" d="M41 237L133 232L192 251L278 218L379 229V293H41Z"/>
+      <path fill="#292030" d="M41 177L79 194L115 212L169 231L222 249L257 255L290 266L350 275L379 279V293H41Z"/>
+      <path fill="#42315d" d="M41 193L81 208L166 233L230 269L140 256L95 254L41 233Z"/>
+      <path d="M41 222Q115 226 174 267T302 300" stroke="#f8945c" stroke-width="3"/>
+      <path d="M41 226Q110 229 168 268T296 300" stroke="#b6a4ff" stroke-width="1.5"/>
+      <g stroke="#24202b" stroke-width="4">
+        <path d="M77 211V101M55 113H100M64 119H91M134 226V154M120 161H148M184 240V188M174 193H194M223 252V215M215 221H230"/>
+        <path d="M33 90Q55 117 77 113Q99 157 134 161Q151 183 184 193Q200 212 223 221L257 248M27 98Q55 129 77 119Q99 162 134 166Q159 193 184 197Q212 223 223 225" stroke-width="1.5"/>
+      </g>
+      <g fill="#fff7eb"><use href="#star" transform="translate(185 130) scale(.65)"/><use href="#star" transform="translate(316 126) scale(.4)"/><use href="#star" transform="translate(145 106) scale(.3)"/></g>
+      <path d="M280 192q7-5 12 1q5-6 13-6M304 180q4-5 9-1q6-7 11-5" stroke="#211b2b" stroke-width="2"/>
+    </g>
+  </g>
+  <g transform="translate(309 272) rotate(12)">
+    <path d="M0-58L10-39L29-50L29-29L50-29L39-10L58 0L39 10L50 29L29 29L29 50L10 39L0 58L-10 39L-29 50L-29 29L-50 29L-39 10L-58 0L-39-10L-50-29L-29-29L-29-50L-10-39Z" fill="#75dfc3" stroke="#13121b" stroke-width="3"/>
+    <circle r="25" stroke="#14121a" stroke-width="2"/><path d="M-7-13L13 0L-7 13Z" fill="#14121a"/>
+  </g>
+  <use href="#star" fill="#ffdc76" transform="translate(498 64) scale(1.4)"/>
+  <use href="#star" fill="#b6a4ff" transform="translate(528 108) scale(.75)"/>
+  <use href="#star" fill="#ff7448" transform="translate(89 349) scale(.55)"/>
+</svg>

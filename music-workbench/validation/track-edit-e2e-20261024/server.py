@@ -636,6 +636,10 @@ class Handler(VisualizerHandler):
             return self.serve(ROOT/path[1:])
         if path in ('/legacy','/legacy/'):
             return self.serve(ROOT/'index.html')
+        if path in ('/record-studio.css','/record-studio.js','/record-views.css','/record-views.js',
+                    '/record-tools.css','/record-tools.js',
+                    '/assets/brand/amber.webp','/assets/brand/lilac.webp','/assets/brand/mint.webp'):
+            return self.serve(ROOT/path[1:])
         if path=='/assets/brand/osmanthus-logo.png':
             return self.serve(ROOT/'assets/brand/osmanthus-logo.png')
         match=re.fullmatch(r'/assets/style-covers/([a-z0-9-]+)\.webp',path)

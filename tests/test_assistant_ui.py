@@ -26,7 +26,7 @@ class AssistantUI(unittest.TestCase):
             '/api/generation/batches': {'batches': [dict(id='pair', title='测试曲', candidates=songs)]},
             '/api/generation/jobs': {'jobs': songs},
             '/api/generation/drafts': {'drafts': []},
-            '/api/style-previews': {'ids': []},
+            '/api/style-previews': {'ids': ['chinese-pop','urban-folk']},
         }
         errors = []
 
@@ -39,7 +39,10 @@ class AssistantUI(unittest.TestCase):
             if url.path.startswith('/api/'):
                 return route.fulfill(json=data.get(url.path, {}))
             base = MV if url.path.startswith('/guihua-assistant.') else MUSIC
-            path = (base / (url.path.lstrip('/') or 'studio.html')).resolve()
+            asset = url.path.lstrip('/') or 'studio.html'
+            if asset.startswith('style-previews/'):
+                asset = 'assets/' + asset
+            path = (base / asset).resolve()
             if base not in path.parents or not path.is_file():
                 return route.fulfill(status=404)
             return route.fulfill(path=path)
@@ -65,6 +68,26 @@ class AssistantUI(unittest.TestCase):
             expect(roles).to_have_count(4)
             for title in ('创作总监', '音乐制作人', 'MV 导演', '作品评审'):
                 expect(roles.filter(has_text=title)).to_be_visible()
+
+            # Personalization survives reload. Style playback must remain separate
+            # from the project and the action that selects a version for editing.
+            page.locator('[data-paint=mint]').click()
+            page.locator('.os-save').first.click()
+            page.reload()
+            expect(page.locator('html')).to_have_attribute('data-os-theme', 'mint')
+            page.locator('.os-liked').click()
+            expect(page.locator('.style-library-card:visible')).to_have_count(1)
+            page.locator('[data-style-filter="全部"]').click()
+            page.locator('.style-library-card:first-child .os-listen').click()
+            expect(page.locator('.os-deck')).to_be_visible()
+            page.get_by_role('button', name='下一段样曲').click()
+            expect(page.locator('.os-listening strong')).to_have_text('城市民谣')
+            self.assertEqual(page.evaluate('''Array.from(document.querySelectorAll('.style-library-audio'))
+                .filter(a => !a.paused).length'''), 1)
+            page.get_by_role('button', name='退出试听').click()
+            expect(page.locator('.os-deck')).to_be_hidden()
+            page.locator('.os-idea').first.click()
+            self.assertIn('夏日晚风', page.input_value('#rs-suno-idea'))
 
             panel = page.locator('#gh-assistant')
             idea = page.locator('#rs-suno-idea')

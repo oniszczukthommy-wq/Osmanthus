@@ -1,18 +1,24 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN" data-record-tool="refine"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>修歌与短片 · 桂花</title>
 <link rel="stylesheet" href="/refine.css">
 <script defer src="/refine-mv.js"></script><script defer src="/refine.js"></script>
+<link rel="stylesheet" href="/record-tools.css">
+<script defer src="/record-tools.js"></script>
 </head><body>
 <header><div class="bar"><a href="/" class="back" aria-label="返回桂花首页"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>桂花</a><i></i><span>修歌与短片</span>
 <div class="space"></div><select id="library" aria-label="选择歌曲"><option value="">选择歌曲</option></select>
 <button data-pick="audioFile" class="light"><b>＋</b> 导入歌曲</button></div></header>
 <main>
 <section id="empty" hidden>
-<div class="vinyl" aria-hidden="true"><i></i></div>
-<h1>从一首歌开始</h1><p>拖入音频或从曲库选一首歌，就能改词、对齐字幕、剪出副歌短片。</p>
+<div class="rt-start">
+  <div class="rt-copy"><div class="rt-kicker">LYRIC EDIT</div>
+<h1>从一首歌开始</h1><p>拖入一首歌，或从曲库选择。逐句改词、对齐字幕，也可以把最喜欢的副歌剪成短片。</p>
 <button class="light" data-pick="audioFile">选择本地歌曲</button><small>MP3、WAV 或 FLAC　·　最大 150 MB</small>
+</div>
+  <div class="rt-art" data-print="vinyl" aria-hidden="true"></div>
+</div>
 <div id="recent"></div>
 </section>
 <section id="workspace" hidden>
