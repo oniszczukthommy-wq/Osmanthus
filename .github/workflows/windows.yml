@@ -48,7 +48,7 @@ jobs:
         run: python -X utf8 tests/test_portable_startup.py
       - name: Paid music limits, task recovery and confined media downloads
         working-directory: music-workbench/validation/track-edit-e2e-20261024
-        run: python -X utf8 -m unittest -v test_generation_pairs test_workflow_recovery test_generation_drafts test_create_flow test_creation_http_routes test_generated_lyrics test_lyric_retry test_paid_usage test_artwork test_artwork_workflow test_inspiration test_stream_transport test_media_paths test_local_access test_project_storage test_project
+        run: python -X utf8 -m unittest -v test_assistant_routes test_generation_pairs test_workflow_recovery test_generation_drafts test_create_flow test_creation_http_routes test_generated_lyrics test_lyric_retry test_paid_usage test_artwork test_artwork_workflow test_inspiration test_stream_transport test_media_paths test_local_access test_project_storage test_project
       - name: MV core, budgets, recovery, conflicts, HTTP and real media regression (mocked providers)
         working-directory: mv-studio
         run: node --test --test-concurrency=1 test/*.test.mjs

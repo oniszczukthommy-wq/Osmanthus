@@ -129,6 +129,7 @@ function render(){
     content=`<div class="page-intro"><h1>${output?'你的 MV':'成片与历史版本'}</h1><p>${esc(session.title)}</p></div>${output?`<video class="output-video" id="result-video" controls playsinline preload="metadata" src="${esc(localUrl(output.url))}"></video><div class="actions result-actions"><a class="button-link primary" href="${esc(localUrl(output.url))}" download="${esc(session.title)}-MV.mp4">${icon('download')}下载 MP4</a><button data-action="share">${icon('link')}分享 MV</button><button data-step="plan" ${disabled}>${icon('edit')}修改画面</button><span>${time(output.duration)} · ${esc(session.ratio)}</span></div>`:'<p>确认方案后即可制作。已完成的旧版本会继续保留。</p>'}${session.outputs.length?`<div class="history"><h2>历史版本</h2>${[...session.outputs].reverse().map((x,i)=>`<a href="${esc(localUrl(x.url))}" download="${esc(session.title)}-MV-${i+1}.mp4">${icon('history')}<span>版本 ${session.outputs.length-i} · ${esc(new Date(x.createdAt).toLocaleString())}</span><small>MP4</small>${icon('download')}</a>`).join('')}</div>`:''}`;
   }
   ideaSuggestions?.destroy();$('app').innerHTML=heading()+'<section id="progress" class="progress" aria-live="polite" hidden></section>'+content;ideaSuggestions=startPromptSuggestions($('app').querySelector('textarea[name=idea]'),['雨夜里一个人走回家，最后在窗边看到温暖的灯光','两个人在海边重逢，用电影感镜头记录他们的故事','跟随音乐穿过城市夜景，从孤独走向希望']);renderProgress();renderCost();void refreshCost();
+  window.OsmanthusBridge?.shots(session, audio);
 }
 async function detectShotRetry(){
   try{

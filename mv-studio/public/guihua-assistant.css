@@ -1,0 +1,220 @@
+/* Keep the host controls and the dialog separate from the workbenches' button themes. */
+#os-mix-28 .studio-candidate-actions > button.gh-launch:not(.studio-candidate-play),
+#os-mix-28 button.gh-launch,
+#app button.gh-launch {
+  display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:5px;
+  width:auto; min-width:0; height:30px; min-height:30px; margin:0; padding:0 11px;
+  font:600 12px/1 -apple-system,"PingFang SC",sans-serif; white-space:nowrap;
+  color:#ffb38e; background:#37251e; border:1px solid #70422d; border-radius:18px;
+  cursor:pointer; vertical-align:middle;
+}
+#os-mix-28 .rs-inputtools {display:flex; align-items:center; gap:8px}
+#os-mix-28 .studio-composer-tabs {display:flex;align-items:center;justify-content:space-between}
+#os-mix-28 .studio-detail-actions {flex-wrap:wrap}
+#os-mix-28 .studio-detail-actions button.gh-launch {height:38px}
+#os-mix-28 button.gh-launch:hover,
+#app button.gh-launch:hover {color:#ffd9c6;background:#483025;border-color:#ff793e}
+#os-mix-28 button.gh-launch:focus-visible,
+#app button.gh-launch:focus-visible,
+#gh-assistant :focus-visible {outline:2px solid #ff793e;outline-offset:3px}
+#app .shot-item button.gh-launch {margin-top:10px}
+#gh-assistant,
+#gh-assistant * {box-sizing:border-box}
+#gh-assistant {
+  --accent:#ff793e; position:fixed; inset:0 0 0 auto; padding:0; margin:0;
+  width:min(402px,100vw); max-width:100vw; height:100%; height:100dvh; max-height:none;
+  background:#18181c; color:#f6f5f3; color-scheme:dark;
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  border:0; border-left:1px solid #38383d; border-radius:0; overflow:hidden;
+  box-shadow:-12px 0 56px #0004; text-align:left;
+}
+#gh-assistant [hidden], #gh-assistant:not([open]) {display:none}
+#gh-assistant[open] {display:flex;flex-direction:column}
+#gh-assistant::backdrop {background:rgb(5 5 9 / 48%)}
+#gh-assistant header {
+  display:flex; flex:none; gap:10px; align-items:center; padding:18px 20px;
+  border-bottom:1px solid #303035; margin:0; background:transparent; position:static;
+}
+#gh-assistant h1, #gh-assistant h3, #gh-assistant h4, #gh-assistant p {
+  margin:0; padding:0; color:inherit; text-align:left; overflow-wrap:anywhere;
+  line-height:1.55; letter-spacing:normal; font-family:inherit;
+}
+#gh-assistant h1 {font-size:18px;font-weight:650}
+#gh-assistant header small {font-size:11px; border:1px solid #424248; border-radius:6px; padding:1px 6px;color:#b5b4be}
+#gh-assistant .gh-body {flex:1; overflow:auto; overscroll-behavior:contain; min-height:0; padding:22px 20px max(32px,env(safe-area-inset-bottom))}
+#gh-assistant button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:36px;
+  margin:0; padding:7px 13px; background:#25252b; border:1px solid #3d3d44;
+  border-radius:10px; color:#eeeef2; font-family:inherit;
+  font-size:13px; font-weight:500; line-height:1.4; cursor:pointer; white-space:normal;
+  overflow-wrap:anywhere; max-width:100%; box-shadow:none;
+}
+#gh-assistant button.gh-close {margin-left:auto;width:36px;height:36px;padding:0;border:0;font-size:24px}
+#gh-assistant button.gh-apply {background:var(--accent);border-color:transparent;color:#22130b;font-weight:650}
+#gh-assistant button:hover:not(:disabled) {background:#38383f;color:#fff}
+#gh-assistant button.gh-apply:hover {background:#ff9969;color:#1b110f}
+#gh-assistant button:disabled {opacity:.48;cursor:default}
+#gh-assistant .gh-card {display:block; background:#232327; border:1px solid #38383e; padding:16px; border-radius:14px; overflow-wrap:anywhere}
+#gh-assistant .gh-card small {font-size:12px; color:#ffac85; font-variant-numeric:tabular-nums}
+#gh-assistant h3 {font-size:17px;margin:6px 0}
+#gh-assistant .gh-card p {font-size:13px;color:#bbbcc5;white-space:pre-wrap;max-height:22vh;overflow:auto}
+#gh-assistant h4 {font-size:14px;margin:24px 0 11px}
+#gh-assistant .gh-actions {display:flex;gap:8px;flex-wrap:wrap}
+#gh-assistant textarea {
+  width:100%; resize:vertical; display:block; margin:0 0 12px; padding:12px 13px;
+  min-height:82px; color:#fff; background:#111114; border:1px solid #414148;
+  font:inherit; border-radius:12px; box-shadow:none;
+}
+#gh-assistant textarea::placeholder {color:#9697a3}
+#gh-assistant .gh-status:not(:empty) {margin-top:12px;font-size:13px;color:#ffbb97}
+#gh-assistant .gh-hint {font-size:13px;margin:23px 0 18px;padding-top:16px;border-top:1px solid #343439;color:#aeafb9}
+#gh-assistant .gh-reply {display:grid;gap:10px;white-space:pre-wrap;margin-top:16px;overflow-wrap:anywhere}
+@media(max-width:520px){
+  #os-mix-28 .rs-inputtools {gap:3px}
+  #os-mix-28 .rs-inputtools button.gh-launch {padding:0 7px;font-size:11px}
+  #os-mix-28 .rs-promptbottom {flex-wrap:wrap;row-gap:6px}
+  #os-mix-28 .studio-row-actions {flex-wrap:wrap}
+  #gh-assistant .gh-body {padding-inline:16px}
+}
+#gh-assistant .gh-goals {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-radius:12px;padding:4px;background:#101013}
+#gh-assistant .gh-goals button {padding:6px 2px;font-size:12px;background:transparent;border:0;color:#bcbcc5}
+#gh-assistant .gh-goals button[aria-pressed=true] {background:#403029;color:#ffb18d}
+#gh-assistant .gh-take {display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #343439}
+#gh-assistant .gh-take button {min-height:32px;padding:6px 12px}
+#gh-assistant .gh-take .gh-link {background:transparent;border:0;color:#bdbec6}
+#gh-assistant .gh-take .gh-listen {background:#37251e;border-color:#70422d;color:#ffb38e}
+#gh-assistant .gh-length {font-variant-numeric:tabular-nums;font-size:12px;color:#bdbec6;margin-right:auto}
+#gh-assistant .gh-trim {display:flex;gap:6px;align-items:center;width:100%;flex-wrap:wrap}
+#gh-assistant .gh-trim input {appearance:auto;padding:6px;width:67px;height:33px;font-size:13px;line-height:1.2;color:#fff;background:#111114;border:1px solid #414148;border-radius:7px}
+#gh-assistant .gh-trim span {font-variant-numeric:tabular-nums;margin-left:auto;color:#ffb38e;font-size:11px}
+#gh-assistant .gh-help {color:#aaaab6;margin:10px 0;font-size:12px}
+#gh-assistant .gh-prompts {margin-bottom:12px}
+#gh-assistant .gh-prompts button {padding:6px 9px;font-size:12px;min-height:31px}
+#gh-assistant .gh-card p:empty {display:none}
+#gh-assistant .gh-goals button[aria-pressed=true]:hover,
+#gh-assistant .gh-goals button[aria-pressed=true] {color:#ffc9ad;background:#563224}
+#gh-assistant .gh-take.is-listening strong {color:#ff9b6d}
+#gh-assistant .gh-take.is-listening .gh-listen {background:#ff793e;color:#20120d}
+#gh-assistant .gh-seek {display:block;flex:1 0 100%;min-width:0;width:100%;height:13px;accent-color:#ff793e;cursor:pointer;margin:0;padding:0;border:0;background:transparent}
+/* The four entry points live beside the brief. Keep the brand control outside
+   the scrollable navigation so it also remains available on small screens. */
+.gh-symbol, #os-mix-28 svg.gh-symbol {
+  display:block;flex:none;width:17px;height:17px;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+}
+.gh-symbol.gh-flower, #os-mix-28 .gh-symbol.gh-flower {
+  width:21px;height:21px;fill:#ff8048;stroke:none;transform:rotate(-12deg);
+}
+#os-mix-28 .studio-sidebar .gh-hub {
+  flex:none;display:flex;align-items:center;justify-content:flex-start;gap:13px;
+  height:44px;width:100%;padding:0 16px;margin:0 0 13px;background:#261d19;
+  color:#ffb48d;border:1px solid #513223;border-radius:12px;cursor:pointer;
+  font:600 14px/1.4 -apple-system,"PingFang SC",sans-serif;
+}
+#os-mix-28 .studio-sidebar .gh-hub:hover {background:#36251b;border-color:#a14e2a}
+#os-mix-28 .studio-sidebar .gh-next {margin-left:auto;color:#df8b62;width:15px}
+#os-mix-28.is-sidebar-collapsed .gh-hub span,
+#os-mix-28.is-sidebar-collapsed .gh-hub .gh-next {display:none}
+#os-mix-28.is-sidebar-collapsed .studio-sidebar .gh-hub {padding:0;justify-content:center}
+#os-mix-28 .rs-hero:has(.gh-roles) {padding:clamp(44px,8.8vh,94px) 0 33px;min-height:0}
+#os-mix-28 .rs-hero:has(.gh-roles) .studio-home-ambient {
+  background:radial-gradient(ellipse 57% 90% at 50% 18%,#ff864315,transparent 87%);
+}
+#os-mix-28 .gh-roles {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  max-width:700px;width:88%;margin:17px auto 0;
+}
+#os-mix-28 .gh-role, #gh-assistant .gh-role, #gh-assistant .gh-pick {
+  box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;gap:11px;
+  width:100%;height:auto;min-width:0;padding:13px 12px;text-align:left;white-space:normal;
+  color:#f2ebe6;background:#161617;border:1px solid #2c2b2e;border-radius:13px;
+  font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  cursor:pointer;
+}
+#os-mix-28 .gh-role small, #gh-assistant :is(.gh-pick,.gh-role) small {
+  display:block;color:#a5a3aa;font-size:12px;font-weight:400;line-height:1.5;margin-top:2px;
+}
+#os-mix-28 .gh-role .gh-next {display:none}
+.gh-director {--gh-tint:#ffa16b}
+.gh-producer {--gh-tint:#a6c3ff}
+.gh-critic {--gh-tint:#82d8b8}
+.gh-mv {--gh-tint:#c5a4ff}
+#os-mix-28 .gh-role svg:first-child,
+#gh-assistant :is(.gh-role,.gh-pick) svg:first-child {
+  box-sizing:border-box;width:34px;height:34px;padding:7px;color:var(--gh-tint);
+  border-radius:10px;background:#ffffff08;background:color-mix(in srgb,var(--gh-tint) 11%,transparent);
+}
+#os-mix-28 .gh-role:hover,#gh-assistant :is(.gh-role,.gh-pick):hover {
+  background:#222123;border-color:#535255;
+}
+#os-mix-28 :is(.gh-hub,.gh-role):focus-visible, .gh-mv-main:focus-visible {
+  outline:2px solid #ff8d5d;outline-offset:2px;
+}
+#os-mix-28 .studio-composer-tabs button.gh-launch {padding:0 11px}
+#os-mix-28 .studio-row-actions {flex-wrap:wrap}
+#os-mix-28 .studio-row-actions button.gh-launch,
+#os-mix-28 .studio-candidate-actions > button.gh-launch:not(.studio-candidate-play) {padding-inline:10px}
+#os-mix-28 button.gh-launch > svg.gh-symbol,#app button.gh-launch .gh-symbol {height:15px;width:15px}
+#os-mix-28 .studio-timeline-guide:has(.gh-launch) {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#os-mix-28 .studio-timeline-guide button.gh-launch {height:33px}
+#gh-assistant:modal,#gh-assistant::backdrop {overscroll-behavior:contain}
+#gh-assistant::backdrop {overflow:hidden}
+#gh-assistant header {gap:9px;padding:15px 17px}
+#gh-assistant header .gh-symbol:not(.gh-back svg) {width:22px;height:22px;color:var(--gh-tint,#ff924e)}
+#gh-assistant header .gh-back {background:none;border:0;padding:0;width:28px;min-width:28px;color:#c9c7ca}
+#gh-assistant .gh-roles,#gh-assistant .gh-pick-list {display:grid;gap:10px;margin-top:17px}
+#gh-assistant .gh-role,#gh-assistant .gh-pick {background:#212125;border-color:#39393e;padding:15px}
+#gh-assistant .gh-next {margin-left:auto;color:#a7a6aa}
+#gh-assistant .gh-pick span {min-width:0;overflow-wrap:anywhere}
+#gh-assistant .gh-body .gh-lead {margin:7px 0 17px;color:#b8b6bc}
+#gh-assistant .gh-search {
+  width:100%;padding:10px 12px;border:1px solid #414148;border-radius:9px;
+  font:inherit;color:inherit;background:#111114;
+}
+#gh-assistant .gh-card:has(+.gh-actions) {margin-bottom:14px}
+#gh-assistant .gh-actions:empty {display:none}
+#gh-assistant .gh-pick-list {grid-template-columns:minmax(0,1fr)}
+#workspace-scroll .workspace-header .gh-mv-main,body>.top .gh-mv-main {
+  display:inline-flex;align-items:center;gap:6px;flex:none;min-height:32px;
+  margin-left:10px;padding:0 12px;background:#37251e;border:1px solid #70422d;
+  color:#ffb38e;font:600 13px/1.3 -apple-system,"PingFang SC",sans-serif;
+  white-space:nowrap;cursor:pointer;border-radius:17px;
+}
+body>.top .gh-mv-main,body>.top + #app button.gh-launch {
+  background:#fff1e8;color:#9b451c;border-color:#edc6ad;
+}
+#workspace-scroll .workspace-header .gh-mv-main:hover,body>.top .gh-mv-main:hover {border-color:#ff7942}
+@media(max-width:1040px){
+  #os-mix-28 .gh-roles {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #os-mix-28 .gh-role {padding:10px 13px}
+  #os-mix-28 .gh-role .gh-next {display:block;margin-left:auto;width:14px;color:#87878c}
+}
+@media(max-width:880px) {
+  #os-mix-28 .studio-sidebar .gh-hub {padding:0;justify-content:center}
+  #os-mix-28 .gh-hub span,#os-mix-28 .gh-hub .gh-next {display:none}
+}
+@media(max-width:650px){
+  #os-mix-28 .studio-sidebar .gh-hub {height:38px;border-radius:10px;margin-bottom:7px}
+  #os-mix-28 .rs-hero:has(.gh-roles) {padding:32px 0 24px}
+  #os-mix-28 .gh-roles {margin-top:12px;width:100%;gap:7px}
+  #os-mix-28 .gh-role {padding:10px 8px;font-size:13px;gap:7px}
+  #os-mix-28 .gh-role small {font-size:11px}
+  #os-mix-28 .gh-role svg:first-child {width:28px;height:28px;padding:5px;border-radius:8px}
+  #os-mix-28 .gh-role .gh-next {display:none}
+  #os-mix-28 .studio-row-actions button.gh-launch {height:26px;min-height:26px;font-size:11px}
+  #os-mix-28 .rs-inputtools button.gh-launch .gh-symbol {display:none}
+  #workspace-scroll .workspace-header .gh-mv-main,body>.top .gh-mv-main {font-size:12px;padding:0 9px;margin:0}
+  body>.top:has(.gh-mv-main) {padding-inline:10px;gap:8px;flex-wrap:wrap;height:auto;min-height:54px;padding-block:8px}
+  body>.top #project-title {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(max-width:374px){
+  #os-mix-28 .gh-role small {display:none}
+  #os-mix-28 .gh-role {font-size:12px;padding:9px 6px;gap:4px}
+  #os-mix-28 .gh-role svg:first-child {width:24px;height:24px;padding:4px}
+}
+@media(max-width:520px){
+  #os-mix-28 .rs-inputtools button.gh-launch span {display:none}
+  #os-mix-28 .rs-inputtools button.gh-launch svg.gh-symbol {display:block}
+  #os-mix-28 .rs-inputtools button.gh-launch {padding:0;min-width:32px;height:32px;justify-content:center}
+  #os-mix-28 .rs-promptbottom,#os-mix-28 .rs-prompt-actions {gap:4px}
+}
