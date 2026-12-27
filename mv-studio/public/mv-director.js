@@ -1,3 +1,4 @@
+import {mountCollection} from './mv-collection.js';
 import {localUrl,musicUrl} from './integration.js';
 import {selectMusicRange,timedLyrics,affectedShots,DIRECTOR_RATIOS} from './mv-director-domain.js';
 import {icon,hydrateIcons} from './icons.js';
@@ -17,6 +18,19 @@ const busy=()=>submitting||quoting||(currentJob&&!done.has(currentJob.status));
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>$('notice').hidden=true,7000);}
 function range(){return selectMusicRange(project(),selection);}
 function chosen(){try{return range();}catch{return null;}}
+window.osmanthusMVContext=()=>{
+  if(!session?.id||!$('app').querySelector('.steps'))return null;
+  const context={id:session.id,title:session.title||'未命名 MV',revision:session.revision,
+    text:$('app').querySelector('[name=idea]')?.value??idea};
+  if(session.musicLink?.projectId)context.songId=session.musicLink.projectId;
+  const r=chosen();
+  if(!r)return context;
+  let lines=timedLyrics(project());
+  // The listening range has extra lead-in and tail. Keep adjacent lines out of a lyric selection.
+  if(r.mode==='lyrics')lines=lines.slice(r.from,r.to+1);
+  const lyrics=lines.filter(l=>l.end>r.start&&l.start<r.end).map(l=>l.text).join(' / ');
+  return {...context,start:r.start,end:r.end,lyrics};
+};
 const sessionStamp=()=>session?session.id+':'+session.updatedAt:'';
 const shotVideoUrl=(s,id)=>'/files/'+(s.productionMode==='lip-sync'?'wan3-tasks':s.productionMode?'seedance25-video':'aliyun-video')+'/'+id+'/video.mp4';
 const money=n=>Number.isFinite(n)?'¥'+n.toFixed(2):'未设置';
@@ -95,7 +109,7 @@ function render(){
   let content='';
   if(step==='range'){
     const lines=timedLyrics(project()),r=chosen();
-    content=`<div class="page-intro"><h1>让这首歌，拥有画面</h1><p>选好音乐，写下画面想法。角色、场景与镜头会一起出现在方案里。</p></div><div class="split"><section class="panel"><h2>想制作哪一段？</h2><div class="choices">${[['full','整首歌曲'],['lyrics','选歌词'],['range','选时间']].map(([mode,label])=>`<button data-mode="${mode}" aria-pressed="${selection.mode===mode}" ${disabled}>${label}</button>`).join('')}</div>
+    content=`<div class="page-intro"><h1>音乐和画面</h1><p>选择片段，写下你想看到的人物、场景或动作。</p></div><div class="split"><section class="panel"><h2>想制作哪一段？</h2><div class="choices">${[['full','整首歌曲'],['lyrics','选歌词'],['range','选时间']].map(([mode,label])=>`<button data-mode="${mode}" aria-pressed="${selection.mode===mode}" ${disabled}>${label}</button>`).join('')}</div>
     ${selection.mode==='lyrics'?(lines.length?`<div class="lyrics">${lines.map((line,i)=>`<label class="lyric ${i>=selection.from&&i<=selection.to?'selected':''}" data-line="${i}"><input type="checkbox" data-lyric="${i}" ${i>=selection.from&&i<=selection.to?'checked':''} ${disabled}><span>${esc(line.text)}</span><small>${time(line.start)}</small></label>`).join('')}</div>`:`<div class="manual-lyrics"><label>歌词（每行一句）<textarea name="manual-lyrics" rows="6" maxlength="12000" placeholder="把歌词按行粘贴进来，例如：&#10;雨夜慢慢走回家&#10;风把委屈都吹散" ${disabled}></textarea></label><div class="range-fields"><label>起始（秒）<input name="manual-start" type="number" step="0.1" min="0" value="0" ${disabled}></label><label>覆盖总时长（秒）<input name="manual-span" type="number" step="0.1" min="1" value="${Math.min(30,session.source.duration).toFixed(1)}" ${disabled}></label></div><div class="actions"><button data-action="apply-lyrics" ${disabled}>应用歌词时间轴</button></div><p class="hint">这台机器没有歌词对齐引擎，所以先按你给的起止范围把每行歌词平均铺开，之后就能按歌词选段。</p></div>`):selection.mode==='full'?'<p>包含歌曲的前奏、间奏和尾奏。</p>':''}
     ${!lines.length&&selection.mode!=='lyrics'?'<p class="hint">这首歌还没有可用的歌词时间轴，可以手动填入，或按时间选段。</p>':''}
     ${selection.mode!=='full'?`<div class="range-fields"><label>开始（秒）<input name="start" type="number" step="0.1" min="0" value="${r?.start??selection.start??0}" ${disabled}></label><label>结束（秒）<input name="end" type="number" step="0.1" max="${session.source.duration}" value="${r?.end??selection.end??Math.min(15,session.source.duration)}" ${disabled}></label></div>`:''}
@@ -117,7 +131,7 @@ function render(){
       return `<article class="card director-card ${isShot?'director-shot':''}" id="card-${esc(item.id)}"><div class="card-visual">${visual}${isShot?`<span class="shot-index">镜头 ${String(plan.shots.indexOf(item)+1).padStart(2,'0')}</span>`:''}</div><div class="body"><div class="director-card-heading"><h3>${esc(item.name)}</h3><span class="director-status" ${isShot?`data-director-shot-status="${esc(item.id)}" data-status="${esc(task?.status||'queued')}"`:''}>${esc(state)}</span></div>${isShot?`<small>${time(item.start)}—${time(item.end)}${associations?' · '+esc(associations):''}</small><p class="director-lyric">${esc((item.lyrics||[]).map(l=>l.text).join(' / ')||'前奏、间奏或无歌词片段')}</p>${taskRef}`:''}<p>${esc(item.description)}</p><div class="actions">${isShot?`<button data-listen="${esc(item.id)}">${icon('play')}试听对应音乐</button>`:''}<button data-edit="${esc(item.id)}" ${disabled}>${icon('edit')}修改</button>${retry}</div></div></article>`;
     };
     const scriptRows=plan.shots.map((shot,i)=>`<tr><th scope="row"><span class="director-number">${String(i+1).padStart(2,'0')}</span><br>${time(shot.start)}—${time(shot.end)}</th><td>${esc((shot.lyrics||[]).map(line=>line.text).join(' / ')||'前奏、间奏或无歌词片段')}</td><td><strong>${esc(shot.name)}</strong><p>${esc(shot.description)}</p><button data-edit="${esc(shot.id)}" ${disabled}>${icon('edit')}修改镜头</button></td><td>${esc(byId(plan.scenes,shot.sceneId)||'—')}</td><td>${esc((shot.characterIds||[]).map(id=>byId(plan.characters,id)).filter(Boolean).join('、')||'—')}</td></tr>`).join('');
-    content=`<div class="director-flow"><div class="page-intro director-intro"><span class="director-kicker">OSMANTHUS · MV WORKSPACE</span><h1>让音乐，变成看得见的故事</h1><p>从音乐到画面，一步一步完成你的 MV。</p></div>
+    content=`<div class="director-flow"><div class="page-intro director-intro"><h1>检查画面方案</h1><p>查看剧本与分镜，确认后再制作。</p></div>
     <section class="director-stage panel" id="director-blueprint"><div class="director-stage-heading"><div><span class="director-kicker">01 · 音乐与创意</span><h2>你的 MV 创意蓝图</h2></div><span class="director-stage-badge">方案已准备</span></div><p class="director-summary">${esc(plan.summary)}</p><div class="director-blueprint-meta"><span>${time(session.range.start)}—${time(session.range.end)}</span><span>${plan.shots.length} 个镜头</span><span>${esc(session.ratio)}</span><span>${esc(plan.style)}</span></div><div class="actions"><button data-edit="all" ${disabled}>${icon('edit')}修改整体方向</button><button data-step="range" ${disabled}>调整音乐选段</button></div></section>
     <section class="director-stage panel" id="director-script"><div class="director-stage-heading"><div><span class="director-kicker">02 · 创意脚本</span><h2>让每一句歌词都有画面</h2></div><span class="director-stage-badge">${plan.shots.length} 个镜头</span></div><p class="hint">时间以原歌曲为准；修改角色、场景或镜头会保留其他部分。</p><div class="director-table-wrap"><table class="director-table"><thead><tr><th>时间</th><th>歌词</th><th>画面与镜头</th><th>场景</th><th>角色</th></tr></thead><tbody>${scriptRows}</tbody></table></div></section>
     <section class="director-stage panel" id="director-assets"><div class="director-stage-heading"><div><span class="director-kicker">03 · 视觉素材</span><h2>角色与场景</h2></div><span class="director-stage-badge">${missing?`还有 ${missing} 张预览待制作`:'预览图已准备'}</span></div><p class="hint">角色和场景作为分镜参考，保持画面之间的关联。</p>${plan.characters.length?`<div class="section-head"><h3>角色</h3></div><div class="cards">${plan.characters.map(card).join('')}</div>`:'<p class="hint">这份方案以场景和视觉表达为主，无需人物。</p>'}<div class="section-head"><h3>场景</h3></div><div class="cards">${plan.scenes.map(card).join('')}</div><div class="actions"><button data-action="previews" class="${missing?'primary':''}" ${disabled||!missing?'disabled':''}>${missing?`制作 ${missing} 张预览图`:'预览图已齐全'}</button></div></section>
@@ -130,6 +144,7 @@ function render(){
   }
   ideaSuggestions?.destroy();$('app').innerHTML=heading()+'<section id="progress" class="progress" aria-live="polite" hidden></section>'+content;ideaSuggestions=startPromptSuggestions($('app').querySelector('textarea[name=idea]'),['雨夜里一个人走回家，最后在窗边看到温暖的灯光','两个人在海边重逢，用电影感镜头记录他们的故事','跟随音乐穿过城市夜景，从孤独走向希望']);renderProgress();renderCost();void refreshCost();
   window.OsmanthusBridge?.shots(session, audio);
+  window.dispatchEvent(new Event('osmanthus:mv-context'));
 }
 async function detectShotRetry(){
   try{
@@ -280,10 +295,12 @@ try{
   }else{
     $('advanced').hidden=false;$('nav-mv-library').setAttribute('aria-current','page');$('view-title').textContent='我的 MV';
     const library=(await api('/api/mv-director')).sessions;
-    $('app').innerHTML=`<div class="library-heading"><div><h1>我的 MV</h1><p>把你的音乐，变成看得见的故事。</p></div><a class="button-link primary" href="${esc(musicUrl())}">${icon('plus')}选择一首歌曲</a></div><div class="library">${library.map(s=>{
+    $('app').innerHTML=`<div class="library-heading"><div><h1>我的 MV</h1><p>选一首歌，开始设计镜头。</p></div><a class="button-link primary" href="${esc(musicUrl({view:'library'}))}">${icon('plus')}从作品库选择</a></div><div class="library">${library.map(s=>{
       const preview=s.previews?.[s.plan?.shots?.[0]?.id]?.url||Object.values(s.previews||{}).find(p=>p.url)?.url;
-      return `<a class="library-card" href="${esc(localUrl('/director.html'))}?session=${s.id}"><div class="library-art">${preview?`<img src="${esc(localUrl(preview))}" alt="${esc(s.title)}" loading="lazy">`:`<div class="placeholder">${icon('film')}</div>`}<span class="library-badge">${s.generated?'已有成片':s.plan?'方案已保存':'待设计'}</span></div><div class="library-copy"><strong>${esc(s.title)}</strong><small>${s.range?`${time(s.range.end-s.range.start)} · `:''}${esc(s.ratio||'16:9')} · ${s.generated?'继续查看':s.plan?'继续创作':'设计画面'}</small></div></a>`;
-    }).join('')}</div>${library.length?'':'<section class="panel"><p>从音乐作品点击「创作 MV」，歌曲和歌词会自动带入。</p></section>'}`;
+      return `<a class="library-card" href="${esc(localUrl('/director.html'))}?session=${encodeURIComponent(s.id)}"><div class="library-art">${preview?`<img src="${esc(localUrl(preview))}" alt="${esc(s.title)}" loading="lazy">`:`<div class="placeholder">${icon('film')}</div>`}<span class="library-badge">${s.generated?'已有成片':s.plan?'方案已保存':'待设计'}</span></div><div class="library-copy"><strong>${esc(s.title)}</strong><small>${s.range?`${time(s.range.end-s.range.start)} · `:''}${esc(s.ratio||'16:9')} · ${s.generated?'继续查看':s.plan?'继续创作':'设计画面'}</small></div></a>`;
+    }).join('')}</div>${library.length?'':'<section class="panel"><p>还没有 MV。打开作品库，点击歌曲旁的「创作 MV」即可带入歌曲和歌词。</p></section>'}`;
+    mountCollection($('app').querySelector('.library'), library);
   }
 }catch(e){$('app').innerHTML=`<div class="page-intro"><h1>暂时无法打开这首歌</h1><p>${esc(e.message)}</p></div><a class="button-link" href="${esc(musicUrl())}">${icon('back')}返回音乐工作台</a>`;}
+if(!session||!$('app').querySelector('.steps'))window.dispatchEvent(new Event('osmanthus:mv-context'));
 window.APP_READY=true;void detectShotRetry();

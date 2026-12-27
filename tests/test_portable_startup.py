@@ -115,6 +115,20 @@ class PortableTests(unittest.TestCase):
                 self.assertEqual(call(base, '/api/scoring-health'), {'ready': True, 'port': score_port})
                 self.assertIn(b'/api/scoring-health', call(base, '/video-scoring'))
                 self.assertIn(b'<canvas', call(base, '/visualizer/'))
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                for name, mime in [('lyric-pv.js', 'text/javascript'), ('lyric-pv.css', 'text/css'),
+                                   ('jizura.html', 'text/html'), ('jizura-LICENSE.txt', 'text/plain')]:
+                    with self.subTest(asset=name):
+                        request = urllib.request.Request(base + '/' + name + '?v=1')
+                        with opener.open(request, timeout=10) as response:
+                            self.assertEqual(response.headers.get_content_type(), mime)
+                            self.assertEqual(response.read(), (music / name).read_bytes())
+                            if name == 'jizura.html':
+                                policy = response.headers['Content-Security-Policy']
+                                self.assertIn("default-src 'none'", policy)
+                                self.assertIn("frame-ancestors 'self'", policy)
+                                self.assertIn("connect-src blob: data:", policy)
+                                self.assertNotIn("https:", policy)
                 empty=call(base,'/api/project')
                 self.assertTrue(empty['empty']);self.assertEqual(empty['tracks'],[])
                 self.assertFalse((music/'data/project.json').exists(),'Empty startup must not invent or overwrite a song')

@@ -50,7 +50,7 @@ function setBusy(value){busy=value;const unavailable=value||!hasProjectAudio();f
   $('piano-cleanup').disabled=unavailable;
   for(const el of document.querySelectorAll('.track button,.track input'))el.disabled=unavailable;
   $('send').disabled=unavailable||chatPending;
-  $('ready').textContent=value?'正在处理…':hasProjectAudio()?'工程已就绪':'音轨按需载入';}
+  $('ready').textContent=value?'正在处理…':project?.empty?'尚未建立工程':hasProjectAudio()?'工程已就绪':'音轨按需载入';}
 function stop(reset=false){if(playing)position=liveTime();playing=false;
   for(const node of nodes){try{node.source.stop();}catch{}node.source.disconnect();node.gain.disconnect();node.analyser.disconnect();}nodes=[];
   if(reset)position=0;$('play').textContent='播放';event(reset?'stop':'pause');window.syncGenerationTransport?.();}
@@ -110,7 +110,7 @@ function paintSwitches(){
 }
 function updateMixHistory(){
   $('undo').disabled=busy||!project.can_undo;$('redo').disabled=busy||!project.can_redo;
-  $('project-info').textContent=`工程 ${project.id} · 版本 ${project.revision} · 状态 ${project.fingerprint.slice(0,12)}`;
+  $('project-info').textContent=project.empty?'暂无编辑记录':`工程 ${project.id} · 版本 ${project.revision} · 状态 ${project.fingerprint.slice(0,12)}`;
   $('history').replaceChildren(...project.history.map(h=>{const li=document.createElement('li');li.className=h.applied?'':'pending';li.textContent=`${h.origin==='dialogue'?'对话':'手动'}：${h.label}`;return li;}));
 }
 function toggleTrack(id){if(busy)return;if(!hasProjectAudio()){const identifier=project?.id;void prepareAudio().then(()=>{if(project?.id===identifier)toggleTrack(id);}).catch(e=>notice(e.message,true));return;}const started=performance.now(),t=project.tracks.find(t=>t.id===id);if(!t)return;
@@ -162,7 +162,7 @@ function paintArrangementUI(){
   const source=project?.tracks.find(t=>t.id===selected);
   $('reorchestrate-guitar').disabled=busy||arrangementStarting||!!running||!source?.id.startsWith('piano_add_');
   $('add-arrangement-candidate').textContent=part?.operation==='reorchestrate'?'试听并决定替换（钢琴 → 木吉他）':'试听并决定加入';
-  $('generate-piano-range').disabled=busy||arrangementStarting||!!running;$('generate-piano-full').disabled=busy||arrangementStarting||!!running;
+  $('generate-piano-range').disabled=$('generate-piano-full').disabled=busy||!!project?.empty||arrangementStarting||!!running;
   for(const id of ['add-piano-part','add-arrangement-candidate'])$(id).disabled=busy||!part;
   $('add-piano-part').hidden=!part;
   if(part)$('add-piano-part').textContent=`试听${part.operation==='reorchestrate'?'木吉他替换':'钢琴候选'} · ${part.range_seconds.map(formatSeconds).join('–')}秒`;
@@ -172,7 +172,7 @@ function paintArrangementUI(){
     job?.stage==='ready'?`${job.reused_from?'已复用':'已生成'} ${job.note_count} 个音符的候选，请选择后加入试听。`:
     job?.error?job.error:'可使用当前选区，也可为整首歌曲生成钢琴伴奏候选。');
 }
-async function refreshArrangements(force=false){if(!project||arrangementPolling)return;
+async function refreshArrangements(force=false){if(!project||project.empty||arrangementPolling)return;
   if(!force&&arrangementProject===project.id&&!['queued','analyzing','rendering'].includes(arrangementJob?.stage))return;
   arrangementPolling=true;const id=project.id;
   try{const result=await api(`/api/arrangements/project/${id}`);if(project.id!==id)return;
@@ -197,7 +197,6 @@ async function createPiano(full,rearrange=false){if(busy||arrangementStarting)re
 $('reorchestrate-guitar').onclick=()=>createPiano(false,true);
 $('generate-piano-range').onclick=()=>createPiano(false);$('generate-piano-full').onclick=()=>createPiano(true);
 $('piano-candidate-select').onchange=e=>{window.pauseCandidatePreview?.();candidateId=e.target.value;paintArrangementUI();};
-setInterval(refreshArrangements,1000);
 function drawWave(canvas,track){const box=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;
   canvas.width=Math.max(1,Math.round(box.width*dpr));canvas.height=Math.round(85*dpr);
   const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);const w=box.width,h=85;
@@ -222,6 +221,7 @@ function updateSelection(){selection=[Number($('start').value),Number($('end').v
 function renderRuler(){
   if(!project)return;
   const scale=$('ruler-scale');const width=scale.clientWidth||700;
+  if(project.empty){scale.replaceChildren();return;}
   const labelStep=width/project.duration*5>=44?5:(width/project.duration*10>=44?10:20);
   scale.replaceChildren();
   function tick(time,label,edge){const span=document.createElement('span');span.className='ruler-tick'+(label?' major':'')+(edge?' '+edge:'');
@@ -243,8 +243,8 @@ function attachSeekHandle(handle,wrap){let drag=null;
     if(resume&&position<project.duration)play().catch(e=>notice(e.message,true));};
 }
 function render(){
-  $('song-title').textContent=project.title;
-  $('separation-note').textContent=project.tracks.some(t=>t.generated)?'新增钢琴是新编伴奏候选，听感待验收；原钢琴、吉他为估计分轨，可能有串音，其他伴奏已扣除对应估计。':project.instrument_routing?.length?'独立器乐轨道由原歌曲估计分离，可能有串音或残留；其他伴奏持续扣除对应估计。移除声部后可撤销恢复。':'当前分为人声、鼓组、贝斯和其他伴奏。其他伴奏仍可能包含钢琴、吉他和弦乐。';
+  $('song-title').textContent=project.empty?'尚未建立工程':project.title;
+  $('separation-note').textContent=project.empty?'歌曲分轨完成后，音轨会显示在这里。':project.tracks.some(t=>t.generated)?'新增钢琴是新编伴奏候选，听感待验收；原钢琴、吉他为估计分轨，可能有串音，其他伴奏已扣除对应估计。':project.instrument_routing?.length?'独立器乐轨道由原歌曲估计分离，可能有串音或残留；其他伴奏持续扣除对应估计。移除声部后可撤销恢复。':'当前分为人声、鼓组、贝斯和其他伴奏。其他伴奏仍可能包含钢琴、吉他和弦乐。';
   $('duration').textContent=clock(project.duration);$('seek').max=project.duration;$('start').max=project.duration;$('end').max=project.duration;
   $('track-count').textContent=`${project.tracks.length} 条音轨 · 本地工程`;
   const order=['vocals','drums','bass','other','piano','guitar'];
@@ -275,7 +275,7 @@ function render(){
       $('start').value=Math.min(dragStart,end).toFixed(2);$('end').value=Math.max(dragStart,end).toFixed(2);}dragStart=null;updateSelection();};
     wrap.onpointercancel=()=>{dragStart=null;};attachSeekHandle(row.querySelector('.playhead'),wrap);$('tracks').append(row);drawWave(row.querySelector('canvas'),track);
   }
-  $('project-info').textContent=`工程 ${project.id} · 版本 ${project.revision} · 状态 ${project.fingerprint.slice(0,12)}`;
+  $('project-info').textContent=project.empty?'暂无编辑记录':`工程 ${project.id} · 版本 ${project.revision} · 状态 ${project.fingerprint.slice(0,12)}`;
   $('history').replaceChildren(...project.history.map(h=>{const li=document.createElement('li');li.className=h.applied?'':'pending';li.textContent=`${h.origin==='dialogue'?'对话':'手动'}：${h.label}`;return li;}));
   updateSelection();renderRuler();setBusy(busy);
 }
@@ -287,6 +287,7 @@ async function prepareAudio(){
   if(hasProjectAudio())return project;
   if(audioPreparation)return audioPreparation;
   if(!project)throw Error('歌曲工程尚未载入，请刷新后重试。');
+  if(project.empty)throw Error('请先创作歌曲并准备音轨。');
   if(busy)throw Error('当前歌曲正在处理，请稍后重试。');
   const target=project;setBusy(true);notice('正在载入歌曲音轨，其他创作页面可继续使用。');
   const task=(async()=>{try{await accept(target);event('audio-ready');return project;}
@@ -295,7 +296,7 @@ async function prepareAudio(){
   audioPreparation=task;return task;
 }
 async function accept(next){const old=project,serial=++audioAcceptSerial;
-  const newOriginal=originalProjectKey!==originalKey(next)||!original?decode(next.original_audio_url):Promise.resolve(original);
+  const newOriginal=next.empty?null:originalProjectKey!==originalKey(next)||!original?decode(next.original_audio_url):Promise.resolve(original);
   const loading=Promise.all(next.tracks.map(async t=>{
     if(buffers.get(t.id)?.key===t.audio_key)return [t.id,buffers.get(t.id)];
     return [t.id,{key:t.audio_key,buffer:await decode(t.audio_url)}];}));
@@ -315,6 +316,7 @@ async function accept(next){const old=project,serial=++audioAcceptSerial;
   // Export links are revision-specific; never present an old mix as the current export.
   if(old?.fingerprint!==next.fingerprint){$('downloads').replaceChildren();lastExport=null;}
   render();
+  if(old?.empty&&!next.empty)initializeProjectTools();
 }
 async function mutate(path,body={},success='已更新工程',{preservePlayback=false}={}){
   if(!hasProjectAudio()){try{await prepareAudio();}catch{return;}}
@@ -371,14 +373,13 @@ $('prepare-instruments').onclick=async()=>{if(busy||!await settleTrackSwitches()
   try{const id=project.id;const state=await api('/api/instruments/prepare',{project_id:id,revision:project.revision});
     instrumentStatus={...state,projectId:id};notice('器乐分轨准备已启动，不影响已有修改。');}
   catch(e){notice(e.message,true);}finally{setBusy(false);refreshInstruments();}};
-async function refreshInstruments(){if(!project||instrumentPolling||(project.piano_available&&project.guitar_available))return;instrumentPolling=true;const id=project.id;
+async function refreshInstruments(){if(!project||project.empty||instrumentPolling||(project.piano_available&&project.guitar_available))return;instrumentPolling=true;const id=project.id;
   try{const state=await api(`/api/instruments/${id}`);if(project.id!==id)return;
     instrumentStatus={...state,projectId:id};setBusy(busy);
     if(state.stage==='ready'&&(!project.piano_available||!project.guitar_available)&&!busy){
       await mutate('/api/instruments/load',{},'钢琴和吉他估计分轨已准备。点击对应按钮加入工程，再试听判断分离质量。');}}
   catch(e){if(project.id===id){instrumentStatus={projectId:id,stage:'error',error:e.message};setBusy(busy);}}
   finally{instrumentPolling=false;}}
-setInterval(refreshInstruments,3000);
 $('piano-cleanup').onchange=e=>mutate('/api/edit',{command:{type:'piano_cleanup',track_id:'piano',level:e.target.value}},'已切换钢琴净化版本。可单独试听对比，也可以撤销。');
 for(const id of ['start','end','track-select'])$(id).oninput=()=>{if(project){updateSelection();paintArrangementUI();}};
 $('undo').onclick=()=>mutate('/api/undo',{},'已撤销；音轨已恢复至上一步。',{preservePlayback:true});$('redo').onclick=()=>mutate('/api/redo',{},'已重做。',{preservePlayback:true});
@@ -439,7 +440,15 @@ async function activateProject(identifier,{preservePreview=false}={}){if(busy)th
 async function loadInitialProject(){
   try{project=await api('/api/project');
     if(Number.isFinite(project?.duration)&&project.duration>0){$('start').value=project.duration>45?30:0;$('end').value=Math.min(45,project.duration);}
-    if(window.osmanthusIntegrated){render();setBusy(false);notice('选择歌曲开始创作；进入 Studio 或播放混音时载入音轨。');event('metadata-ready');}
+    if(project.empty){
+      $('start').value=$('end').value=0;
+      $('lyric-status').textContent='歌曲就绪后即可查看歌词。';
+      $('lyric-follow').disabled=true;
+      $('svc-create').disabled=true;
+      $('voice-library-select').replaceChildren(new Option('建立工程后可选择音色',''));
+      render();setBusy(false);notice('先创作歌曲或打开已有工程，即可编辑音轨。');event('empty');
+    }
+    else if(window.osmanthusIntegrated){render();setBusy(false);notice('选择歌曲开始创作；进入 Studio 或播放混音时载入音轨。');event('metadata-ready');}
     else{await accept(project);setBusy(false);notice('工程已就绪。先试听，再用对话或手动控件修改同一段。');event('ready');}
   }catch(error){notice(error.message,true);$('ready').textContent='载入失败';}
 }
@@ -460,29 +469,39 @@ const sharedTransport={
     if(resume&&position<project.duration)await play();},
   volume(value){playbackVolume=Math.max(0,Math.min(1,Number(value)));if(outputGain)outputGain.gain.setTargetAtTime(playbackVolume,audioContext.currentTime,.005);}
 };
-if(project)candidateReview=initializeCandidateReview({getProject:()=>project,getSelection:()=>selection,transport:sharedTransport,settle:settleTrackSwitches,
-  container:document.getElementById('studio-candidate-mount'),
-  apply:async review=>{const result=await mutate(`/api/candidate-reviews/${review.id}/apply`,{},'已应用试听候选，可撤销恢复。');
-    if(!result)throw Error('候选尚未应用，请检查工程提示');
-    if(review.kind==='vocal'){await window.refreshVocalScore?.();await window.refreshVoiceConversion?.();}
-    return result;}});
-if(project)initializeSections({getProject:()=>project,transport:sharedTransport,settle:settleTrackSwitches,mount:document.getElementById('studio-navigation-mount'),
-  onSelectRange:range=>{$('start').value=range.start_seconds;$('end').value=range.end_seconds;updateSelection();}});
-if(project)initializeScore({getProject:()=>project,transport:sharedTransport,settle:settleTrackSwitches});
+// The empty workspace carries a revision for activation, but has no audio or
+// project endpoints. Keep preview lyrics and song creation available meanwhile.
+function editingProject(){return project?.empty?null:project;}
+function initializeProjectTools(){
+  if(!editingProject()||candidateReview)return;
+  setInterval(refreshArrangements,1000);
+  setInterval(refreshInstruments,3000);
+  candidateReview=initializeCandidateReview({getProject:editingProject,getSelection:()=>selection,transport:sharedTransport,settle:settleTrackSwitches,
+    container:document.getElementById('studio-candidate-mount'),
+    apply:async review=>{const result=await mutate(`/api/candidate-reviews/${review.id}/apply`,{},'已应用试听候选，可撤销恢复。');
+      if(!result)throw Error('候选尚未应用，请检查工程提示');
+      if(review.kind==='vocal'){await window.refreshVocalScore?.();await window.refreshVoiceConversion?.();}
+      return result;}});
+  initializeSections({getProject:editingProject,transport:sharedTransport,settle:settleTrackSwitches,mount:document.getElementById('studio-navigation-mount'),
+    onSelectRange:range=>{$('start').value=range.start_seconds;$('end').value=range.end_seconds;updateSelection();}});
+  initializeScore({getProject:editingProject,transport:sharedTransport,settle:settleTrackSwitches});
+  initializeVoiceLibrary({getProject:editingProject,transport:sharedTransport,settle:settleTrackSwitches});
+  initializeConversions({getProject:editingProject,transport:sharedTransport,settle:settleTrackSwitches,
+    review:async variant=>candidateReview.open({kind:'vocal',candidate_id:variant}),
+    apply:async variant=>{if(variant!=='original')return candidateReview.open({kind:'vocal',candidate_id:variant});
+      const result=await mutate('/api/edit',{command:{type:'vocal_variant',track_id:'vocals',variant_id:variant}},'主唱已恢复，所有轨道修改已保留。',{preservePlayback:true});if(!result)throw Error('主唱切换未完成，请查看工程提示后重试');}});
+  if(!document.getElementById('experimental-vocals').hidden)initializeVocals({getProject:editingProject,transport:sharedTransport,settle:settleTrackSwitches,
+    apply:async variant=>{if(variant!=='original')return candidateReview.open({kind:'vocal',candidate_id:variant});
+      window.pauseScorePreview?.();await mutate('/api/edit',{command:{type:'vocal_variant',track_id:'vocals',variant_id:variant}},'主唱已恢复，试听开关与片段修改已保留。',{preservePlayback:true});await window.refreshVocalScore?.();}});
+}
+initializeProjectTools();
 if(project&&!window.osmanthusIntegrated)initializeGeneration({getProject:()=>project,activate:activateProject,stopEditor:()=>{window.pauseScorePreview?.();window.pauseVocalPreview?.();window.pauseVoiceLibraryPreview?.();stop();},transport:sharedTransport});
-if(project)initializeVoiceLibrary({getProject:()=>project,transport:sharedTransport,settle:settleTrackSwitches});
-if(project)initializeLyrics({getProject:()=>project,transport:sharedTransport});
-if(project)initializeConversions({getProject:()=>project,transport:sharedTransport,settle:settleTrackSwitches,
-  review:async variant=>candidateReview.open({kind:'vocal',candidate_id:variant}),
-  apply:async variant=>{if(variant!=='original')return candidateReview.open({kind:'vocal',candidate_id:variant});
-    const result=await mutate('/api/edit',{command:{type:'vocal_variant',track_id:'vocals',variant_id:variant}},'主唱已恢复，所有轨道修改已保留。',{preservePlayback:true});if(!result)throw Error('主唱切换未完成，请查看工程提示后重试');}});
-if(project&&!document.getElementById('experimental-vocals').hidden)initializeVocals({getProject:()=>project,transport:sharedTransport,settle:settleTrackSwitches,
-  apply:async variant=>{if(variant!=='original')return candidateReview.open({kind:'vocal',candidate_id:variant});
-    window.pauseScorePreview?.();await mutate('/api/edit',{command:{type:'vocal_variant',track_id:'vocals',variant_id:variant}},'主唱已恢复，试听开关与片段修改已保留。',{preservePlayback:true});await window.refreshVocalScore?.();}});
+if(project)initializeLyrics({getProject:editingProject,transport:sharedTransport});
 document.addEventListener('play',event=>{if(event.target?.id!=='candidate-review-audio')window.pauseCandidatePreview?.();},true);
 if(window.osmanthusIntegrated)window.osmanthusEngine={
-  api,transport:sharedTransport,activate:activateProject,accept,mutate,settle:settleTrackSwitches,prepareAudio,canPrepareAudio:()=>!busy&&!!project,
+  api,transport:sharedTransport,activate:activateProject,accept,mutate,settle:settleTrackSwitches,prepareAudio,canPrepareAudio:()=>!busy&&!!project&&!project.empty,
   getProject:()=>project,ready:()=>!busy&&hasProjectAudio(),
+  overview:compute=>hasProjectAudio()?compute(project,Object.fromEntries(buffers)):[],
   setSelection(track,start,end){if(track)$('track-select').value=track;$('start').value=start;$('end').value=end;updateSelection();},
   playRange:(start,end)=>play(start,end),pause:()=>stop(),toggleTrack,
   previewLevel(id,level){

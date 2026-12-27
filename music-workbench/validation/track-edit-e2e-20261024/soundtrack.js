@@ -400,7 +400,7 @@
       g.fillStyle = '#ffffff0e';
       g.fillRect(0, y - 20, w, 1);
       g.fillRect(0, y, w, 1);
-      g.fillStyle = ['#9a9db1', '#8ec7b8', '#dfa768'][i];
+      g.fillStyle = ['#9a9db1', '#8ec7b8', '#d4ff59'][i];
       const max = Math.max(0.25, ...a);
       a.forEach((v, j) => {
         const amp = Math.min(16, (16 * v) / max);

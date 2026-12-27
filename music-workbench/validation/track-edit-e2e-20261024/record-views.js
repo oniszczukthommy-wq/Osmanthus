@@ -25,38 +25,103 @@
       if (target) new MutationObserver(fn).observe(target, options);
     };
 
-    // Original jacket, record grooves and die-cut flower. No network assets.
+    // Only songs with no supplied artwork use the local album sheet.
+    function sleeve(item, id) {
+      if (!id || item.dataset.rvCover === id) return;
+      let hash = 0;
+      for (const letter of id) hash = (hash * 31 + letter.codePointAt(0)) >>> 0;
+      const pos = ['.35%', '50%', '99.65%'];
+      item.style.setProperty('--rv-sx', pos[hash % 3]);
+      item.style.setProperty('--rv-sy', pos[Math.floor(hash % 9 / 3)]);
+      item.dataset.rvCover = id;
+    }
     function illustration(rack) {
       const art = node('div', 'rv-print');
       art.setAttribute('aria-hidden', 'true');
-      art.innerHTML = '<svg viewBox="0 0 260 170" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-        '<g stroke="#776e88" stroke-width="1.2"><path d="M18 84h23m-11-12v24m188 25h17m-9-9v18M66 14h10m-5-5v10"/></g>' +
-        '<path d="M206 14q0 15 16 16-16 1-16 16-1-15-16-16 15-1 16-16M45 108q0 10 12 11-12 0-12 11 0-11-12-11 12-1 12-11" fill="#ffdc76"/>' +
-        (rack ? '<path d="M82 53l91-32 37 99-94 29z" fill="#75dfc3"/><path d="M84 44l105-10 10 107-104 8z" fill="#b6a4ff"/>' : '') +
-        '<g transform="translate(154 89)"><circle r="62" fill="#101014" stroke="#787382" stroke-width="1.5"/>' +
-        [56,52,48,44,40,36,32].map(r => '<circle r="'+r+'" stroke="#45414f"/>').join('') +
-        '<path d="M0 0l55-20 5 15zM0 0l-55 20-5-15z" fill="#ffffff20"/><circle r="26" fill="#ffdc76"/><circle r="5" fill="#111115"/></g>' +
-        '<g transform="rotate(-12 100 90)"><rect x="48" y="36" width="106" height="108" rx="5" fill="#111115"/>' +
-        '<rect x="46" y="32" width="106" height="108" rx="4" fill="'+(rack ? '#ffdc76' : '#ff7448')+'"/>' +
-        '<path d="M53 32v108M59 128h39m-39 4h28" stroke="#181521" stroke-width="1.3"/>' +
-        '<g transform="translate(102 81)" fill="#26212c">' +
-        Array.from({length:9}, (_,i)=>'<ellipse cy="-19" rx="10" ry="20" transform="rotate('+i*40+')"/>').join('') +
-        '<circle r="12" fill="'+(rack?'#ff7448':'#b6a4ff')+'"/><circle r="3" fill="#19151f"/></g></g></svg>';
+      for (const key of (rack ? ['d','h','g'] : ['c','b','f'])) {
+        const card = node('i', 'rv-jacket');
+        sleeve(card, key);
+        art.append(card);
+      }
       return art;
     }
-
-    // Assign a repeatable colour to cover placeholders, shared by cards and details.
     function sleeves(scope) {
-      for (const item of scope.querySelectorAll('[data-song-row],[data-candidate-card],[data-record-song]')) {
-        const id = item.dataset.songRow || item.dataset.candidateCard || item.dataset.recordSong;
-        let hash = 0;
-        for (const letter of id) hash = (hash * 31 + letter.codePointAt(0)) >>> 0;
-        item.dataset.rvTint = String(hash % 4);
+      for (const item of scope.querySelectorAll('[data-song-row],[data-candidate-card],[data-record-song],.studio-queue-row')) {
+        const id = item.dataset.songRow || item.dataset.candidateCard || item.dataset.recordSong ||
+          find('[data-song-play]',item)?.dataset.songPlay;
+        sleeve(item, id);
+        const title = find('.studio-song-title', item);
+        if (title && title.title !== title.textContent) title.title = title.textContent;
       }
     }
 
+    function arrowKeys(group) {
+      group?.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+        const items = [...group.querySelectorAll('button:enabled:not([hidden])')];
+        const current = items.indexOf(event.target);
+        const to = {ArrowLeft:current-1, ArrowRight:current+1, Home:0, End:items.length-1}[event.key];
+        if (current < 0 || to == null) return;
+        event.preventDefault();
+        const item = items[(to + items.length) % items.length];
+        item.focus();
+        item.click();
+      });
+    }
+    function choices(label) {
+      const group = node('div','rv-views');
+      group.setAttribute('role','group');
+      group.setAttribute('aria-label',label);
+      arrowKeys(group);
+      return group;
+    }
+    function versions() {
+      const index = new Map();
+      for (const batch of window.osmanthusStudio?.batches || []) {
+        if (batch.candidates?.length > 1) {
+          for (const item of batch.candidates) index.set(item.id,{label:item.label, peers:batch.candidates});
+        }
+      }
+      return index;
+    }
+    // Let the user inspect another version without playing or selecting it.
+    function versionSelector(eyebrow, id) {
+      const version = versions().get(id);
+      if (!version) return;
+      const group = choices('查看歌曲版本');
+      for (const item of version.peers) {
+        const tab = node('button','rv-switch',item.label);
+        tab.type = 'button';
+        tab.setAttribute('aria-pressed', String(item.id === id));
+        if (item.id !== id) {
+          tab.dataset.songDetail = item.id;
+          tab.addEventListener('click', () => requestAnimationFrame(() =>
+            find('main[data-studio-detail] .rv-switch[aria-pressed=true]')?.focus({preventScroll:true})
+          ));
+        }
+        group.append(tab);
+      }
+      eyebrow.append(group);
+    }
+
     if (create) {
+      arrowKeys(find('.studio-mode-switch', create));
       const header = find('.studio-results-header', create);
+      const simple = byId('studio-simple-prompt');
+      const counter = node('span','rv-count');
+      find('.studio-simple-tips',create)?.append(counter);
+      const count = () => {
+        if (simple) {
+          counter.textContent = simple.value.length + ' / ' + simple.maxLength;
+          counter.classList.toggle('rv-limit',simple.value.length >= simple.maxLength);
+        }
+      };
+      simple?.addEventListener('input',count);
+      create.addEventListener('click', event => {
+        if (event.target.closest('#studio-clear-create,[data-beginner-hint]')) queueMicrotask(count);
+      });
+      watch(create,count,{attributes:true,attributeFilter:['hidden']});
+      count();
       const composer = find('.studio-composer-tab', create);
       if (composer) composer.textContent = '创作音乐';
       if (header) header.append(button('作品库 ↗', 'rv-link', () => navigate('library')));
@@ -102,9 +167,9 @@
       const rows = find('.tl-rows', library);
       const title = find('.tl-heading h2', library);
       if (title) title.textContent = '我的作品';
-      const toggle = node('div', 'rv-views');
-      toggle.setAttribute('role', 'group');
-      toggle.setAttribute('aria-label', '作品显示方式');
+      const toggle = choices('作品显示方式');
+      const count = find('.tl-count',toolbar);
+      count?.setAttribute('aria-live','polite');
       const set = value => {
         rows.classList.toggle('rv-gallery', value === 'covers');
         for (const child of toggle.children) child.setAttribute('aria-pressed', String(child.dataset.viewMode === value));
@@ -133,6 +198,15 @@
       const refresh = () => {
         reset.hidden = !find('[data-tl-search]', toolbar)?.value && find('select', toolbar)?.value !== 'favorite';
         sleeves(rows);
+        const index = versions();
+        for (const row of rows.querySelectorAll('[data-song-row]')) {
+          const version = index.get(row.dataset.songRow);
+          if (version?.label && !find('.rv-version',row)) {
+            find('.studio-library-cover', row)?.append(node('span','rv-version',version.label));
+            const title = find('.studio-song-title',row);
+            title?.setAttribute('aria-label',title.textContent + ' · ' + version.label);
+          }
+        }
       };
       refresh();
       watch(rows, refresh);
@@ -147,7 +221,10 @@
       const refresh = () => {
         sleeves(body);
         const eyebrow = find('.studio-detail-eyebrow', body);
-        if (eyebrow) eyebrow.replaceChildren(button('← 作品库', 'rv-link', () => navigate('library')));
+        if (eyebrow) {
+          eyebrow.replaceChildren(button('← 作品库', 'rv-link', () => navigate('library')));
+          versionSelector(eyebrow, find('[data-record-song]',body)?.dataset.recordSong);
+        }
       };
       refresh();
       watch(body, refresh);
@@ -155,7 +232,81 @@
     mountDetail();
     watch(root, mountDetail);
 
+    // Drawers are mounted by the player after initialization.
+    function mountDrawers() {
+      for (const drawer of root.querySelectorAll('.studio-drawer:not([data-rv-bound])')) {
+        drawer.dataset.rvBound = '1';
+        const body = find('.studio-drawer-body',drawer);
+        const label = find('h2',drawer)?.textContent;
+        const key = drawer.id === 'studio-queue-drawer' ? 'queue' : 'details-toggle';
+        drawer.setAttribute('aria-label',label);
+        const update = () => {
+          sleeves(body);
+          const eyebrow = find('.studio-detail-eyebrow',body);
+          const index = versions();
+          if (eyebrow) {
+            const version = index.get(find('[data-record-song]',body)?.dataset.recordSong);
+            eyebrow.textContent = version?.label || '桂花音乐';
+          }
+          for (const song of body.querySelectorAll('.studio-queue-row [data-song-detail]')) {
+            const variant = index.get(song.dataset.songDetail)?.label;
+            if (variant && !find('.rv-queue-version',song)) {
+              song.append(node('span','rv-queue-version',variant));
+            }
+            song.title = song.innerText;
+          }
+        };
+        update();
+        watch(body,update);
+        watch(drawer,() => {
+          if (!drawer.hidden) find('[data-close-drawers]',drawer)?.focus({preventScroll:true});
+          else if (drawer.contains(document.activeElement)) find('[data-player="'+key+'"]')?.focus({preventScroll:true});
+        },{attributes:true,attributeFilter:['hidden']});
+      }
+    }
+    mountDrawers();
+    watch(root,mountDrawers);
+    const menu = byId('studio-song-menu');
+    watch(menu, () => {
+      const banner = find('.studio-menu-song', menu);
+      if (banner) sleeve(banner,find('[data-song-detail]',menu)?.dataset.songDetail);
+    });
+    byId('studio-dialog')?.setAttribute('aria-labelledby','studio-dialog-title');
+    document.addEventListener('keydown',event => {
+      if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey ||
+          event.ctrlKey || document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape') {
+        const close = find('.studio-drawer:not([hidden]) [data-close-drawers]');
+        if (close) { event.preventDefault(); close.click(); return; }
+        if (root.classList.contains('is-editor') && find('.ux-work:not(.sidebar-closed)') && !event.target.closest('input,textarea,select')) {
+          find('.ux-work:not(.sidebar-closed) [data-studio-sidebar]')?.click();
+          find('.sc-timeline-top [data-studio-sidebar]')?.focus();
+        }
+      }
+      if (event.key !== '/' || event.target.closest('input, textarea, select, [contenteditable]')) return;
+      const search = root.classList.contains('is-library') ? find('[data-tl-search]') :
+        root.classList.contains('is-create') ? byId('studio-batch-search') : null;
+      if (search && !find('.studio-drawer:not([hidden])')) {
+        event.preventDefault(); search.focus(); search.select();
+      }
+    });
+
     if (editor) {
+      const panel = find('.ux-work',editor);
+      const trigger = find('.sc-timeline-top [data-studio-sidebar]',editor);
+      const syncSidebar = () => {
+        const open = !panel?.classList.contains('sidebar-closed');
+        trigger?.setAttribute('aria-expanded',String(open));
+        if (open && trigger === document.activeElement) find('.ux-sidebar [data-studio-sidebar]',editor)?.focus({preventScroll:true});
+      };
+      syncSidebar();
+      watch(panel,syncSidebar,{attributes:true,attributeFilter:['class']});
+      const brand = find('.studio-editor-brand',editor);
+      if (brand) {
+        brand.setAttribute('aria-label','桂花音乐首页');
+        const name = find('.studio-wordmark',brand);
+        if (name) name.textContent = '桂花音乐';
+      }
       const logo = find('.os-logo');
       const oldMark = find('.studio-editor-brand .studio-brandmark', editor);
       if (logo && oldMark) oldMark.replaceWith(logo.cloneNode(true));

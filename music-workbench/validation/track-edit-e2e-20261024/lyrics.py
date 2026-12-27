@@ -43,16 +43,23 @@ def timed_lines(lyrics, characters, duration):
         count=sum(ch.isalnum() for ch in line)
         if not count:continue
         group=characters[offset:offset+count];offset+=count
+        words=[]
         for c in group:
             start,end=float(c['start']),float(c['end'])
             if not (0<=start<end<=duration+.05) or start<previous-.02:
                 raise ValueError('歌词时间缺失或不连续，保留文本并停止同步')
+            # Keep legacy line tolerances, but never stretch, split or clip a word.
+            if (previous<=start and end<=duration and len(c['char'])==1
+                    and all(type(c[key]) in (int,float) for key in ('start','end'))):
+                words.append({'text':c['char'],'start':start,'end':end})
             previous=end
         intervals=[]
         for char in group:
             if intervals and char['start']-intervals[-1][1]<=.35:intervals[-1][1]=char['end']
             else:intervals.append([char['start'],char['end']])
-        result.append({'index':index,'text':line,'start':group[0]['start'],'end':group[-1]['end'],'intervals':intervals})
+        entry={'index':index,'text':line,'start':group[0]['start'],'end':group[-1]['end'],'intervals':intervals}
+        if len(words)==count:entry['words']=words
+        result.append(entry)
     if not result:raise ValueError('没有可同步的歌词')
     return result
 

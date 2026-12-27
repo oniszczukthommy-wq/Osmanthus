@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>编曲与歌手 · 桂花</title>
+    <title>编曲与歌手 · 桂花音乐</title>
     <link rel="stylesheet" href="/refine.css" />
     <link rel="stylesheet" href="/workshop.css" />
     <link rel="stylesheet" href="/singers.css" />
@@ -19,9 +19,7 @@
   <body>
     <header>
       <div class="bar">
-        <a class="back" href="/"
-          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>桂花</a
-        ><i></i><span>编曲与歌手</span>
+        <a class="back brand" href="/" aria-label="返回桂花音乐首页"><span class="os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span>桂花音乐</a><i></i><span>编曲与歌手</span>
         <div class="space"></div>
         <select id="library" aria-label="选择歌曲">
           <option value="">选择歌曲</option>
@@ -31,20 +29,6 @@
     </header>
     <main>
       <div id="status" role="status" hidden></div>
-      <section id="welcome" hidden>
-        <div class="rt-start">
-          <div class="rt-copy"><div class="rt-kicker">ARRANGEMENT</div>
-            <h1>从一段旋律开始</h1>
-            <p aria-live="polite">录一段单人哼唱，或导入歌曲。每次改编都会留下一个可试听的版本。</p>
-            <div class="rt-actions">
-              <button type="button" class="light" data-trigger="record">录一段哼唱</button>
-              <button type="button" data-trigger="import">导入歌曲</button>
-            </div>
-          </div>
-          <div class="rt-art" data-print="keys" aria-hidden="true"></div>
-        </div>
-        <div id="recents"></div>
-      </section>
       <div id="session" hidden>
         <div class="row title">
           <h1 id="name"></h1>
@@ -75,11 +59,26 @@
           </div>
         </section>
       </div>
+
       <div class="tabs" aria-label="编辑方式">
         <button data-tab="melody" class="selected">旋律与 MIDI</button
         ><button data-tab="structure">段落编排</button><button data-tab="singers">歌手库</button>
         <button data-tab="vocal">云端演唱</button>
       </div>
+      <section id="welcome" hidden>
+        <div class="rt-start">
+          <div class="rt-copy"><div class="rt-kicker">编曲与歌手</div>
+            <h1>从一段旋律开始</h1>
+            <p aria-live="polite">录下哼唱或导入歌曲，调整音符和节奏。每次改编都能保留一个试听版本。</p>
+            <div class="rt-actions">
+              <button type="button" class="light" data-trigger="record">录一段哼唱</button>
+              <button type="button" data-trigger="import">导入歌曲</button>
+            </div>
+          </div>
+          <div class="rt-art rt-albums" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div id="recents"></div>
+      </section>
       <div id="workspaceGrid" hidden>
         <div class="editor">
           <section id="melody">

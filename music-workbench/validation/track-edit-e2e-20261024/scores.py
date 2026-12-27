@@ -123,6 +123,9 @@ def cached_lyric_alignment(context,lyrics,duration):
    timing=json.loads(timing_path.read_text())
    if isinstance(timing['duration'],bool) or not math.isfinite(float(timing['duration'])) or abs(float(timing['duration'])-duration)>1e-6:continue
    lines=timed_lines(lyrics,characters_from_grid(grid),duration)
+   # Older jobs stored only line timing. Still compare every field they supplied.
+   if all('words' not in line for line in timing['lines']):
+    for line in lines:line.pop('words',None)
    if lines!=timing['lines']:continue
    return {'id':saved['id'],'directory':folder/'alignment','grid_sha256':file_sha256(grid)}
   except (OSError,ValueError,TypeError,KeyError,StopIteration,OverflowError):continue

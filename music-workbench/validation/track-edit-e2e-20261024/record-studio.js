@@ -20,6 +20,7 @@
     return b;
   };
   const icons = {
+    info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
     bars:'M3 6h18M3 12h18M3 18h18',
     play:'M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z',
     pause:'M6 4h4v16H6zM14 4h4v16h-4z',
@@ -42,13 +43,12 @@
   }
   const read = key => { try { return localStorage.getItem('osmanthus:'+key+':v1'); } catch { return null; } };
   const remember = (key,value) => { try { localStorage.setItem('osmanthus:'+key+':v1',value); } catch { /* Tab only. */ } };
-  const palettes = new Map([['amber','桂花橘'],['mint','薄荷猫'],['lilac','夜场紫']]);
   const sidebar = one('.studio-sidebar');
   const nav = one('.studio-sidebar-nav');
   const brand = one('.rs-brand');
   const identity = el('span','os-logo');
   identity.setAttribute('aria-hidden','true');
-  identity.innerHTML = '<svg viewBox="0 0 40 40"><path fill="currentColor" d="M20 12C16-5 1 1 2 10c0 5 5 9 11 10C-4 23 1 39 11 38c5 0 8-5 9-11 4 17 19 12 18 2 0-5-5-8-11-9C44 17 39 1 29 2c-5 0-8 5-9 10Z"/><path fill="#18171b" d="M20 13q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"/></svg>';
+  identity.innerHTML = '<svg width="36" height="36" viewBox="0 0 40 40" fill="currentColor" class="mark" aria-hidden="true"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg>';
   brand.prepend(identity);
   function nameNav() {
     for (const b of all('button', nav)) {
@@ -84,27 +84,6 @@
     if (sidebar.classList.contains('os-wide') && !event.composedPath().includes(menu)) setMenu(false);
   });
   narrow.addEventListener('change',()=>setMenu(false));
-  const paints = el('div','os-palette');
-  paints.setAttribute('role','group');
-  paints.setAttribute('aria-label','工作台主题');
-  paints.append(el('span','', '主题'));
-  const setTheme = theme => {
-    document.documentElement.dataset.osTheme=theme;
-    for (const b of all('button',paints)) b.setAttribute('aria-pressed',String(b.dataset.paint===theme));
-  };
-  for (const [key,label] of palettes) {
-    const b = button('os-swatch',label,()=>{setTheme(key);remember('palette',key);});
-    b.dataset.paint=key;
-    b.append(icon('check'));
-    paints.append(b);
-  }
-  sidebar.append(paints);
-  const saved = read('palette');
-  setTheme(palettes.has(saved)?saved:'amber');
-  window.addEventListener('storage',e=>{
-    if (e.key==='osmanthus:palette:v1' && palettes.has(e.newValue)) setTheme(e.newValue);
-  });
-
   const hero = one('.rs-hero');
   const sleeve = el('div','os-sleeve');
   const copy = one('.sd-hero-copy');
@@ -146,7 +125,12 @@
       const sep = !input.value || /[。，、\s！？，,.]$/.test(input.value)?'':'，';
       const addition=sep+seed;
       if (input.value.includes(seed)) {input.focus();return;}
-      if (input.value.length+addition.length>input.maxLength) { one('[data-rs-home-note]').textContent='已达到字数上限，请先精简想法。';return; }
+      if (input.value.length+addition.length>input.maxLength) {
+        const warning=one('[data-rs-home-note]');
+        warning.dataset.error='true';
+        warning.textContent='超出字数上限';
+        return;
+      }
       input.setRangeText(addition,input.value.length,input.value.length,'end');
       input.dispatchEvent(new Event('input',{bubbles:true}));
       note.textContent='已加入'+label;
@@ -180,16 +164,16 @@
     const grid=one('.style-library-grid',section);
     const filters=one('.style-library-filters',section);
     const header=one('.style-library-heading',section);
-    const empty=el('p','os-empty','点封面上的爱心，把喜欢的风格收进这里。');
+    const empty=el('p','os-empty','还没有收藏的曲风');
     empty.hidden=true;
     grid.after(empty);
-    one('h2',header).textContent='风格唱片架';
+    one('h2',header).textContent='灵感曲库';
     const actions=el('div','os-shelf-actions');
     header.append(actions);
     const status=one('p',header);
     status.setAttribute('role','status');
     status.textContent='';
-    let onlyFavorites=false, current=null;
+    let onlyFavorites=false, current=null, requested=null, initiator=null;
     const list=()=>all('.style-library-card:not([hidden]) audio',grid);
     const random=button('os-random','随机试听',()=>{
       const tracks=list();
@@ -230,7 +214,7 @@
     cover.alt='';
     const title=el('strong','');
     const meta=el('div','os-listening');
-    meta.append(title,el('small','','风格试听'));
+    meta.append(title);
     const group=el('div','os-audition');
     const playButton=button('os-audition-play','暂停试听',()=>{if(current) play(current);});
     const move=step=>{
@@ -248,19 +232,67 @@
     scrub.type='range';scrub.min='0';scrub.step='0.05';
     scrub.setAttribute('aria-label','样曲进度');
     scrub.oninput=()=>{ if(current && Number.isFinite(current.duration)) current.currentTime=Number(scrub.value); };
+    const seek=el('div','sampleSeek');
+    const waveform=el('canvas','samplePeaks');
+    waveform.width=1152;waveform.height=88;waveform.hidden=true;
+    waveform.setAttribute('aria-hidden','true');
+    seek.append(waveform,scrub);
+    const cache=new Map();
+    // Decode only the selected, bundled excerpt. Never read uploaded reference files here.
+    async function loadPeaks(audio){
+      const src=audio.src;
+      waveform.hidden=true;
+      if(!window.OfflineAudioContext||!src.startsWith(location.origin+'/style-previews/'))return;
+      try {
+        let values=cache.get(src);
+        if(!values){
+          const response=await fetch(src);
+          if(!response.ok||current!==audio)return;
+          const decoder=new OfflineAudioContext(1,1,12000);
+          const buffer=await decoder.decodeAudioData(await response.arrayBuffer());
+          values=new Float32Array(192);
+          for(let channel=0;channel<buffer.numberOfChannels;channel++){
+            const samples=buffer.getChannelData(channel);
+            for(let j=0;j<samples.length;j++){
+              const bucket=Math.floor(j*values.length/samples.length);
+              values[bucket]=Math.max(values[bucket],Math.abs(samples[j]));
+            }
+          }
+          cache.set(src,values);
+        }
+        if(current!==audio)return;
+        const ctx=waveform.getContext('2d'),peak=Math.max(.001,...values);
+        ctx.clearRect(0,0,waveform.width,waveform.height);
+        ctx.fillStyle=getComputedStyle(root).getPropertyValue('--os-accent').trim();
+        values.forEach((v,i)=>{const h=Math.max(2,v/peak*42);ctx.fillRect(6*i,44-h,4,h*2);});
+        waveform.hidden=false;
+      }catch{/* If decoding fails, keep the accessible range control. */}
+    }
     const time=el('span','os-clock');
     const volume=el('input','os-level');
     volume.type='range';volume.min='0';volume.max='1';volume.step='0.01';volume.value='0.65';
     volume.setAttribute('aria-label','样曲音量');
-    const level=el('label','os-volume');
+    const level=el('div','os-volume');
     level.title='样曲音量';
-    level.append(icon('sound'),volume);
-    volume.oninput=()=>{if(current) current.volume=Number(volume.value);};
+    let rememberedVolume=.65;
+    const mute=button('os-silence','静音',()=>{
+      if(Number(volume.value)>0){rememberedVolume=Number(volume.value);volume.value=0;}
+      else volume.value=rememberedVolume;
+      volume.oninput();
+    });
+    mute.append(icon('sound'));
+    level.append(mute,volume);
+    volume.oninput=()=>{
+      if(current)current.volume=Number(volume.value);
+      const silent=Number(volume.value)===0;
+      mute.setAttribute('aria-pressed',String(silent));
+      mute.setAttribute('aria-label',mute.title=silent?'恢复样曲音量':'静音');
+    };
     const use=button('os-deck-use','选用当前风格',()=>current?.closest('article').querySelector('[data-style-use]').click());
     use.textContent='选用风格';
     const exit=button('os-stop-sample','退出试听',()=>end(true));
     exit.append(icon('close'));
-    deck.append(cover,meta,group,scrub,time,level,use,exit);
+    deck.append(cover,meta,group,seek,time,level,use,exit);
     const flip=(b,playing,label)=>{
       b.replaceChildren(icon(playing?'pause':'play'));
       b.title=(playing?'暂停':'试听')+label;
@@ -268,11 +300,18 @@
     };
     function end(restore=false){
       const old=current;
-      current=null;
+      if(requested&&requested!==old)requested.pause();
+      current=requested=null;
+      delete deck.dataset.sample;
       if(old) {
         old.pause();
-        if(restore && old.isConnected) one('.os-listen',old.closest('article'))?.focus({preventScroll:true});
+        if(restore&&old.isConnected){
+          const landing=one('#aec .sleeve[data-pos="0"]');
+          const focus=initiator?.isConnected&&!initiator.closest('[inert],[hidden]')?initiator:landing||one('.os-listen',old.closest('article'));
+          focus?.focus({preventScroll:true});
+        }
       }
+      initiator=null;
       deck.hidden=true;
       root.classList.remove('is-sampling');
     }
@@ -281,22 +320,44 @@
       scrub.disabled=!Number.isFinite(audio.duration);
       scrub.max=String(audio.duration||0);
       scrub.value=String(audio.currentTime||0);
+      seek.style.setProperty('--sample-position',(audio.duration?audio.currentTime/audio.duration*100:0)+'%');
       time.textContent=clock(audio.currentTime)+' / '+clock(audio.duration);
       scrub.setAttribute('aria-valuetext',time.textContent);
     }
     function play(audio) {
       if (!audio.paused) {audio.pause();return;}
+      if(!deck.contains(document.activeElement))initiator=document.activeElement;
+      if(requested&&requested!==audio)requested.pause();
+      requested=audio;
       status.textContent='';
       audio.volume=Number(volume.value);
       audio.play().catch(e=>{
+        if(requested===audio)requested=null;
         if(e.name==='AbortError'||!audio.isConnected)return;
         if(current===audio)end();
-        status.textContent='暂时无法播放这段样曲，试试另一张唱片。';
+        status.textContent='样曲暂时无法播放';
+        section.dispatchEvent(new CustomEvent('osmanthus:preview-error',{bubbles:true,detail:status.textContent}));
       });
     }
+    // Route the landing shelf and the library through a single audio transport.
+    section.previewStyle = id => {
+      const source=()=>all('[data-style-use]',grid).find(node=>node.dataset.styleUse===id)?.closest('article');
+      let card=source();
+      if(!card||card.hidden) {
+        one('[data-style-filter="全部"]',section)?.click();
+        card=source();
+      }
+      const audio=card&&one('audio',card);
+      if(!audio)return false;
+      play(audio);
+      return true;
+    };
+    section.stopPreview=()=>end(false);
     const show=(audio,card,label)=>{
       if (audio.paused||!audio.isConnected||card.hidden||!root.classList.contains('is-home')) {audio.pause();return;}
       current=audio;
+      loadPeaks(audio);
+      deck.dataset.sample=one('[data-style-use]',card).dataset.styleUse;
       cover.src=one('img',card).src;
       title.textContent=label;
       flip(playButton,true,label);
@@ -307,14 +368,15 @@
     root.addEventListener('osmanthus:manual-playback',()=>{
       // The host pauses its transport before a sample starts and emits the same event.
       // Re-check after the host has paused any actual sample, not before.
-      queueMicrotask(()=>{if(current?.paused)end();});
+      queueMicrotask(()=>{if(current?.paused&&(!requested||requested.paused))end();});
     });
     root.addEventListener('osmanthus:playback',e=>{if(e.detail?.playing)end();});
     new MutationObserver(()=>{if(current&&!root.classList.contains('is-home'))end();})
       .observe(root,{attributes:true,attributeFilter:['class']});
     document.addEventListener('keydown',e=>{
-      if (!current||document.querySelector('dialog[open]')||e.defaultPrevented)return;
+      if ((!current&&!requested)||document.querySelector('dialog[open]')||e.defaultPrevented)return;
       if(e.key==='Escape'){end(true);return;}
+      if(!current)return;
       if(e.code==='Space'&&!e.repeat&&!e.isComposing&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&
           !e.target.closest('button,a,select,input,textarea,video,audio,[contenteditable],[role=textbox]')){
         e.preventDefault();play(current);
@@ -348,7 +410,16 @@
         art.prepend(listen);
         const credit=one('.style-library-credit',card);
         const info=one('.style-library-preview-note',card);
-        if (info && credit) credit.append(info);
+        if (credit) {
+          const description=one('.style-library-description',card);
+          if(description)one('summary',credit).after(description);
+          if(info)credit.append(info);
+          const summary=one('summary',credit);
+          summary.title=summary.textContent;
+          summary.setAttribute('aria-label',summary.title);
+          summary.replaceChildren(icon('info'));
+        }
+        one('[data-style-use] span',card).textContent='选用';
         for (const event of ['loadedmetadata','timeupdate']) audio.addEventListener(event,()=>update(audio));
         audio.addEventListener('play',()=>{
           show(audio,card,label);

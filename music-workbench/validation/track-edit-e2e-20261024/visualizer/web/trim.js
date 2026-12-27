@@ -31,12 +31,13 @@ function waveform(canvas, spectrum) {
     }
   }
   const max = Math.max(...peaks) || 1;
+  const accent=getComputedStyle(canvas).getPropertyValue('--rt-spot').trim()||'#d4ff59';
   return (from, to) => {
     ctx.clearRect(0, 0, width, height);
     peaks.forEach((peak, index) => {
       const position = (index + 0.5) / count;
       const radius = peak / max * height * 0.32;
-      ctx.strokeStyle = position >= from && position <= to ? '#6652dc' : '#bdc0cb';
+      ctx.strokeStyle = position >= from && position <= to ? accent : '#667590';
       ctx.beginPath();
       ctx.moveTo(position * width, height / 2 - radius);
       ctx.lineTo(position * width, height / 2 + radius + 0.5);

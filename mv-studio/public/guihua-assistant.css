@@ -218,3 +218,39 @@ body>.top .gh-mv-main,body>.top + #app button.gh-launch {
   #os-mix-28 .rs-inputtools button.gh-launch {padding:0;min-width:32px;height:32px;justify-content:center}
   #os-mix-28 .rs-promptbottom,#os-mix-28 .rs-prompt-actions {gap:4px}
 }
+#gh-assistant .gh-body .gh-critic-title {margin:0 0 14px;font-size:19px}
+#gh-assistant .gh-handoff {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-top:19px}
+#gh-assistant .gh-handoff-versions {display:flex;align-items:center;gap:7px}
+#gh-assistant .gh-handoff-versions strong {font-weight:600;margin-right:auto}
+#gh-assistant .gh-handoff-versions button {
+  min-width:64px;min-height:34px;padding:5px 15px;border-radius:24px;
+  border-color:#ffffff19;background:#ffffff08;color:#d1d5df;
+}
+#gh-assistant .gh-handoff-versions button[aria-pressed=true] {
+  border-color:var(--accent);color:var(--accent);background:#d4ff5910;
+}
+#gh-assistant .gh-handoff-note {
+  display:block;min-width:0;width:100%;height:44px;padding:0 13px;margin:0;
+  background:#0c1018;color:#f4f6fc;border:1px solid #ffffff25;border-radius:11px;
+  font:inherit;box-shadow:none;
+}
+#gh-assistant .gh-handoff-note::placeholder {color:#979faf}
+#gh-assistant .gh-handoff-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#gh-assistant .gh-handoff-actions button {
+  min-height:43px;padding:7px 4px;gap:7px;color:var(--accent);background:#d4ff5910;
+  border-color:#d4ff5933;font-weight:560;transition:background .15s,color .15s;
+}
+#gh-assistant .gh-handoff-actions button:disabled {color:#d0d4e1;background:#ffffff0b;border-color:#ffffff19}
+#gh-assistant .gh-handoff-actions button:hover:enabled {color:#10150b;background:var(--accent)}
+#gh-assistant .gh-question-draft {margin:22px 0 0;border-top:1px solid #ffffff15}
+#gh-assistant .gh-question-draft summary {padding:14px 0;cursor:pointer;font-weight:500;color:#b6bdcb}
+#gh-assistant .gh-question-draft summary:hover {color:white}
+#gh-assistant .gh-review:has(.gh-handoff) .gh-take {
+  margin-top:9px;padding:10px 12px;gap:8px;border:1px solid #ffffff12;border-radius:12px;
+}
+#gh-assistant .gh-review:has(.gh-handoff) .gh-goals {background:#0d1018}
+#gh-assistant .gh-review:has(.gh-handoff) .gh-link {padding-inline:6px}
+@media(max-width:360px) {
+  #gh-assistant .gh-handoff-actions button {gap:4px}
+  #gh-assistant .gh-review:has(.gh-handoff) .gh-trim input {width:56px}
+}

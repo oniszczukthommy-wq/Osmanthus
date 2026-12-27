@@ -17,6 +17,8 @@ function message(text, error = false) {
 }
 
 function controls() {
+  document.querySelector(".workspace").setAttribute("aria-busy",String(state.busy));
+  el("prompt-count").value=el("prompt").value.length+" / "+el("prompt").maxLength;
   for (const id of ["upload", "empty-screen", "sample", "station", "prompt", "from", "to", "pin", "cut", "align", "patch-prompt", "replace", "photo-use", "photo-cancel", "volume"]) el(id).disabled = state.busy;
   for (const button of el("versions").children) button.disabled = state.busy;
   el("duck").disabled = state.busy || !el("original").checked;
@@ -36,6 +38,8 @@ function controls() {
   const prompt = el("prompt").value.trim();
   el("restore-analysis").hidden = !state.suggestion || el("prompt").value === state.suggestion;
   el("generate").disabled = state.busy || !state.videoId || !prompt || !state.ark?.configured;
+  el("generate").title = !state.videoId ? "请先选择视频或照片" :
+    !prompt ? "请补充配乐描述" : !state.ark?.configured ? "请先配置方舟服务" : "";
   const changed = Boolean(!state.active?.partial && state.scorePrompt && state.scorePrompt !== prompt);
   el("score-context").hidden = !changed;
   el("score-context").textContent = changed ? "当前试听使用上次生成的配乐。修改描述后，可再次生成。" : "";
@@ -668,22 +672,4 @@ async function initialClip() {
 checkArk();
 initialClip();
 
-// This workspace can be opened directly or embedded on the editor's other local port.
-(() => {
-  const key = 'osmanthus:palette:v1';
-  const editor = new URL(document.querySelector('.mast .brand').href);
-  const origins = new Set([editor.origin, 'http://localhost:' + editor.port]);
-  const apply = value => {
-    document.documentElement.dataset.palette = ['mint', 'lilac'].includes(value) ? value : 'amber';
-  };
-  try { apply(localStorage.getItem(key)); } catch { apply('amber'); }
-  addEventListener('storage', event => {
-    if (window.parent === window && event.key === key) apply(event.newValue);
-  });
-  addEventListener('message', event => {
-    if (event.source === window.parent && origins.has(event.origin) && event.data?.type === key) {
-      apply(event.data.palette);
-    }
-  });
-  el('empty-screen').addEventListener('click', () => el('upload').click());
-})();
+el('empty-screen').addEventListener('click', () => el('upload').click());

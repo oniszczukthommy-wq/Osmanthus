@@ -20,9 +20,11 @@ import numpy as np
 
 if __package__:
     from . import library
+    from .pv_assets import JIZURA_CSP, PV_ASSETS
     from .transcribe import transcribe
 else:
     import library
+    from pv_assets import JIZURA_CSP, PV_ASSETS
     from transcribe import transcribe
 
 ROOT = Path(__file__).resolve().parent
@@ -254,8 +256,14 @@ class Handler(BaseHTTPRequestHandler):
         kind = AUDIO_TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         if path.suffix in (".mjs", ".js"):
             kind = "text/javascript; charset=utf-8"
+        if path.parent == library.ROOT:
+            kind = PV_ASSETS.get("/" + path.name, kind)
         self.send_response(206 if header else 200)
         self.send_header("Content-Type", kind)
+        if path == library.ROOT / "jizura.html":
+            self.send_header("Content-Security-Policy", JIZURA_CSP)
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "close")
@@ -276,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(chunk)
 
     def get(self, path, params):
+        if path in PV_ASSETS:
+            return self.send_file(library.ROOT / path[1:])
         if re.fullmatch(r"/[a-z0-9-]+\.webp", path):
             return self.send_file(library.ROOT / "assets/style-covers" / path[1:])
         if path == "/icons.js":

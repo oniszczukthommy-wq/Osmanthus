@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>分轨与音效 · 桂花</title>
+    <title>分轨与音效 · 桂花音乐</title>
     <link rel="stylesheet" href="/soundtrack.css" />
     <script defer src="/score-captions.js"></script>
     <script defer src="/caption-editor.js"></script>
@@ -14,9 +14,7 @@
   <body>
     <header>
       <div class="wrap top">
-        <a class="back" href="/"
-          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>桂花</a
-        >
+        <a class="back brand" href="/" aria-label="返回桂花音乐首页"><span class="os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span>桂花音乐</a>
         <span class="divide"></span><strong>分轨与音效</strong>
         <div class="spacer"></div>
         <a href="/video-scoring" class="subtle" id="cloudLink">视频配乐</a>
@@ -67,13 +65,13 @@
       </dialog>
       <section id="empty" hidden>
         <div class="emptyState rt-start">
-          <div class="rt-copy"><div class="rt-kicker">SOUND DESIGN</div>
+          <div class="rt-copy"><div class="rt-kicker">分轨与音效</div>
           <h1>让声音跟上画面</h1>
           <p>拖入视频，从原声和镜头变化中找节拍。先听本地配乐，再给动作加上声音。</p>
           <button class="primary" id="pickFirst">选择一段视频</button>
           <small>MP4、MOV 或 WebM，最长 60 秒，最大 80 MB<br />本机导出 30 帧每秒，长边最多 1280 像素</small>
           </div>
-          <div class="rt-art" data-print="film" aria-hidden="true"></div>
+          <div class="rt-art rt-frames" aria-hidden="true"><div class="rt-scenes"><i></i><i></i><i></i></div><div class="rt-meter"></div></div>
         </div>
       </section>
       <div id="editor" hidden>

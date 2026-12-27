@@ -36,6 +36,7 @@ function exportReason() {
 }
 function controls() {
   const locked = !!busy || !!pending() || rendering;
+  document.querySelector('.work').setAttribute('aria-busy',String(locked));
   el('file').disabled = locked;
   el('choose').disabled = locked;
   el('replace').disabled = locked;
@@ -71,7 +72,7 @@ const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'
 const upload = (blob, name) => request('/mv/api/materials',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(name)},body:blob});
 function drawMaterial() {
   const material = project.material;
-  el('local-score').textContent=material?'用当前视频编辑音效与分轨动效 →':'打开本地配乐与音效 →';
+  el('local-score').textContent=material?'用当前视频编辑音效与分轨动效 →':'本地分轨与音效 →';
   el('choose').hidden = !!material;
   el('replace').hidden = !material;
   media.hidden = !material;

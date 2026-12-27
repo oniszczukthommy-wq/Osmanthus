@@ -1,7 +1,27 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>音乐工作台</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/interactions.css"><link rel="stylesheet" href="/generation.css"></head>
+<html lang="zh-CN"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0e14">
+  <title>经典编辑器 · 桂花音乐</title>
+  <link rel="icon" href="/assets/brand/aec-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/interactions.css">
+  <link rel="stylesheet" href="/generation.css">
+  <link rel="stylesheet" href="/aec-legacy.css">
+</head>
 <body>
-<header><a class="brand" href="/">◒ <span>音乐工作台</span></a><span class="tag">创作 · 试听 · 编辑</span><span id="ready" role="status">正在载入工程</span></header>
+<header>
+  <a class="brand" href="/" aria-label="桂花音乐首页"><img src="/assets/brand/aec-mark.svg" alt="" width="32" height="32"><span>桂花音乐</span></a>
+  <span class="tag">经典编辑器</span>
+  <nav aria-label="编辑器快捷导航">
+    <a href="#generation-form">创作歌曲</a>
+    <a href="#lyric-title">随唱歌词</a>
+    <a href="#instrument-status">轨道编辑</a>
+    <a href="#voice-library-panel">音色库</a>
+  </nav>
+  <span id="ready" role="status">正在载入工程</span>
+</header>
 <main>
   <section class="panel generation-card">
     <div class="generation-intro"><p class="eyebrow">从一个想法开始</p><h2>创作一首新歌</h2><p class="subtle">输入想法，生成带演唱的完整歌曲。可试听后开始播放，完成后自动分轨并进入下方编辑。</p></div>
