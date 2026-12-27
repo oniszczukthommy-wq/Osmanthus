@@ -455,8 +455,9 @@ class Handler(VisualizerHandler):
 
     def do_GET(self):
         from workshop import ASSETS as WORKSHOP_ASSETS
+        from visualizer.pv_assets import PV_ASSETS
         route = urlparse(self.path).path
-        if route == '/favicon.ico':return self.serve(ROOT/'assets/brand/osmanthus-logo.png')
+        if route == '/favicon.ico':return self.serve(ROOT/'assets/brand/aec-mark.svg')
         if route == '/api/scoring-health':
             score_port = int(os.environ.get('MUSIC_SCORE_PORT', '8626'))
             try:
@@ -471,7 +472,7 @@ class Handler(VisualizerHandler):
             self.send_header('Content-Length', '0')
             self.end_headers()
             return
-        if route.startswith('/visualizer/'):
+        if route.startswith('/visualizer/') or route in PV_ASSETS:
             return VisualizerHandler.dispatch(self)
         path=unquote(urlparse(self.path).path)
         if path in ('/soundtrack','/soundtrack.js','/soundtrack.css','/score-captions.js','/caption-editor.js','/api/soundtracks') or path.startswith('/api/soundtracks/'):
@@ -636,7 +637,8 @@ class Handler(VisualizerHandler):
             return self.serve(ROOT/path[1:])
         if path in ('/legacy','/legacy/'):
             return self.serve(ROOT/'index.html')
-        if path in ('/record-studio.css','/record-studio.js','/record-views.css','/record-views.js',
+        if path in ('/aec.css','/aec.js','/aec-legacy.css','/aec-ensemble.js','/aec-ensemble.css','/studio-lyrics.css','/studio-lyrics.js','/assets/brand/aec-crew.webp','/assets/brand/aec-hero.webp','/assets/brand/aec-sleeves.webp',
+                    '/assets/brand/aec-film.webp','/assets/brand/aec-mark.svg','/record-studio.css','/record-studio.js','/record-views.css','/record-views.js',
                     '/record-tools.css','/record-tools.js',
                     '/assets/brand/amber.webp','/assets/brand/lilac.webp','/assets/brand/mint.webp'):
             return self.serve(ROOT/path[1:])
@@ -672,7 +674,8 @@ class Handler(VisualizerHandler):
         return self.json(404,{'error':'接口不存在'})
 
     def do_HEAD(self):
-        if self.path.startswith('/visualizer/'):
+        from visualizer.pv_assets import PV_ASSETS
+        if self.path.startswith('/visualizer/') or urlparse(self.path).path in PV_ASSETS:
             return VisualizerHandler.dispatch(self)
         if urlparse(self.path).path.startswith('/mv/'):return proxy_mv(self,MV_PORT)
         self.send_response(405);self.send_header('Content-Length','0');self.end_headers()

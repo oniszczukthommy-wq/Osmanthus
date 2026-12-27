@@ -14,6 +14,7 @@ import unittest
 import uuid
 import wave
 import textgrid
+import lyrics
 import scores
 from lyrics import characters_from_grid, lyric_lines, timed_lines
 
@@ -125,6 +126,70 @@ class StageCacheTests(unittest.TestCase):
     def test_ready_lyric_alignment_matches_textgrid_and_timing(self):
         identifier, _ = self.alignment()
         self.assertEqual(scores.cached_lyric_alignment(self.context, self.lyrics, 2.)['id'], identifier)
+
+    def test_old_line_only_job_remains_reusable_without_inference_or_rewrites(self):
+        identifier, folder = self.alignment()
+        timing_path = folder / 'timing.json'
+        timing = json.loads(timing_path.read_text())
+        for line in timing['lines']:
+            line.pop('words', None)
+        write_json(timing_path, timing)
+        state = json.loads((folder / 'state.json').read_text())
+        state['timing_sha256'] = scores.file_sha256(timing_path)
+        write_json(folder / 'state.json', state)
+        with patch.object(lyrics, 'ROOT', self.root), patch.object(lyrics, 'JOBS', folder.parent), \
+                patch.object(subprocess, 'Popen') as spawn:
+            job = lyrics.Lyrics().start(self.data)
+            self.assertEqual(job['id'], identifier)
+            self.assertEqual(job['lines'], timing['lines'])
+            self.assertEqual(scores.cached_lyric_alignment(self.context, self.lyrics, 2.)['id'], identifier)
+            spawn.assert_not_called()
+        self.assertEqual(scores.file_sha256(timing_path), state['timing_sha256'])
+
+    def test_rehashed_changes_to_current_or_legacy_lyric_data_are_rejected(self):
+        _, folder = self.alignment()
+        timing_path = folder / 'timing.json'
+        timing = json.loads(timing_path.read_text())
+        state = json.loads((folder / 'state.json').read_text())
+        for field in ('words', 'start', 'text'):
+            with self.subTest(field=field):
+                modified = deepcopy(timing)
+                line = modified['lines'][0]
+                if field == 'words':
+                    line['words'][0]['end'] -= .01
+                else:
+                    line.pop('words')
+                    line[field] = .3 if field == 'start' else '阳光'
+                write_json(timing_path, modified)
+                state['timing_sha256'] = scores.file_sha256(timing_path)
+                write_json(folder / 'state.json', state)
+                self.assertIsNone(scores.cached_lyric_alignment(self.context, self.lyrics, 2.))
+
+    def test_reviewed_score_preserves_measured_character_boundaries(self):
+        identifier = str(uuid.uuid4())
+        folder = self.jobs / identifier
+        chars = [{'char': '晨', 'start': .12, 'end': .58, 'anchor': .2},
+                 {'char': '光', 'start': .6, 'end': 1.7, 'anchor': .66}]
+        write_json(folder / 'score.json', {**self.context, 'lyrics_characters': chars,
+                                           'alignment_refinements': [{'kind': 'line'}]})
+        digest = scores.file_sha256(folder / 'score.json')
+        write_json(folder / 'state.json', {**self.context, 'id': identifier, 'created_at': 1,
+                                          'stage': 'ready', 'files': {'score.json': digest}})
+        with patch.object(lyrics, 'ROOT', self.root), patch.object(lyrics, 'JOBS', self.root / 'lyric-jobs'), \
+                patch.object(subprocess, 'run') as inference:
+            service = lyrics.Lyrics()
+            context, text = lyrics.context_for(self.data)
+            job_id = str(uuid.uuid4())
+            write_json(lyrics.JOBS / job_id / 'state.json', {**context, 'id': job_id, 'lyrics': text,
+                       'data_dir': str(self.data), 'stage': 'queued', 'created_at': 2})
+            lyrics.work(job_id)
+            job = service.latest(self.data)['job']
+            inference.assert_not_called()
+        self.assertEqual(job['stage'], 'ready')
+        self.assertEqual(job['timing_review_score_sha256'], digest)
+        self.assertEqual(job['method'], 'phrase_reviewed_actual_vocal_forced_alignment')
+        self.assertEqual(job['lines'][0]['words'], [{'text': '晨', 'start': .12, 'end': .58},
+                                                    {'text': '光', 'start': .6, 'end': 1.7}])
 
     def test_alignment_rejects_wrong_audio_and_lyrics(self):
         _, folder = self.alignment()

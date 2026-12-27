@@ -1,3 +1,4 @@
+import {lyricControls} from './studio-lyrics.js';
 import {initStemSplitter} from './stem-split.js';
 import {initReferenceTrack} from './reference-track.js';
 import {createGenerationAutoplay} from './studio-generation-autoplay.js';
@@ -69,7 +70,7 @@ function candidatePresentation(candidate,batch){
 function renderBatches(){const shown=[...batches,...creations.filter(c=>!c.batch&&!batches.some(b=>b.id===c.id)).map(c=>({id:c.id,title:c.input?.title||'未完成的歌曲',stage:c.stage,error:c.error,candidates:[],can_resume_batch:c.can_resume}))];const shownIds=new Set(shown.map(b=>b.id));for(const [id,node] of batchNodes){if(!shownIds.has(id)){node.remove();batchNodes.delete(id);}}for(const batch of shown){const el=ensureBatch(batch);el.hidden=false;el.querySelector('h3').textContent=displaySongTitle(batch.title)||'新歌曲';const guide=el.querySelector('[data-batch-guide]');if(guide)guide.hidden=batch.candidates.length<2;el.querySelector('[data-batch-status]').textContent=creationProgress(batch);const resume=el.querySelector('[data-batch-resume]');resume.hidden=!batch.can_resume_batch;resume.disabled=resumingBatches.has(batch.id);const currentIds=new Set(batch.candidates.map(c=>c.id));for(const oldCard of el.querySelectorAll?.('[data-candidate-card]')||[])if(!currentIds.has(oldCard.dataset.candidateCard))oldCard.remove();for(const candidate of batch.candidates){const song=songMetadata(candidate.id)||candidate;let card=el.querySelector(`[data-candidate-card="${candidate.id}"]`);if(!card){card=document.createElement('article');card.className='studio-song-option';card.dataset.candidateCard=candidate.id;card.innerHTML=`<div class="studio-candidate-heading"><div class="studio-candidate-art"></div><div class="studio-candidate-copy"><button class="studio-song-title" data-song-detail="${candidate.id}"></button><div class="studio-version-line"><small data-candidate-label></small><span class="studio-version-selected" data-candidate-selected hidden>已选择</span></div><p data-candidate-ready class="studio-version-ready"></p><p data-candidate-status class="studio-status"></p></div><button data-song-more="${candidate.id}" aria-label="歌曲更多操作"><i data-lucide="ellipsis"></i></button></div><div class="studio-candidate-actions"><button class="studio-candidate-play" data-song-play="${candidate.id}" aria-label="试听歌曲" aria-pressed="false"><i data-lucide="play"></i><span>试听</span></button><button data-song-favorite="${candidate.id}" aria-label="喜欢歌曲"><i data-lucide="thumbs-up"></i></button><button data-share-project="${candidate.id}"><i data-lucide="share-2"></i>分享</button><button class="studio-candidate-select" data-project-open="${candidate.id}">选择此版本并编辑</button></div><p data-candidate-error class="studio-status"></p><button data-resume hidden>恢复生成</button><button data-retry hidden>重新生成这一首</button>`;card.querySelector('[data-resume]').onclick=()=>guarded(async()=>{await api(`/api/generation/batches/${batch.id}/resume`,{});await refresh();});card.querySelector('[data-retry]').onclick=()=>guarded(async()=>{const key='osmanthus-retry-'+candidate.id;const request_id=localStorage.getItem(key)||crypto.randomUUID();localStorage.setItem(key,request_id);await api(`/api/generation/batches/${batch.id}/candidates/${candidate.id}/retry`,{request_id});localStorage.removeItem(key);await refresh();});el.querySelector('.studio-candidates').append(card);}
  const view=candidatePresentation(candidate,batch);card.querySelector('[data-candidate-selected]').hidden=!view.selected;card.querySelector('[data-candidate-ready]').textContent=view.hint;const choose=card.querySelector('[data-project-open]');choose.textContent=view.action;choose.title=view.actionHint;card.classList.toggle('is-selected-version',view.selected);const art=card.querySelector('.studio-candidate-art'),coverKey=song.cover_url||'';if(art.dataset.cover!==coverKey){art.dataset.cover=coverKey;art.innerHTML=songCover(song);}card.querySelector('.studio-song-title').textContent=displaySongTitle(batch.title);card.querySelector('[data-candidate-label]').textContent=candidate.label;card.querySelector('[data-candidate-status]').textContent=candidateProgress(candidate,labels[candidate.stage]??'')+(candidate.duration_seconds?' · '+clock(candidate.duration_seconds):'')+(candidate.duration_check?.status==='outside_target'?' · 超出目标时长':'');card.querySelector('[data-candidate-error]').textContent=candidate.pipeline_error||candidate.error||'';card.querySelector('[data-song-play]').disabled=!view.canPlay;card.classList.toggle('is-song-loading',!candidate.media.complete&&!candidate.media.preview_complete&&!candidate.media.stream&&!['error','ready'].includes(candidate.stage));choose.disabled=!view.canChoose;card.querySelector('[data-resume]').hidden=!candidate.can_resume;card.querySelector('[data-retry]').hidden=!candidate.can_retry_generation;player?.registerPreviewSong?.(song);
  }}renderWorkspaceLegacy();orderWorkspace();filterWorkspace();applyFavoriteState();applyPlaybackState(player?.state);const holder=$('studio-batches');holder.classList.toggle('is-empty',!shown.length&&!library.length);const empty=q('[data-create-results-empty]');if(empty)empty.hidden=!!library.length||shown.some(b=>!activeBatchId||b.id===activeBatchId);icons();}
-async function refresh(){if(polling)return;polling=true;try{const [br,jr,ar,cr,dr]=await Promise.all([api('/api/generation/batches'),api('/api/generation/jobs'),api('/api/artwork/jobs').catch(()=>({jobs:[]})),api('/api/creation/jobs').catch(()=>({jobs:[]})),api('/api/generation/drafts')]);batches=br.batches;artworks=ar.jobs||[];creations=cr.requests||cr.jobs||[];drafts=dr.drafts||[];if(typeof renderReviewRecovery==='function')renderReviewRecovery();const activeDraft=drafts.find(d=>d.id===lyricDraftId);if(activeDraft&&$('studio-dialog')?.open&&$('studio-lyric-approval')&&!$('studio-lyric-approval').hidden&&!draftConfirming)showDraftReview(activeDraft);const candidates=batches.flatMap(b=>b.candidates.map(c=>({...c,batch_id:b.id,lyrics:b.lyrics,style:b.style,voice:b.voice,instrumental:!!b.instrumental})));const songs=[...(jr.stem_projects||[]),...jr.jobs].filter(j=>j.download_ready||j.project_ready).map(j=>({...j,...candidates.find(c=>c.id===j.id),duration:j.duration_seconds}));const current=engine.getProject();if(current&&!current.empty){let i=songs.findIndex(s=>s.id===current.id);const item={...(songs[i]||{}),...current,project_ready:true};if(i>=0)songs[i]=item;else songs.unshift(item);}library=songs.map(s=>({...s,title:displaySongTitle(s.title),cover_url:artworks.find(a=>a.project_id===s.id&&a.stage==='ready')?.cover_url||null,favorite:favorites.has(s.id),media:s.media||{complete:s.download_ready?`/api/generation/media/${s.id}/complete`:null}}));for(const song of library)player?.registerPreviewSong?.(song);renderLibrary();renderBatches();if(activeDraft&&!activeCreationId){if(activeDraft.batch_id)activeBatchId=activeDraft.batch_id;const currentBatch=batches.find(b=>b.id===activeDraft.batch_id);$('studio-create-status').textContent=activeDraft.stage==='ready'?'':activeDraft.stage==='confirmed'&&currentBatch?creationProgress(currentBatch):draftProgress(activeDraft);}const flow=creations.find(c=>c.id===activeCreationId);if(flow){activeBatchId=flow.batch_id;const n=$('studio-create-status');n.textContent=creationProgress(flow);if(flow.error)n.classList.add('error');else n.classList.remove('error');}if(detailId)renderDetail(false);void generationAutoplay?.observe(batches);if(pendingEditor&&pendingEditor.epoch===navigation&&library.find(s=>s.id===pendingEditor.id)?.project_ready){const request=pendingEditor;pendingEditor=null;await activateEditor(request.id,request.epoch);}}catch(e){status(e.message,true);}finally{polling=false;}}
+async function refresh(){if(polling)return;polling=true;try{const [br,jr,ar,cr,dr]=await Promise.all([api('/api/generation/batches'),api('/api/generation/jobs'),api('/api/artwork/jobs').catch(()=>({jobs:[]})),api('/api/creation/jobs').catch(()=>({jobs:[]})),api('/api/generation/drafts')]);batches=br.batches;artworks=ar.jobs||[];creations=cr.requests||cr.jobs||[];drafts=dr.drafts||[];if(typeof renderReviewRecovery==='function')renderReviewRecovery();const activeDraft=drafts.find(d=>d.id===lyricDraftId);if(activeDraft&&$('studio-dialog')?.open&&$('studio-lyric-approval')&&!$('studio-lyric-approval').hidden&&!draftConfirming)showDraftReview(activeDraft);const candidates=batches.flatMap(b=>b.candidates.map(c=>({...c,batch_id:b.id,lyrics:b.lyrics,style:b.style,voice:b.voice,instrumental:!!b.instrumental})));const songs=[...(jr.stem_projects||[]),...jr.jobs].filter(j=>j.download_ready||j.project_ready).map(j=>({...j,...candidates.find(c=>c.id===j.id),duration:j.duration_seconds}));const current=engine.getProject();if(current&&!current.empty){let i=songs.findIndex(s=>s.id===current.id);const item={...(songs[i]||{}),...current,project_ready:true};if(i>=0)songs[i]=item;else songs.unshift(item);}library=songs.map(s=>({...s,title:displaySongTitle(s.title),cover_url:artworks.find(a=>a.project_id===s.id&&a.stage==='ready')?.cover_url||null,favorite:favorites.has(s.id),media:s.media||{complete:s.download_ready?`/api/generation/media/${s.id}/complete`:null}}));for(const song of library)player?.registerPreviewSong?.(song);renderLibrary();renderBatches();if(activeDraft&&!activeCreationId){if(activeDraft.batch_id)activeBatchId=activeDraft.batch_id;const currentBatch=batches.find(b=>b.id===activeDraft.batch_id);$('studio-create-status').textContent=activeDraft.stage==='ready'?'':activeDraft.stage==='confirmed'&&currentBatch?creationProgress(currentBatch):draftProgress(activeDraft);}const flow=creations.find(c=>c.id===activeCreationId);if(flow){activeBatchId=flow.batch_id;const n=$('studio-create-status');n.textContent=creationProgress(flow);if(flow.error)n.classList.add('error');else n.classList.remove('error');}if(detailId)renderDetail(false);root.dispatchEvent(new CustomEvent('osmanthus:catalog'));void generationAutoplay?.observe(batches);if(pendingEditor&&pendingEditor.epoch===navigation&&library.find(s=>s.id===pendingEditor.id)?.project_ready){const request=pendingEditor;pendingEditor=null;await activateEditor(request.id,request.epoch);}}catch(e){status(e.message,true);}finally{polling=false;}}
 function creationBody(){const prompt=$('studio-simple-prompt').value.trim();if(instrumental){const brief=(mode==='advanced'?$('studio-custom-style').value.trim():prompt)||prompt;if(brief.length<3)throw Error('请描述至少3个字的纯音乐风格或创作想法。');return{mode,instrumental:true,prompt:brief,style:mode==='advanced'?$('studio-custom-style').value.trim()||'流行器乐':'流行器乐',...($('studio-custom-title').value.trim()?{title:$('studio-custom-title').value.trim()}:{})};}if(mode==='simple'){if(prompt.length<3)throw Error('创作描述至少需要3个字。');return{mode:'simple',prompt};}const lyrics=$('studio-custom-lyrics').value.trim();if(!lyrics)throw Error('请填写歌词，或使用 AI 写词后再生成。');return{mode:'advanced',prompt:prompt||'根据歌词创作歌曲',lyrics,style:$('studio-custom-style').value.trim()||'中文流行',voice:$('studio-custom-voice').value.trim(),title:$('studio-custom-title').value.trim()};}
 function setInstrumental(value){if(instrumental!==!!value)styleOptimizationRevision++;instrumental=!!value;root.classList.toggle('is-instrumental-create',instrumental);all('[data-instrumental-toggle]').forEach(b=>b.setAttribute('aria-checked',String(instrumental)));const examples=instrumental?instrumentalExamples:songExamples;homeSuggestions.setExamples(examples,instrumental?'描述纯音乐的风格、情绪与配器…':'描述你想创作的歌曲');createSuggestions.setExamples(examples,instrumental?'描述纯音乐的风格、情绪与配器…':'描述你想创作的歌曲：主题、情绪、风格和声音…');updateGenerateButton();}
 function acceptCreationFlow(flow){
@@ -145,10 +146,10 @@ async function confirmLyricDraft(){
  }catch(error){if(reviewVisible()&&$('studio-review-status'))$('studio-review-status').textContent=error.message;throw error;}
  finally{draftConfirming=false;if(isCurrent()){if($('studio-confirm-lyrics'))$('studio-confirm-lyrics').disabled=!['ready','confirmed'].includes(draftReview.stage);for(const id of ['studio-review-title','studio-review-lyrics'])if($(id))$(id).disabled=draftReview.stage!=='ready';}}
 }
-async function generate(fromHome=false){
+async function generate(fromHome=false,homeRequest=null){
  if(creating)return;if(lyricsRequest)throw Error('请等待歌词写作完成。');
  if(fromHome){const idea=$('rs-suno-idea').value.trim();if(!idea)throw Error('先描述你想创作的歌曲。');$('studio-simple-prompt').value=idea;setMode('simple');showCreate();}
- const payload=creationBody(),key='osmanthus-pending-lyric-start';let pending;creating=true;updateGenerateButton();$('studio-create-status').textContent='';
+ const payload=homeRequest||creationBody(),key='osmanthus-pending-lyric-start';let pending;creating=true;updateGenerateButton();$('studio-create-status').textContent='';
  try{
   if(creationRecovery.state.pending){
    const previous=await creationRecovery.inspect();
@@ -156,7 +157,7 @@ async function generate(fromHome=false){
    if(resolved.kind==='accepted'){await refresh();return;}
    if(resolved.kind!=='cancelled'&&resolved.kind!=='none')throw Error('上一次创作结果尚未确认，请稍后重试。');
   }
-  if(instrumental){const result=await creationRecovery.start(payload);if(result.kind==='accepted'){lyricDraftId=null;localStorage.removeItem('osmanthus-active-lyric-draft');acceptCreationFlow(result.flow);await refresh();$('studio-create-status').textContent=creationProgress(result.flow);}return;}
+  if(homeRequest?homeRequest.instrumental:instrumental){const result=await creationRecovery.start(payload);if(result.kind==='accepted'){if(homeRequest&&page==='home')showCreate();lyricDraftId=null;localStorage.removeItem('osmanthus-active-lyric-draft');acceptCreationFlow(result.flow);await refresh();$('studio-create-status').textContent=creationProgress(result.flow);}return;}
   pending=JSON.parse(localStorage.getItem(key)||'null');
   if(!pending&&!fromHome&&typeof referenceTrack!=='undefined'){
    const reference=await referenceTrack.prepare();
@@ -164,6 +165,7 @@ async function generate(fromHome=false){
   }
   if(!pending){pending={request_id:crypto.randomUUID(),...payload};localStorage.setItem(key,JSON.stringify(pending));}
   const draft=await api('/api/generation/drafts',pending);
+  if(homeRequest&&page==='home')showCreate();
   activeCreationId=null;lyricDraftId=draft.id;localStorage.setItem('osmanthus-active-lyric-draft',draft.id);localStorage.removeItem(key);
   const index=drafts.findIndex(x=>x.id===draft.id);if(index>=0)drafts[index]=draft;else drafts.unshift(draft);
   showDraftReview(draft);
@@ -180,7 +182,37 @@ async function prepareProject(id){if(!await engine.settle())throw Error('请等�
 function dialog(name){if(name==='history')renderHistory(engine?.getProject(),true);all('[data-studio-content]').forEach(e=>e.hidden=e.dataset.studioContent!==name);$('studio-dialog-title').textContent={score:'歌词与演唱谱',tools:'声音与音轨',history:'修改记录',export:'导出','song-menu':'歌曲操作',share:'分享歌曲',lyrics:'歌词','lyric-approval':'核对歌词'}[name]||name;$('studio-dialog-status').hidden=true;if(!$('studio-dialog').open)$('studio-dialog').showModal();}
 $('studio-dialog-close').onclick=()=>$('studio-dialog').close();
 function ensureDialogSection(name,id){let el=$(id);if(el)return el;el=document.createElement('section');el.id=id;el.dataset.studioContent=name;el.hidden=true;$('studio-dialog').append(el);return el;}
-function songMore(id){const song=songMetadata(id);if(!song)return;const box=ensureDialogSection('song-menu','studio-song-menu');box.innerHTML=`<div class="studio-menu-song">${songCover(song)}<strong>${esc(song.title)}</strong></div><button data-song-detail="${id}">查看歌曲详情</button><button data-project-open="${id}">在Studio中打开</button><button data-song-remix="${id}">${hasPreset(song)?'制作同款':'选相近风格'}</button><button data-share-project="${id}">分享</button><button data-song-download="${id}">下载音频</button><button data-refine-song="${id}">修歌与短片</button><button data-visualize="${id}">音乐可视化</button><button data-mv-song="${id}">创作MV</button><p class="studio-mv-handoff-hint">如另一页面正在编辑画布，请先保存。</p>${song.project_ready&&!song.upload_name?`<button data-song-score="${id}">导出演唱谱</button>`:''}`;
+function songMore(id,trigger){
+ const song=songMetadata(id);
+ if(!song)return;
+ const box=ensureDialogSection('song-menu','studio-song-menu');
+ const bar=trigger?.closest('.studio-detail-actions');
+ const group=bar&&batches.find(batch=>batch.candidates?.length>1&&batch.candidates.some(c=>c.id===id));
+ const version=group?.candidates?.find(c=>c.id===id)?.label;
+ const actions=[
+  ['song-detail','查看歌曲详情','music-2'],
+  ['project-open',bar&&!song.project_ready&&song.batch_id?'选择此版本并编辑':'在 Studio 中打开','sliders-horizontal'],
+  ['song-remix',hasPreset(song)?'制作同款':'选相近风格','copy-plus'],
+  ['share-project','分享','share-2'],
+  ['song-download','下载音频','download'],
+  ['refine-song','修歌与短片','scissors'],
+  ['visualize','音乐可视化','audio-lines'],
+  ['mv-song','创作 MV','clapperboard'],
+ ];
+ if(song.project_ready&&!song.upload_name)actions.push(['song-score','导出演唱谱','music']);
+ // The drawer and narrow screens move secondary buttons here.
+ const visible=actions.filter(([key])=>!bar || (key!=='song-detail'&&!bar.querySelector(`[data-${key}]`)?.getClientRects().length));
+ box.classList.toggle('detail-more',!!bar);
+ box.innerHTML=`<div class="studio-menu-song">${songCover(song)}<strong>${esc(song.title)}</strong>${version?`<span>${esc(version)}</span>`:''}</div>`+
+  visible.map(([key,label,icon])=>`<button type="button" data-${key}="${esc(id)}">${bar?`<i data-lucide="${icon}" aria-hidden="true"></i>`:''}${label}</button>`).join('')+
+  (visible.some(([key])=>key==='mv-song')?'<p class="studio-mv-handoff-hint">如另一页面正在编辑画布，请先保存。</p>':'');
+ if(bar){
+  const jacket=bar.closest('.studio-detail-copy').parentElement.querySelector('.studio-detail-art');
+  const menu=box.querySelector('.studio-menu-song');
+  if(jacket)for(const prop of ['--rv-sx','--rv-sy'])menu.style.setProperty(prop,jacket.style.getPropertyValue(prop));
+  icons();
+  trigger.focus({preventScroll:true});
+ }
  if(song.upload_name){
   const source=document.createElement('a');
   source.href='/api/stem-split/jobs/'+id+'/source';
@@ -189,9 +221,19 @@ function songMore(id){const song=songMetadata(id);if(!song)return;const box=ensu
   source.textContent='下载上传原件';
   box.querySelector('[data-song-download]').after(source);
  }
- dialog('song-menu');}
+ dialog('song-menu');
+ if(bar)box.querySelector('button')?.focus({preventScroll:true});
+}
 function ensureDetails(){if(q('[data-studio-detail]'))return;const main=document.createElement('main');main.dataset.studioDetail='';main.className='studio-song-detail';main.hidden=true;main.innerHTML='<div class="studio-detail-body"></div>';root.append(main);for(const [id,title] of [['studio-song-drawer','歌曲详情'],['studio-queue-drawer','播放队列']]){const aside=document.createElement('aside');aside.id=id;aside.className='studio-drawer '+(id.includes('queue')?'studio-queue-drawer':'studio-detail-drawer');aside.hidden=true;aside.innerHTML=`<header><h2>${title}</h2><button class="studio-drawer-close" data-close-drawers aria-label="关闭${title}"><i data-lucide="x"></i></button></header><div class="studio-drawer-body"></div>`;root.append(aside);}}
-function detailMarkup(song,compact=false){return`<div class="studio-detail-art" data-record-song="${song.id}"><span class="studio-detail-vinyl">${songCover(song)}</span></div><div class="studio-detail-copy"><p class="studio-detail-eyebrow">Osmanthus</p><h1>${esc(song.title)}</h1><p class="studio-detail-style">${esc(song.style||'中文歌曲')}</p><div class="studio-detail-actions"><button type="button" class="rs-primary" data-detail-play data-song-play="${song.id}" aria-label="播放" title="播放" aria-pressed="false"><i data-lucide="play"></i></button><button type="button" data-project-open="${song.id}" aria-label="在 Studio 中打开" title="在 Studio 中打开"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-song-remix="${song.id}" aria-label="${hasPreset(song)?'制作同款':'选相近风格'}" title="${hasPreset(song)?'制作同款':'选相近风格'}"><i data-lucide="copy-plus"></i></button><button type="button" data-share-project="${song.id}" aria-label="分享" title="分享"><i data-lucide="share-2"></i></button><button type="button" data-refine-song="${song.id}" aria-label="修歌与短片" title="修歌与短片"><i data-lucide="sliders-horizontal"></i></button><button type="button" data-visualize="${song.id}" title="音乐可视化" aria-label="音乐可视化"><i data-lucide="audio-lines"></i></button><button type="button" data-mv-song="${song.id}" aria-label="创作 MV" title="创作 MV"><i data-lucide="clapperboard"></i></button><button type="button" data-song-more="${song.id}" aria-label="更多操作" title="更多操作"><i data-lucide="ellipsis"></i></button></div><p class="studio-mv-handoff-hint">创作 MV 前，如另一页面正在编辑画布，请先保存。</p><div class="studio-detail-lyric-heading"><h2>歌词</h2>${song.instrumental||song.upload_name?'':'<button type="button" data-lyrics-follow aria-pressed="true">跟随播放</button>'}</div><div class="studio-detail-lyrics" data-lyrics-song="${song.id}" tabindex="0" aria-label="${esc(song.title)}歌词">${song.instrumental?'<p>纯音乐 · 不含演唱与歌词</p>':song.lyrics?song.lyrics.split('\n').map(t=>t.trim()).filter(t=>t&&!t.startsWith('[')).map((t,i)=>`<p data-lyric-index="${i}">${esc(t)}</p>`).join(''):'<p>这首歌曲暂无歌词。</p>'}</div></div>`;}
+function detailMarkup(song,compact=false){
+ const studioLabel=!song.project_ready&&song.batch_id?'选择此版本并编辑':'Studio';
+ return`<div class="studio-detail-art" data-record-song="${song.id}"><span class="studio-detail-vinyl">${songCover(song)}</span></div><div class="studio-detail-copy"><p class="studio-detail-eyebrow">Osmanthus</p><h1>${esc(song.title)}</h1><p class="studio-detail-style">${esc(song.style||'中文歌曲')}</p><div class="studio-detail-actions" role="group" aria-label="歌曲操作">
+ <button type="button" class="rs-primary" data-detail-play data-song-play="${esc(song.id)}" aria-label="播放" title="播放" aria-pressed="false"><i data-lucide="play"></i></button>
+ <button type="button" data-mv-song="${esc(song.id)}" aria-label="创作 MV" title="创作 MV 前，如另一页面正在编辑画布，请先保存。"><i data-lucide="clapperboard"></i><span><span class="mv-verb">创作 </span>MV</span></button>
+ ${compact?'':`<button type="button" data-project-open="${esc(song.id)}" aria-label="${studioLabel}" title="${studioLabel}"><i data-lucide="sliders-horizontal"></i>${studioLabel}</button>
+ <button type="button" data-share-project="${esc(song.id)}" aria-label="分享" title="分享"><i data-lucide="share-2"></i></button>`}
+ <button type="button" data-song-more="${esc(song.id)}" aria-label="更多操作" title="更多操作" aria-haspopup="dialog" aria-controls="studio-dialog"><i data-lucide="ellipsis"></i></button>
+</div>${song.instrumental||song.upload_name?'<div class="studio-detail-lyric-heading"><h2>歌词</h2></div>':lyricControls()}<div class="studio-detail-lyrics" data-lyrics-song="${song.id}" tabindex="0" aria-label="${esc(song.title)}歌词">${song.instrumental?'<p>纯音乐 · 不含演唱与歌词</p>':song.lyrics?song.lyrics.split('\n').map(t=>t.trim()).filter(t=>t&&!t.startsWith('[')).map((t,i)=>`<p data-lyric-index="${i}">${esc(t)}</p>`).join(''):'<p>这首歌曲暂无歌词。</p>'}</div></div>`;}
 let detailKey='';function renderDetail(force=true){const song=songMetadata(detailId);if(!song)return;const key=JSON.stringify([song.id,song.title,song.cover_url,song.lyrics,song.instrumental]);if(!force&&key===detailKey)return;detailKey=key;const full=q('.studio-detail-body');if(full)full.innerHTML=detailMarkup(song);const drawer=$('studio-song-drawer');if(drawer&&!drawer.hidden)drawer.querySelector('.studio-drawer-body').innerHTML=detailMarkup(song,true);applyPlaybackState(player?.state);icons();}
 function openDetails(id,{drawer=false}={}){ensureDetails();detailId=id;if(drawer){const wasOpen=!$('studio-song-drawer').hidden;closeDrawers();if(wasOpen)return;$('studio-song-drawer').hidden=false;root.classList.add('has-detail-drawer');q('#studio-player [data-player="details-toggle"]')?.setAttribute('aria-expanded','true');}else navigate('detail');renderDetail();}
 function openQueue(){ensureDetails();const box=$('studio-queue-drawer'),wasOpen=!box.hidden;closeDrawers();if(wasOpen)return;box.hidden=false;root.classList.add('has-queue-drawer');q('#studio-player [data-player="queue"]')?.setAttribute('aria-expanded','true');const current=player.state.id;box.querySelector('.studio-drawer-body').innerHTML=library.filter(s=>!queueOmitted.has(s.id)||s.id===current).map(s=>`<div class="studio-queue-row ${s.id===current?'is-current':''}"><button data-song-play="${s.id}" aria-label="播放${esc(s.title)}">${songCover(s)}</button><button data-song-detail="${s.id}">${esc(s.title)}</button><time>${clock(s.duration)}</time>${s.id!==current?`<button data-queue-remove="${s.id}" aria-label="从队列移除${esc(s.title)}"><i data-lucide="x"></i></button>`:''}</div>`).join('')||'<p>暂无歌曲</p>';icons();}
@@ -414,6 +456,49 @@ root.addEventListener('click',event=>{
   const button=event.target.closest('[data-refine-song]');
   if(button)location.assign('/refine?song='+encodeURIComponent(button.dataset.refineSong));
 });
+root.addEventListener('click',event=>{
+  const action=event.target.closest('button[data-verse-pv]');
+  if(!action || action.disabled)return;
+  const surface=action.closest('.verse-controls').parentElement.querySelector('[data-lyrics-song]');
+  const id=surface?.dataset.lyricsSong;
+  const active=player.state.id===id, song=active?player.state.song:songMetadata(id);
+  if(!song)return;
+  action.disabled=true;
+  const warn=text=>{
+    let msg=surface.parentElement.querySelector('.pv-warning');
+    if(!msg){msg=document.createElement('p');msg.className='pv-warning';msg.setAttribute('role','status');surface.before(msg);}
+    msg.textContent=text;
+    setTimeout(()=>msg.remove(),4200);
+  };
+  void (async()=>{
+    const project=active?player.state.kind==='engine':song.project_ready;
+    const audio=project ? song.original_audio_url||song.media?.complete||'/audio/'+id+'/original.wav'
+      :song.media?.complete||song.media?.preview_complete;
+    if(!audio)throw Error('完整音频就绪后可以制作文字 PV。');
+    const sync=window.lyricPlaybackState;
+    const lines=sync?.songId===id && sync.stage==='ready'?sync.lines:
+      (await api('/api/lyrics/'+(project?'project/':'song/')+encodeURIComponent(id))).job?.lines;
+    if(!lines?.length)throw Error('请先播放这首歌，歌词同步完成后即可制作。');
+    const {openLyricPV}=await import('./lyric-pv.js');
+    const state=player.state;
+    if(!action.isConnected || surface.dataset.lyricsSong!==id || (active && state.id!==id))return;
+    const version=song.candidate_slot||song.label?.match(/(?:方案\s*)?([AB])$/)?.[1]||
+      (active?q('.sp-versions [aria-pressed=true]')?.textContent.trim():'');
+    const resume=async result=>{
+      if(player.state.id!==state.id||player.state.playing)return;
+      if(active&&result)await player.seekTo(result.time);
+      if((active&&result?result.playing:state.playing)&&player.state.id===state.id)
+        await player.playSong(state.id,{toggle:false});
+    };
+    player.pause();
+    try {
+      await openLyricPV({title:displaySongTitle(song.title),artist:song.artist||'桂花音乐',audio,lines,
+        version:[version?version+' 版':'',project?'原曲':''].filter(Boolean).join(' · '),
+        time:active?state.time:0,volume:state.volume,playing:active&&state.playing,
+        onClose:result=>guarded(()=>resume(result))});
+    } catch(e){await resume(null);throw e;}
+  })().catch(e=>warn(e.message)).finally(()=>{action.disabled=false;});
+});
 root.addEventListener('click', event=>{
   const action=event.target.closest('button[data-visualize]');
   if(!action)return;
@@ -422,7 +507,7 @@ root.addEventListener('click', event=>{
 });
 icons();
 root.addEventListener('click',event=>{const b=event.target.closest('button');if(!b||b.disabled)return;const nav=b.dataset.studioNav;if(nav==='home')home();if(nav==='library')home(true);if(nav==='create')showCreate();if(nav==='stems')navigate('stems');if(nav==='editor'){const id=player.state.id||engine.getProject().id;if(songMetadata(id))void guarded(()=>openProject(id));else showCreate();}if(b.hasAttribute('data-studio-sidebar-collapse'))root.classList.toggle('is-sidebar-collapsed');if(!nav&&b.dataset.rs==='home')home();if(!nav&&b.dataset.rs==='library')home(true);if(b.dataset.rs==='create'){void guarded(()=>generate(true),'creation');saveFormDraft();}if(b.hasAttribute('data-instrumental-toggle')){setInstrumental(!instrumental);saveFormDraft();}if(b.dataset.createMode){setMode(b.dataset.createMode);saveFormDraft();}if(b.id==='studio-generate-song')void guarded(()=>generate(),'creation');if(b.id==='studio-write-lyrics')void guarded(writeLyrics);if(b.id==='studio-lyrics-expand')expandLyrics();if(b.id==='studio-clear-create'){if(creating||lyricsRequest)return;for(const id of ['studio-simple-prompt','studio-custom-lyrics','studio-custom-style','studio-custom-voice','studio-custom-title','studio-lyric-instruction'])if($(id))$(id).value='';setInstrumental(false);saveFormDraft();}
- if(b.dataset.rs==='options'){const options=q('[data-rs-options]');if(options)options.hidden=!options.hidden;}if(b.dataset.songPlay)void guarded(()=>playSong(b.dataset.songPlay));if(b.dataset.songDetail)openDetails(b.dataset.songDetail);if(b.dataset.songFavorite)toggleFavorite(b.dataset.songFavorite);if(b.dataset.songMore)songMore(b.dataset.songMore);if(b.dataset.shareProject)void guarded(()=>openShare(b.dataset.shareProject));if(b.dataset.projectOpen)void guarded(()=>openProject(b.dataset.projectOpen));if(b.dataset.songDownload)void guarded(()=>downloadSong(b.dataset.songDownload));if(b.dataset.mvSong)void guarded(()=>openMV(b.dataset.mvSong));if(b.hasAttribute('data-studio-visual'))void guarded(()=>openMV(engine.getProject().id,true));if(b.hasAttribute('data-studio-video'))void guarded(()=>openMV(engine.getProject().id));if(b.dataset.studioPanel)dialog(b.dataset.studioPanel);if(b.hasAttribute('data-close-drawers'))closeDrawers();if(b.dataset.queueRemove){queueOmitted.add(b.dataset.queueRemove);closeDrawers();openQueue();}if(b.hasAttribute('data-studio-share-current'))void guarded(()=>openShare(engine.getProject().id));if(b.dataset.songScore)void guarded(async()=>{await prepareProject(b.dataset.songScore);dialog('score');});if(b.dataset.historyCursor!==undefined)void guarded(async()=>{await engine.mutate('/api/history/restore',{cursor:Number(b.dataset.historyCursor)},'已恢复所选状态。',{preservePlayback:true});renderEditor(true);});if(b.hasAttribute('data-studio-sidebar'))q('.ux-work').classList.toggle('sidebar-closed');if(b.dataset.sectionId){const s=validSections()?.sections.find(s=>s.id===b.dataset.sectionId);if(s){engine.setSelection(null,s.start_seconds,s.end_seconds);void guarded(()=>engine.transport.seek(engine.getProject().id,s.start_seconds));}}if(b.hasAttribute('data-studio-navigation'))dialog('navigation');});
+ if(b.dataset.rs==='options'){const options=q('[data-rs-options]');if(options)options.hidden=!options.hidden;}if(b.dataset.songPlay)void guarded(()=>playSong(b.dataset.songPlay));if(b.dataset.songDetail)openDetails(b.dataset.songDetail);if(b.dataset.songFavorite)toggleFavorite(b.dataset.songFavorite);if(b.dataset.songMore)songMore(b.dataset.songMore,b);if(b.dataset.shareProject)void guarded(()=>openShare(b.dataset.shareProject));if(b.dataset.projectOpen)void guarded(()=>openProject(b.dataset.projectOpen));if(b.dataset.songDownload)void guarded(()=>downloadSong(b.dataset.songDownload));if(b.dataset.mvSong)void guarded(()=>openMV(b.dataset.mvSong));if(b.hasAttribute('data-studio-visual'))void guarded(()=>openMV(engine.getProject().id,true));if(b.hasAttribute('data-studio-video'))void guarded(()=>openMV(engine.getProject().id));if(b.dataset.studioPanel)dialog(b.dataset.studioPanel);if(b.hasAttribute('data-close-drawers'))closeDrawers();if(b.dataset.queueRemove){queueOmitted.add(b.dataset.queueRemove);closeDrawers();openQueue();}if(b.hasAttribute('data-studio-share-current'))void guarded(()=>openShare(engine.getProject().id));if(b.dataset.songScore)void guarded(async()=>{await prepareProject(b.dataset.songScore);dialog('score');});if(b.dataset.historyCursor!==undefined)void guarded(async()=>{await engine.mutate('/api/history/restore',{cursor:Number(b.dataset.historyCursor)},'已恢复所选状态。',{preservePlayback:true});renderEditor(true);});if(b.hasAttribute('data-studio-sidebar'))q('.ux-work').classList.toggle('sidebar-closed');if(b.dataset.sectionId){const s=validSections()?.sections.find(s=>s.id===b.dataset.sectionId);if(s){engine.setSelection(null,s.start_seconds,s.end_seconds);void guarded(()=>engine.transport.seek(engine.getProject().id,s.start_seconds));}}if(b.hasAttribute('data-studio-navigation'))dialog('navigation');});
 q('[data-tl-search]').oninput=e=>{query=e.target.value.trim();lastLibrary='';renderLibrary();};if($('studio-batch-search'))$('studio-batch-search').oninput=filterWorkspace;if($('studio-batch-sort'))$('studio-batch-sort').onchange=orderWorkspace;
 if($('studio-volume'))$('studio-volume').oninput=e=>engine.transport.volume(e.target.value);
 const trackGain=$('track-gain');
@@ -446,7 +531,18 @@ trackGain.onchange=()=>guarded(async()=>{
 });
 new MutationObserver(()=>{const n=$('notice');n.hidden=!n.classList.contains('error')||statusIsTransient(n.textContent);}).observe($('notice'),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
 const songTitle=$('song-title');new MutationObserver(()=>{const title=displaySongTitle(songTitle.textContent);if(title!==songTitle.textContent)songTitle.textContent=title;}).observe(songTitle,{childList:true,subtree:true,characterData:true});songTitle.textContent=displaySongTitle(songTitle.textContent);
-window.osmanthusStudio={engine,api,openProject,openDetails,dialog,status,refresh,guarded,displaySongTitle,statusIsTransient,get page(){return page;},get batches(){return batches;},get drafts(){return drafts;},get library(){return library;},get artworks(){return artworks;},get creations(){return creations;}};
+// The landing composer and the advanced workspace use the same validation,
+// lyric approval, reference and recovery path. Keep their text drafts independent.
+function startHome(payload){
+ if(creating||lyricsRequest||creationRecovery.state.pending)return;
+ if(localStorage.getItem('osmanthus-pending-lyric-start')){
+   status('上一份歌词请求待恢复，请在创作工作区处理后再写新歌。',true);return;
+ }
+ // A rejected request leaves the composer intact. Do not overwrite an
+ // unrelated draft in the advanced workspace with the landing form.
+ return guarded(()=>generate(false,payload),'creation');
+}
+window.osmanthusStudio={startHome,engine,api,openProject,openDetails,dialog,status,refresh,guarded,displaySongTitle,statusIsTransient,get page(){return page;},get batches(){return batches;},get drafts(){return drafts;},get library(){return library;},get artworks(){return artworks;},get creations(){return creations;}};
 
 // The currently running server may predate this optional module. Keep the
 // rest of the workbench usable until its static routes have been updated.
@@ -458,6 +554,8 @@ fetch('/style-library.js',{cache:'no-store'}).then(response=>response.ok?import(
   try{generationAutoplay?.cancel();player?.pause();window.pauseGenerationPreview?.();window.pauseScorePreview?.();window.pauseVocalPreview?.();window.pauseVoiceLibraryPreview?.();}
   finally{startingStylePreview=false;}
  },onSelect:style=>{
+  const selection=new CustomEvent('osmanthus:choose-style',{cancelable:true,detail:style});
+  if(page==='home'&&!root.dispatchEvent(selection))return;
   const field=$('studio-custom-style');if(!field)return;
   const next=module.applyStylePreset(field.value,style);
   if(next.length>field.maxLength){status('已有风格描述接近长度上限，请先精简后再选择。',true);return;}
@@ -469,6 +567,7 @@ fetch('/style-library.js',{cache:'no-store'}).then(response=>response.ok?import(
 const {initializeStudioPlayer,isPlaybackSpace}=await import('./studio-player.js');player=initializeStudioPlayer(window.osmanthusStudio,{getSongs:()=>library.filter(s=>!queueOmitted.has(s.id)),getSong:songMetadata,onDetails:(d,options)=>openDetails(d.project_id,options),onQueue:openQueue,onFavorite:d=>toggleFavorite(d.project_id),onShare:d=>guarded(()=>openShare(d.project_id,{original:d.source==='preview'})),onExport:d=>guarded(()=>downloadSong(d.project_id))});
 generationAutoplay=createGenerationAutoplay({play:(id,options)=>{pauseStylePreview();return player.playSong(id,options);},storage:localStorage,onBlocked:()=>{$('studio-create-status').textContent='音频已可试听，点播放即可边听边生成。';}});
 window.osmanthusStudio.generationAutoplay=generationAutoplay;
+window.osmanthusStudio.pausePlayback=()=>player?.pause();
 root.addEventListener('osmanthus:manual-playback',()=>{generationAutoplay.cancel();if(!startingStylePreview)pauseStylePreview();});
 document.addEventListener('keydown',event=>{if(isPlaybackSpace(event,{modalOpen:!!document.querySelector('dialog[open]')}))generationAutoplay.cancel();},true);
 root.addEventListener('click',event=>{if(event.target.closest('[data-song-play],[data-project-open],[data-player="play"],[data-player="previous"],[data-player="next"],[data-player="cancel-loading"],#play,#stop,#play-selection')){generationAutoplay.cancel();pauseStylePreview();}

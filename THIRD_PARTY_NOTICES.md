@@ -4,6 +4,7 @@ The original application code is MIT; the following components retain their upst
 
 | Component | Files / reference | License and notice |
 | --- | --- | --- |
+| JIZURA v0.14.2 and mp4-muxer v5.2.2 | track-edit-e2e-20261024/jizura.html | MIT. Full notices in [jizura-LICENSE.txt](music-workbench/validation/track-edit-e2e-20261024/jizura-LICENSE.txt). [Upstream engine](https://github.com/852wa/JIZURA/tree/4e308abecd8d0fa0b85d0664218aea473aaed690) adapted for local fonts and the Osmanthus editor. |
 | Three.js | mv-studio/public/assets/vendor/three/ | MIT; full LICENSE and PROVENANCE.json are preserved in that directory. |
 | Lucide icons, v1.17.0 | music-workbench/validation/track-edit-e2e-20261024/studio-icons.js | ISC, including Feather icon attribution under MIT; full upstream notice: licenses/lucide-ISC.txt. Source: https://github.com/lucide-icons/lucide/tree/1.17.0 |
 | chords-db guitar chord data | music-workbench/validation/track-edit-e2e-20261024/resources/chords-db/guitar.json | MIT, Copyright 2016 David Rubert; LICENSE and source-receipt.json are preserved beside the data. Source: https://github.com/tombatossals/chords-db |

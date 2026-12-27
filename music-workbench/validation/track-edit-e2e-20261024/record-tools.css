@@ -1,13 +1,13 @@
 /* Osmanthus • the editing rooms */
 :root[data-record-tool] {
   color-scheme: dark;
-  --rt-spot: #ff7448;
-  --rt-ink: #111115;
+  --rt-spot: #d4ff59;
+  --rt-ink: #0c0e14;
   --bg: var(--rt-ink);
-  --panel: #1b1b22;
-  --line: #33333d;
-  --text: #fffaf3;
-  --muted: #b4b3bf;
+  --panel: #191c24;
+  --line: #ffffff18;
+  --text: #f8f9fd;
+  --muted: #abb4c6;
   --gold: var(--rt-spot);
   --mint: #75dfc3;
   --shade: color-mix(in srgb, var(--rt-spot) 13%, var(--panel));
@@ -17,12 +17,10 @@
   font-synthesis: none;
   accent-color: var(--rt-spot);
 }
-:root[data-palette="mint"] { --rt-spot: #65e3bc }
-:root[data-palette="lilac"] { --rt-spot: #b6a4ff }
 [hidden] { display: none !important }
 * { box-sizing: border-box }
 ::selection { background: var(--rt-spot); color: var(--rt-ink) }
-body { min-height: 100svh }
+
 body > header,body > header.bar { background: var(--bg); border-bottom: 1px solid var(--line) }
 header .bar > span,header .top strong { color: var(--muted); font-size: 14px; font-weight: 530 }
 header .back { letter-spacing: -.025em; font-size: 18px; font-weight: 750 }
@@ -55,155 +53,234 @@ body :is(#elapsed,#clock,#totalTime,#times) { font-variant-numeric: tabular-nums
 body dialog { color: var(--text); border-color: var(--line); background: var(--panel); box-shadow: 0 35px 110px #0008 }
 body dialog::backdrop { background: #08080bd4; backdrop-filter: blur(5px) }
 
-/* The action and the illustration always stay in the same reading order. */
-body main :is(#empty,#welcome),body main .emptyState {
-  width: 100%; max-width: 1080px; padding: 0; margin: clamp(28px,8vh,90px) auto 0; text-align: left;
+
+/* Tool navigation and transport */
+body {
+  margin:0; min-height:100svh; -webkit-font-smoothing:antialiased;
+  background:radial-gradient(ellipse 70% 370px at 78% 0,#0c246389,transparent),var(--bg)
 }
+body > header,body > header.bar { background:#0b101b55; border-color:#ffffff12 }
+header .bar,header .top { min-height:72px }
+body .brand,body .brand.back,[data-record-tool=share] .brand {
+  display:inline-flex; gap:8px; align-items:center; color:#fff; font:710 21px/1.35 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  white-space:nowrap; text-decoration:none; letter-spacing:-.035em
+}
+body .brand .os-logo,body .brand .os-logo svg { display:block; width:35px; height:35px; color:var(--rt-spot); overflow:visible; fill:currentColor; stroke:none }
+.brand .os-logo { transition:transform .22s }
+.brand:hover .os-logo { transform:translateY(-2px) }
+body header #library,body button:is(.light,.primary),body .button { border-radius:100px }
+body header #library { padding:9px 14px; border:1px solid #ffffff23; background:#ffffff0d }
+body header #library:hover { border-color:#ffffff47 }
+body :is(.light,.primary,.round):enabled:hover { filter:brightness(1.05); box-shadow:0 0 26px color-mix(in srgb,var(--rt-spot) 14%,transparent) }
+body :is(button,input,select,textarea):disabled { cursor:not-allowed }
+body button:is(.light,.primary):disabled { background:#343946; color:#a8b2c4; opacity:.85 }
+body :is(input[type=number],textarea,select):not(.lyric *) { background:#11151e; color:var(--text); border-color:#ffffff1e; border-radius:10px }
+body :is(input,textarea)::placeholder { color:#929aae }
+body :is(#deck,.sheet,.tools,.editor,#auditions,.player,.stage aside,.deck,.transport:not(.row)) { border:1px solid var(--line); background:var(--panel); border-radius:18px }
+body :is(#deck,.player,.stage aside,.sheet,.tools,.editor,#auditions):focus-within { border-color:#ffffff30 }
+body #workspaceGrid { gap:18px; margin-top:18px }
+body :is(#auditions,.editor) { padding:clamp(14px,1.7vw,24px); margin:0 }
+body .tabs,body .tools nav { overflow:auto; scrollbar-width:thin; gap:clamp(14px,2vw,30px) }
+body :is(.tabs,.tools nav) button { flex-shrink:0; white-space:nowrap }
+body :is(.tabs,.tools nav) button:focus-visible { outline-offset:-2px }
+body :is(.tabs,.tools nav) button:hover:enabled { color:#fff; background:transparent }
+body :is(.tabs,.tools nav) button:is(.chosen,.selected,.on) { color:var(--text); border-bottom:3px solid var(--rt-spot) }
+body #parts button { background:#2d3955; color:#d7e4ff }
+body #parts button.chorus,body .lyric.sel,body .control [aria-pressed=true] { background:var(--shade); color:var(--rt-spot); border-color:var(--rt-spot) }
+body .lyric:not(#lineHeader):hover { box-shadow:inset 0 0 0 1px #ffffff20 }
+body #lineHeader { background:#222732 }
+body :is(#guide,#keys) { background-color:#11151e; color:#c1c8d7; border-color:var(--line) }
+body #toast:not(.error),[data-record-tool=workshop] #status:not(.error) { background:#222937; color:var(--text); border:1px solid #ffffff27; border-radius:16px; padding:12px 18px; box-shadow:0 14px 40px #0006 }
+body:has(dialog[open]) { overflow:hidden }
+body dialog:modal { border:1px solid #ffffff26; max-height:90dvh; overscroll-behavior:contain; border-radius:22px; background:linear-gradient(135deg,#7294ff0d,transparent 55%),#151922; color:var(--text) }
+body dialog:modal::backdrop { background:#01040ac2; backdrop-filter:blur(10px) }
+body dialog .row { flex-wrap:wrap }
+body dialog:modal input[type=number] { max-width:100px }
+body :is(#empty,#welcome) .rt-copy button,.rt-fallback :is(a:not(.brand,.return),button),.copy .actions :is(a,button) { display:inline-flex; align-items:center; justify-content:center; border-radius:40px; padding:0 23px; min-height:46px; margin:0; font-size:15px; font-weight:630; gap:10px }
+body :is(#empty,#welcome) .rt-copy button:not(.light,.primary),.rt-fallback button { border:1px solid #ffffff40; background:#ffffff0c; color:white }
+body :is(#empty,#welcome) .rt-copy button:not(.light,.primary):hover,.rt-fallback button:hover { background:#ffffff18; border-color:#ffffff66 }
+body :is(#empty,#welcome) .rt-copy button::before {
+  content:""; width:19px; height:19px; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V2m-5 5 5-5 5 5M3 12v4q0 2 2 2h10q2 0 2-2v-4'/%3E%3C/svg%3E") center/contain
+}
+body #welcome .rt-copy button[data-trigger=record]::before {
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='7' y='1' width='6' height='11' rx='3'/%3E%3Cpath d='M4 9a6 6 0 0 0 12 0M10 15v4'/%3E%3C/svg%3E") center/contain
+}
+body:has(#empty:not([hidden]),#welcome:not([hidden])) header :is([data-pick=audioFile],#import,#record) { display:none }
+body main :is(#empty,#welcome),[data-record-tool=workshop] main:has(#session[hidden]) .tabs {
+  width:100%; margin:clamp(36px,8vh,96px) auto 0; padding:0; max-width:1140px; text-align:left
+}
+[data-record-tool=workshop] main:has(#session[hidden]) .tabs { margin-top:clamp(15px,4vh,48px) }
+[data-record-tool=workshop] main #welcome { margin-top:24px }
+body main .emptyState { width:100%; margin:0; padding:0; text-align:left }
 .rt-start {
-  display: grid; grid-template-columns: 1.23fr 1fr; align-items: stretch;
-  overflow: hidden; background: var(--panel); border: 1px solid var(--line);
-  border-radius: clamp(18px,2.3vw,28px); isolation: isolate;
+  display:grid; grid-template-columns:51% 49%; position:relative; isolation:isolate; overflow:hidden;
+  background:radial-gradient(ellipse 58% 95% at 81% 42%,#123bab85,transparent),linear-gradient(120deg,#151a27,#0b1222);
+  border:1px solid #ffffff1a; border-radius:24px; min-height:clamp(380px,34vw,470px)
 }
-.rt-copy {
-  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
-  min-width: 0; padding: clamp(32px,5vw,70px);
-}
-.rt-kicker {
-  display: flex; align-items: center; gap: 10px; color: var(--rt-spot);
-  font: 650 11px/1.4 ui-monospace,"SFMono-Regular",Consolas,monospace; letter-spacing: .15em;
-}
-.rt-kicker::before {
-  content: ""; width: 19px; height: 19px; border-radius: 50%;
-  background: radial-gradient(circle,transparent 0 11%,currentColor 12% 38%,transparent 39% 51%,currentColor 52% 100%);
-}
+body:is(.drag,.over) .rt-start { outline:2px dashed var(--rt-spot); outline-offset:-6px }
+.rt-copy { min-width:0; align-self:center; padding:clamp(28px,4.65vw,68px) 0 clamp(28px,4.65vw,68px) clamp(32px,4.65vw,68px) }
+.rt-kicker { display:flex; gap:10px; align-items:center; font-size:14px; font-weight:600; color:var(--rt-spot) }
+.rt-kicker::before { content:""; width:23px; height:3px; border-radius:10px; background:currentColor }
 body main :is(#empty,#welcome) .rt-copy h1 {
-  font-size: clamp(30px,3.4vw,49px); font-weight: 770; line-height: 1.19; letter-spacing: -.042em;
-  margin: 22px 0 15px; color: var(--text); overflow: visible; white-space: normal; max-width: none;
+  font-size:clamp(32px,3.45vw,49px); font-weight:720; line-height:1.26; letter-spacing:-.036em; text-wrap:balance;
+  margin:16px 0 14px; color:var(--text); overflow:visible; white-space:normal; max-width:none
 }
-body main :is(#empty,#welcome) .rt-copy p {
-  max-width: 26em; margin: 0 0 30px; color: var(--muted);
-  font-size: 15px; line-height: 1.85; text-wrap: balance;
+body main :is(#empty,#welcome) .rt-copy p { max-width:25em; margin:0 0 30px; line-height:1.85; color:#c4cfe3; font-size:clamp(14px,1.2vw,16px); text-wrap:pretty }
+.rt-actions { display:flex; gap:12px; flex-wrap:wrap }
+body main :is(#empty,#welcome) .rt-copy small { display:block; margin-top:17px; font-size:12px; font-weight:400; line-height:1.8; color:#aebad1 }
+.rt-art { position:relative; display:flex; justify-content:center; align-items:center; pointer-events:none; margin:0; overflow:hidden }
+.rt-vocal {
+  z-index:-1; position:absolute; inset:0;
+  background:linear-gradient(90deg,#0a1121 1%,#0a1121d6 32%,#0b17362b 66%),linear-gradient(0deg,#0a1121b3,transparent 36%),url('/assets/brand/aec-hero.webp') 72% 42% / cover
 }
-.rt-actions { display: flex; flex-wrap: wrap; gap: 12px }
-body .rt-copy button {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 46px; padding: 0 22px; border-radius: 13px; margin: 0;
-  font-size: 15px; font-weight: 700; gap: 12px;
+.rt-albums { isolation:isolate; overflow:visible; margin-right:7% }
+.rt-albums i {
+  width:45%; aspect-ratio:1; border-radius:5%; position:absolute; background:url('/assets/brand/aec-sleeves.webp') 0 50%/303% 303%;
+  transform:translate(-54%,3%) rotate(-13deg) scale(.85); box-shadow:0 15px 50px #03061780,inset 0 0 0 1px #ffffff26; transition:transform .35s
 }
-body .rt-copy button:is(.primary,.light)::after { content: "↗"; font: 19px/1 system-ui }
-body main :is(#empty,#welcome) .rt-copy small {
-  font-size: 12px; line-height: 1.75; margin: 16px 0 0; color: var(--muted); font-variant-numeric: tabular-nums
+.rt-albums i:nth-child(2) { z-index:1; background:url('/assets/brand/aec-film.webp') 30% 0/360% auto; transform:rotate(-3deg) }
+.rt-albums i:last-child { background-position:100% 50%; transform:translate(54%,4%) rotate(12deg) scale(.85) }
+.rt-frames { flex-direction:column; align-items:start; gap:10px }
+.rt-scenes,.rt-meter { display:flex; gap:4px; align-items:center; position:relative; overflow:hidden; width:115%; border-radius:10px }
+.rt-scenes i { width:33%; aspect-ratio:1.04; flex-shrink:0; background:url('/assets/brand/aec-film.webp') 100% 100%/350% auto }
+.rt-scenes i:first-child { background-position:30% 0 }
+.rt-scenes i:last-child { background-position:17% 100% }
+.rt-meter { gap:2px; height:74px; padding:4px; background:#102a69; color:#72a1ff }
+.rt-meter b { background:currentColor; width:4px; flex:1; border-radius:4px }
+.rt-meter b:nth-child(-n+38) { color:var(--rt-spot) }
+.rt-frames::after { content:""; height:80%; position:absolute; width:2px; left:39.6%; background:var(--text); box-shadow:0 0 12px #ffffff44 }
+@media(hover:hover) {
+  .rt-start:has(button:enabled:hover) .rt-albums i:nth-child(2) { transform:translateY(-7px) }
 }
-.rt-art {
-  position: relative; background: var(--rt-spot); min-height: clamp(330px,33vw,440px); overflow: hidden;
-}
-body .rt-art svg,body .rt-film svg {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-  fill: initial; stroke: none; stroke-width: 1; transition: transform .38s cubic-bezier(.21,.82,.27,1)
-}
-.rt-art::after,.rt-film::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(#15141e33 .75px,transparent .95px) 0 0/3px 3px;
-}
-@media (hover:hover) {
-  .rt-start:has(button:hover) .rt-art svg,button:hover .rt-film svg { transform: scale(1.035) rotate(-2deg) }
-}
-body main :is(#recent,#recents) { width: 100%; margin: 30px 0 0 }
-body main :is(#recent,#recents):empty { display: none }
-body main :is(#recent,#recents):not(:empty)::before {
-  content: "最近编辑"; display: block; margin-bottom: 10px; font-size: 15px; font-weight: 660
-}
-body main :is(#recent,#recents) button {
-  padding: 15px 16px; gap: 12px; width: 100%; border: none;
-  border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; margin: 0;
-  font-size: 14px; text-align: left; white-space: normal; overflow-wrap: anywhere;
-}
-body main :is(#recent,#recents) button::before {
-  content: ""; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%;
-  background: radial-gradient(circle,#19191c 0 8%,var(--rt-spot) 9% 36%,#3c3b48 37% 60%,#262535 61% 100%);
-}
-body main :is(#recent,#recents) button:nth-child(even)::before { --rt-spot: #b6a4ff }
-body main :is(#recent,#recents) button:hover { background: var(--panel); color: var(--rt-spot) }
-body :is(#recent,#recents) button :is(small,span) { margin: 0 0 0 auto; font: 13px/1.4 ui-monospace,monospace; color: var(--muted) }
-[data-record-tool="workshop"] main:has(#welcome:not([hidden])) .tabs { max-width:1080px; margin: 28px auto 0 }
+body main :is(#recent,#recents) { width:100%; margin:34px 0 0 }
+body main :is(#recent,#recents):empty { display:none }
+body main :is(#recent,#recents):not(:empty)::before { content:"最近编辑"; display:block; margin-bottom:10px; font-size:17px; font-weight:650 }
+body main :is(#recent,#recents) button { display:flex; align-items:center; justify-content:start; padding:15px 16px; gap:14px; width:100%; border:none; border-bottom:1px solid var(--line); border-radius:0; background:transparent; margin:0; font-size:14px; text-align:left; white-space:normal; overflow-wrap:anywhere }
+body main :is(#recent,#recents) button::before { content:""; width:28px; height:28px; flex:none; border-radius:7px; background:url('/assets/brand/aec-sleeves.webp') 50% 0/303% }
+body main :is(#recent,#recents) button:nth-child(even)::before { background-position:0 50% }
+body main :is(#recent,#recents) button:hover { background:var(--panel); color:var(--rt-spot) }
+body :is(#recent,#recents) button :is(small,span) { margin:0 0 0 auto; font:13px/1.4 ui-monospace,monospace; color:var(--muted) }
 
-/* Classic scoring and the offline fallback */
-[data-record-tool="classic"] .rt-kicker { margin-bottom: 12px }
-.rt-edition { font-size: 13px; line-height: 1; margin-left: 16px; padding: 6px 10px; color: #d0c3ff; letter-spacing: 0; vertical-align: middle; border: 1px solid #50496b; border-radius: 24px }
-body .local-score a,body #movie,body .mix a { color: var(--rt-spot) }
-body .local-score { border-color: var(--line) }
-body .panel { background: var(--panel); border-color: var(--line) }
-body #drop { background: var(--panel); border-radius: 16px }
-body .dropzone { border-color: #555361; gap: 7px; border-radius: 16px; font-weight: 540 }
-body #drop.over .dropzone,body .dropzone:hover { border-color: var(--rt-spot); background: var(--shade) }
-.rt-film { display: block; width: 32%; aspect-ratio: 1.37; position: relative; border: 2px solid var(--rt-ink); border-radius: 12px; margin-bottom: 6px; overflow: hidden; transform: rotate(-6deg) }
-body #gain { accent-color: var(--rt-spot) }
-[data-record-tool="score"] main { margin: 20vh auto; width: min(520px,92%) }
-.rt-fallback { padding: 38px 22px; color: var(--muted); font-size: 14px; background:var(--panel); border:1px solid var(--line); border-radius: 20px }
-.rt-fallback .rt-kicker { justify-content:center }
-.rt-fallback h1 { color: var(--text); font-size: clamp(22px,4.4vw,30px); margin: 20px 0 10px }
-.rt-fallback p { display:flex; justify-content:center; gap:12px; margin: 26px 0 0; font-size: 0 }
-.rt-fallback a { text-decoration:none; color: var(--text); background: #31313b; padding: 11px 14px; font-weight: 650; font-size: 14px; border-radius:10px }
-.rt-fallback a:first-child { color:var(--rt-ink); background:var(--rt-spot) }
-.rt-fallback a:hover { filter: brightness(1.1) }
+/* Video scoring */
+[data-record-tool=classic] main { padding-top:30px }
+[data-record-tool=classic] .work { gap:22px }
+[data-record-tool=classic] .lead { color:#b7bfd0; margin:12px 0 22px }
+[data-record-tool=classic] .work > section { padding:clamp(16px,2vw,25px); background:var(--panel); border:1px solid var(--line); border-radius:20px }
+[data-record-tool=classic] .home { color:#d4d9e8; border:1px solid #ffffff29; border-radius:32px; padding:7px 14px }
+[data-record-tool=classic] .home:hover { background:#ffffff14 }
+.rt-edition { font-size:13px; margin-left:14px; padding:5px 10px; color:#a8c6ff; letter-spacing:0; vertical-align:middle; background:#699aff18; border-radius:40px }
+body .local-score { border:0; margin:0 0 24px; padding:0; gap:6px 14px; color:var(--muted); font-size:13px }
+body .local-score a,body #movie,body .mix a { color:var(--rt-spot) }
+body #drop { border-radius:15px; border:none }
+body .dropzone { gap:8px; border:1px dashed #859ed580; background:radial-gradient(ellipse at 51% 32%,#163a88,#0e172c 73%) }
+body .dropzone .scoring-still { color:var(--rt-spot); border:1px solid #ffffff32; padding:15px; width:64px; height:64px; border-radius:50%; background:#ffffff0d; transition:transform .24s }
+body .dropzone:focus-visible { outline-offset:-4px }
+body #drop.over .dropzone,body .dropzone:enabled:hover { border-color:var(--rt-spot); background-color:#132449 }
+body #drop.over .scoring-still,body .dropzone:enabled:hover .scoring-still { transform:translateY(-3px) }
+body #gain { accent-color:var(--rt-spot) }
+body #cues button:hover { color:var(--rt-spot) }
+[data-record-tool=score] body { display:grid; place-items:center }
+body .rt-fallback { margin:auto; padding:clamp(25px,5vw,55px); width:min(550px,92%); background:linear-gradient(135deg,#2252be22,transparent),var(--panel); border:1px solid var(--line); border-radius:24px }
+.rt-fallback h1 { color:var(--text); font-size:clamp(22px,4vw,30px); margin:30px 0 10px }
+.rt-fallback p { margin:0 0 28px; font-size:15px; line-height:1.75; color:var(--muted) }
+.rt-fallback .rt-actions { justify-content:center; gap:8px }
+.rt-fallback a { text-decoration:none }
+.rt-fallback .rt-actions a { color:var(--rt-ink); background:var(--rt-spot) }
+.rt-fallback .return { display:inline-block; margin-top:21px; color:var(--muted); font-size:14px }
+.rt-fallback a:hover { filter:brightness(1.12) }
+.rt-fallback .return:hover { color:white }
 
-/* Share page: the disc is a playback indicator. */
-[data-record-tool="share"] body { background: var(--bg) }
-[data-record-tool="share"] .brand { display:inline-flex; align-items:center; gap:10px; font: 740 24px/1 system-ui,sans-serif; letter-spacing: -.055em; color: var(--text) }
-[data-record-tool="share"] .work { gap:clamp(54px,6vw,96px) }
+/* The cover and playback controls form a single listening area. */
+[data-record-tool=share] body { background:radial-gradient(ellipse 66% 86% at 28% 21%,#1038888c,transparent),var(--bg) }
+[data-record-tool=share] .work { gap:clamp(45px,6vw,94px); padding-top:clamp(64px,13vh,150px) }
 .rt-sleeve { position:relative; padding-right:15%; isolation:isolate }
-.rt-pressing { position: absolute; right: 0; top: 3%; width: 80%; aspect-ratio: 1; border-radius: 100%; border: 1px solid #535262;
-  background: radial-gradient(circle,#16151c 0 2%,var(--rt-spot) 2.5% 20%,transparent 20.5%),
-    repeating-radial-gradient(circle,#11111666 0 2px,#fff1 2px 3px),conic-gradient(#202027,#656572,#202028,#666674,#202027);
-  animation: rt-spin 6s linear infinite paused;
-}
+.rt-pressing { position:absolute; right:0; top:3%; width:80%; aspect-ratio:1; border-radius:100%; border:1px solid #ffffff19;
+  background:radial-gradient(circle,#16151c 0 2%,var(--rt-spot) 2.5% 20%,transparent 20.5%),repeating-radial-gradient(circle,#11111666 0 2px,#fff1 2px 3px),conic-gradient(#121522,#666d7b,#212537,#666e81,#0f1424);
+  animation:rt-spin 6s linear infinite paused }
 .rt-playing .rt-pressing { animation-play-state:running }
 @keyframes rt-spin { to {transform:rotate(1turn)} }
-.rt-sleeve .cover { position:relative; z-index:1; border-radius:8px; overflow:hidden; background: var(--rt-spot) }
-.rt-sleeve .cover p { color: var(--rt-ink); font-weight: 700 }
-.copy .eyebrow { color:var(--rt-spot); font-weight:650; font-size:14px; letter-spacing:.06em }
-.copy h1 { font-weight:740; letter-spacing:-.04em; margin:15px 0 20px }
+.rt-sleeve .cover { position:relative; z-index:1; border-radius:14px; background:linear-gradient(145deg,#20418c,#121e38) }
+.rt-sleeve .cover p { color:var(--text) }
+.copy .eyebrow { color:var(--rt-spot); font-weight:600; font-size:14px; letter-spacing:.04em }
+.copy h1 { font-weight:720; letter-spacing:-.04em; margin:15px 0 20px }
 .copy blockquote { border-color:var(--rt-spot); color:var(--text); line-height:1.75; font-size:18px; overflow-wrap:anywhere }
 .copy :is(#share-creator,#share-status,.scope) { color:var(--muted); overflow-wrap:anywhere }
-.copy :is(button,.actions a) { border-color:var(--line); color:var(--text); background: var(--panel); padding:11px 15px; border-radius:11px }
-.copy :is(button,.actions a):hover { background:var(--shade); border-color:var(--rt-spot) }
+.copy :is(button,.actions a) { border-color:var(--line); color:var(--text); background:var(--panel) }
+.copy .actions :is(a,button) { padding:0 17px; font-size:14px; min-height:42px }
+.copy :is(button:enabled,.actions a):hover { background:var(--shade); border-color:var(--rt-spot) }
 .copy #share-copy { background:var(--rt-spot); color:var(--rt-ink); border-color:transparent; font-weight:700 }
 @media (max-width:800px) {
-  .rt-start { grid-template-columns: 1fr }
-  body main :is(#empty,#welcome),body main .emptyState { margin: 20px auto 0 }
-  body main .emptyState { margin:0 }
-  .rt-art { grid-row: 1; min-height: 0; height: clamp(180px,54vw,250px) }
-  .rt-art[data-print=keys] { background:#beadff }
-  .rt-art[data-print=film] { background:#75dfc3 }
-  body .rt-art svg { width: auto; height:103%; inset:-1.5% auto auto 50%; translate:-50% 0; overflow:visible }
-  .rt-copy { padding: clamp(22px,5.2vw,36px) }
-  body main :is(#empty,#welcome) .rt-copy h1 { margin:13px 0 10px; font-size:clamp(27px,7.1vw,36px) }
-  body main :is(#empty,#welcome) .rt-copy p { margin: 0 0 21px; line-height:1.7; font-size:14px; max-width: none }
-  body .rt-copy button { padding-inline: 16px; font-size:14px; min-height:43px }
-  body main :is(#empty,#welcome) .rt-copy small { font-size:11.5px; margin:12px 0 0 }
-  .rt-kicker { font-size:10px }
-  .rt-kicker::before { width:16px; height:16px }
+  .rt-start { grid-template-columns:1fr; border-radius:20px; min-height:auto }
+  body main :is(#empty,#welcome) { margin:22px auto 0 }
+  .rt-art { grid-row:1; height:clamp(175px,51vw,260px) }
+  .rt-vocal { position:relative; background:linear-gradient(0deg,#11192a,transparent 37%),url('/assets/brand/aec-hero.webp') 80% 39%/cover }
+  .rt-start:has(.rt-vocal) { background:#11192a }
+  .rt-albums { margin:12px 0 0 }
+  .rt-albums i { width:min(40%,190px) }
+  .rt-scenes,.rt-meter { width:96%; margin-left:4% }
+  .rt-scenes i { aspect-ratio:1.25 }
+  .rt-meter { height:40px }
+  .rt-frames { gap:6px; padding-top:10px }
+  .rt-frames::after { left:37%; height:85% }
+  .rt-copy { padding:18px clamp(20px,5vw,36px) 28px }
+  body main :is(#empty,#welcome) .rt-copy h1 { margin:13px 0 10px; font-size:clamp(26px,7vw,36px) }
+  body main :is(#empty,#welcome) .rt-copy p { margin:0 0 21px; line-height:1.75; font-size:14px; max-width:none }
+  body :is(#empty,#welcome) .rt-copy button,.rt-fallback :is(.rt-actions a,button) { padding-inline:16px; font-size:14px; min-height:44px }
+  body main :is(#empty,#welcome) .rt-copy small { font-size:12px; margin:12px 0 0 }
+  .rt-kicker { font-size:12px }
   .rt-actions { gap:8px }
-  .rt-sleeve { max-width: 340px; width: 100%; margin:auto }
-  [data-record-tool="share"] .work { gap: 28px; padding-top:34px }
+  .rt-sleeve { max-width:310px; width:100%; margin:auto }
+  [data-record-tool=share] .work { gap:22px; padding-top:32px }
+  body .brand,body .brand.back,[data-record-tool=share] .brand { font-size:18px; gap:5px }
+  body .brand .os-logo,body .brand .os-logo svg { width:29px; height:29px }
+  header .bar,header .top { min-height:62px }
+  body .tabs { gap:16px }
+  body .tabs button { font-size:13px }
 }
-@media(max-width:520px) {
-  .rt-film { width: 28%; margin-bottom:0 }
-  body .dropzone { gap:5px }
-  body .dropzone strong { font-size:16px }
+@media(max-width:650px) {
+  .bar { flex-wrap:wrap; height:auto; padding-block:11px }
+  body .bar #library,body .top #library { order:5; flex:1 1 100%; max-width:100% }
+  .bar .space { flex:1 }
+  .top strong,.top .divide { display:none }
+  body #cloudLink { display:block }
+  [data-record-tool=classic] .home { padding:6px 10px; font-size:12px }
+  [data-record-tool=classic] .bar { padding-block:0 }
+  [data-record-tool=classic] .work { gap:14px }
+  body .dropzone { gap:4px }
+  body .dropzone .scoring-still { padding:9px; width:44px; height:44px }
+  body .dropzone strong { font-size:15px }
   body .dropzone small { font-size:12px }
-  [data-record-tool="classic"] .brand { font-size:19px; gap:6px }
-  [data-record-tool="classic"] .home { font-size:12px }
-  .rt-fallback p { gap: 6px }
+  body .rt-fallback .rt-actions :is(a,button) { padding-inline:12px; font-size:13px }
+  .copy .actions :is(a,button) { padding:0 14px; font-size:13px }
+}
+@media(max-width:370px) {
+  body #welcome .rt-copy button { padding-inline:11px; gap:5px }
+  body .tabs { gap:10px }
+  body .tabs button { font-size:12px }
 }
 @media(prefers-reduced-motion:reduce) {
-  body *, body *::before, body *::after { transition:none!important; animation:none!important }
+  body *,body *::before,body *::after { transition:none!important; animation:none!important }
 }
-
-.brand .os-logo { color:var(--rt-spot); flex:none; width:30px; height:30px; transform:rotate(-16deg) }
-.brand .os-logo svg { display:block; width:100%; height:100%; stroke:none }
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .brand .os-logo { transition:transform .28s cubic-bezier(.2,.76,.32,1.2) }
-  .brand:hover .os-logo { transform:rotate(25deg) }
+/* Keep the mix controls clear of waveform edges on small screens. */
+[data-record-tool=soundtrack] .stage aside,
+[data-record-tool=soundtrack] .deck { padding:clamp(14px,1.55vw,22px) }
+[data-record-tool=soundtrack] .stage aside .tabs { gap:clamp(12px,1.25vw,20px) }
+[data-record-tool=soundtrack] .modes button[aria-pressed=true] { background:var(--shade); color:var(--rt-spot) }
+[data-record-tool=soundtrack] .rail { background:#11151e }
+body .lyric.sel { border-color:#ffffff12 }
+body .lyric.sel:not(.now) input:not([type=number]) { color:var(--text) }
+@media(max-width:1020px) {
+  [data-record-tool=soundtrack] .stage aside .tabs button { font-size:13px }
 }
-@media(max-width:520px) { .brand .os-logo { width:24px; height:24px } }
+@media(max-width:540px) {
+  [data-record-tool=soundtrack] .stage aside .tabs { gap:12px; justify-content:space-between }
+  [data-record-tool=soundtrack] .stage aside .tabs button { font-size:12px }
+  [data-record-tool=share] .actions { display:grid; grid-template-columns:1fr 1fr }
+  [data-record-tool=share] .actions :is(a,button) { padding-inline:7px }
+}
+@media(max-width:369px) {
+  [data-record-tool=soundtrack] .stage aside .tabs { gap:6px }
+  [data-record-tool=soundtrack] .deck { padding-inline:10px }
+  [data-record-tool=soundtrack] .control input { min-width:0 }
+}

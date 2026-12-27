@@ -64,12 +64,25 @@ function parseTime(text){
   const m=text.trim().match(/^(?:(\d+):)?(\d{1,4}(?:\.\d{1,3})?)$/);
   return m?Number(m[1]||0)*60+Number(m[2]):NaN;
 }
+let menuTrigger;
 function menu(id){
   const wasOpen=!$(id).hidden;
   hideMenus();
   $(id).hidden=wasOpen;
+  if(wasOpen)return;
+  menuTrigger=document.activeElement;
+  menuTrigger?.setAttribute('aria-expanded','true');
+  const first=$(id).querySelector('button.active')||$(id).querySelector('button');
+  first?.focus({preventScroll:true});
 }
-function hideMenus(){for(const e of all('.menu'))e.hidden=true;}
+function hideMenus(restore=false){
+  for(const e of all('.menu'))e.hidden=true;
+  if(menuTrigger){
+    menuTrigger.setAttribute('aria-expanded','false');
+    if(restore)menuTrigger.focus({preventScroll:true});
+    menuTrigger=null;
+  }
+}
 document.addEventListener('click',e=>{
   if(!e.target.closest('#fixLyrics summary'))$('fixLyrics').open=false;
   if(!e.composedPath().some(el=>el.matches?.('.menu,#replace,#quality,.more')))hideMenus();
@@ -78,23 +91,27 @@ document.addEventListener('keydown',event=>{
   if(document.querySelector('dialog[open]'))return;
   if(event.key==='Escape'&&$('fixLyrics').open){$('fixLyrics').open=false;return}
   if(event.key==='Escape'){
-    if(all('.menu').some(m=>!m.hidden))hideMenus();
+    if(all('.menu').some(m=>!m.hidden))hideMenus(true);
     else if(inEditor)closeEditor();
   }
-  if(event.code==='Space'&&inEditor&&!event.target.closest('button,input,textarea')){
+  if(event.code==='Space'&&inEditor&&!event.target.closest('button,input,textarea,select,summary,a')){
     event.preventDefault();toggle();
   }
 });
 for(const el of all('[data-close]'))el.onclick=()=>el.closest('dialog').close();
-$('collapse').onclick=()=>$('shell').classList.toggle('collapsed');
-const paletteKey='osmanthus:palette:v1';
-function applyPalette(){
-  let value;
-  try{value=localStorage.getItem(paletteKey);}catch{}
-  document.documentElement.dataset.palette=['mint','lilac'].includes(value)?value:'amber';
+$('collapse').onclick=()=>{
+ const folded=$('shell').classList.toggle('collapsed');
+ $('collapse').setAttribute('aria-expanded',String(!folded));
+ $('collapse').title=folded?'展开侧栏':'收起侧栏';
+};
+for(const d of all('dialog')){
+ const title=d.querySelector('h2');
+ if(title){
+  title.id=d.id+'Title';
+  d.setAttribute('aria-labelledby',title.id);
+ }
 }
-applyPalette();
-addEventListener('storage',event=>{if(!event.key || event.key===paletteKey)applyPalette();});
+
 function filterTemplates(){
   const query=$('template-search').value.trim().toLocaleLowerCase();
   const cards=all('#grid .card');
@@ -109,27 +126,27 @@ function filterTemplates(){
   status.textContent=status.hidden?'':matches?('当前分类中找到 '+matches+' 个模板'):'当前分类中没有匹配的模板，试试其他分类。';
 }
 $('template-search').addEventListener('input',filterTemplates);
-$('filters').addEventListener('keydown',event=>{
+for(const groupId of ['filters','libFilter','ratios','resolution','fps','strip']){
+ $(groupId).addEventListener('keydown',event=>{
   const keys=['ArrowLeft','ArrowRight','Home','End'];
   if(!keys.includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
-  const group=Array.from($('filters').children);
+  const group=Array.from($(groupId).children);
   const i=group.indexOf(event.target);
   if(i<0)return;
   event.preventDefault();
   const pos=[i-1,i+1,0,group.length-1][keys.indexOf(event.key)];
   const button=group[(pos+group.length)%group.length];
   button.focus();button.click();
-});
+ });
+}
 function hero(){
-  const colors=['#9c86ff','#8872fd','#9765ff','#9064f6','#a578fb','#b472fa','#9372fc','#9974fe','#a476f8','#9380ff','#c8a4fb','#f7c84e','#ffdf4f','#e1dc81','#b6ddd0','#a6d9ee'];
-  const heights=[41,48,54,59,62,69,77,87,82,74,67,66,58,55,49,43];
-  colors.forEach((color,i)=>{
+  const bars=$('bars');
+  for(let i=0;i<76;i++){
     const bar=node('b');
-    bar.style.setProperty('--h',heights[i]+'%');
-    bar.style.setProperty('--tint',color);
-    bar.style.setProperty('--halo',color+'4d');
-    $('bars').append(bar);
-  });
+    const amplitude=(.2+.8*Math.sin(Math.PI*i/76))*(.3+.25*Math.cos(.48*i)+.4*Math.abs(Math.sin(1.2*i)));
+    bar.style.setProperty('--h',(8+88*amplitude)+'%');
+    bars.append(bar);
+  }
 }
 function thumbs(t){
   const canvas=node('canvas');
@@ -144,7 +161,7 @@ function selectTab(tab){
   }
   for(const id of ['visuals','myFav'])$(id).classList.toggle('on',(id==='myFav')===(tab==='收藏'));
   cancelAnimationFrame(hoverFrame);
-  const grid=$('grid');grid.replaceChildren();
+  const grid=$('grid');grid.replaceChildren();grid.setAttribute('aria-busy','false');
   const list=templates.filter(t=>{
     if(tab==='收藏')return favorites.has(t.id);
     if(tab==='热门榜单'||tab==='免费')return true;
@@ -222,7 +239,7 @@ function selectTemplate(template,reset=false){
   if(!changedCover&&song&&!song.cover){data.image=template.art;$('coverThumb').src=template.art.src;}
   for(const item of $('strip').children){
     const active=item.dataset.id===template.id;
-    item.classList.toggle('active',active);
+    item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active));
     if(active)item.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
   }
   draw();
@@ -298,12 +315,12 @@ function initRatios(){
   for(const value of formats){
     const b=button(value,()=>{
       ratio=value;
-      for(const c of $('ratios').children)c.classList.toggle('active',c===b);
+      for(const c of $('ratios').children){c.classList.toggle('active',c===b);c.setAttribute('aria-pressed',String(c===b));}
       sizeStage();
     },ratio===value?'active':'');
     const [a,d]=value.split(':').map(Number);
     const symbol=node('i');symbol.style.width=14*a/Math.max(a,d)+'px';symbol.style.height=14*d/Math.max(a,d)+'px';
-    b.prepend(symbol);$('ratios').append(b);
+    b.setAttribute('aria-pressed',String(value===ratio));b.prepend(symbol);$('ratios').append(b);
   }
   new ResizeObserver(sizeStage).observe($('stage'));
 }
@@ -329,7 +346,9 @@ function keepEdits(){
   const current=data.lines.map(l=>({...l,start:l.start+left,end:l.end+left}));
   editedLyrics.set(song.id,[...before,...current,...after]);
 }
+let previousTemplate;
 function openTemplate(t,item){
+  previousTemplate=t.id;
   cancelAnimationFrame(hoverFrame);
   inEditor=true;$('shell').hidden=true;$('editor').hidden=false;
   $('fixLyrics').open=false;$('editor').scrollTop=0;document.querySelector('.form').scrollTop=0;
@@ -345,6 +364,8 @@ function closeEditor(){
   $('editor').hidden=true;$('shell').hidden=false;inEditor=false;
   if(location.search)window.history.replaceState(null,'',location.pathname);
   showRecents();selectTab(currentTab);
+  const prior=all('#grid .card').find(c=>!c.hidden && c.dataset.id===previousTemplate);
+  (prior?.querySelector('.use')||$('template-search')).focus({preventScroll:true});
 }
 $('close').onclick=closeEditor;
 let loadId=0;
@@ -491,6 +512,70 @@ $('lineMenu').onclick=e=>{
 };
 $('add').onclick=()=>insertLine(data.lines.length);
 $('restore').onclick=()=>{data.lines=structuredClone(original);paintLines();};
+
+async function launchPV(button,source){
+  if(button.hasAttribute('aria-busy'))return;
+  const token=loadId;
+  button.setAttribute('aria-busy','true');
+  let editor;
+  try{
+    editor=await import('/lyric-pv.js');
+    if(token===loadId&&!button.closest('dialog:not([open])'))await editor.openLyricPV(source);
+  }catch(e){
+    if(token===loadId&&e.name!=='AbortError')errorBox(editor?e:'文字 PV 加载失败，请刷新后重试');
+  }finally{button.removeAttribute('aria-busy');}
+}
+const pvInput=$('pvInput'),pvLyrics=$('pvLyrics'),pvAudio=$('pvAudio');
+function showPVInput(clip){
+  $('pvAttachment').hidden=!!clip;
+  $('pvClip').hidden=!clip;
+  if(clip){
+    $('pvClip').querySelector('b').textContent=clip.title;
+    $('pvClip').querySelector('small').textContent=stamp(clip.start,true)+' – '+stamp(clip.end,true);
+  }
+  $('pvHint').textContent=clip?'LRC 按原曲时间匹配，纯文本自动估时。':'未标时间的歌词会自动估时。';
+  $('pvCreate').onclick=()=>{
+    if(!pvLyrics.value.trim())return pvLyrics.focus();
+    const file=pvAudio.files[0];
+    const source=clip||{title:file?.name.replace(/\.[^.]+$/,'')||'未命名',artist:'',audio:file||null,start:0,aspect:'16:9'};
+    // Leave this dialog below the editor so going back preserves the draft.
+    launchPV($('pvCreate'),{...source,rawLyrics:pvLyrics.value});
+  };
+  pvInput.showModal();
+}
+pvLyrics.oninput=()=>{$('pvCreate').disabled=!pvLyrics.value.trim();};
+$('pvAddAudio').onclick=()=>pvAudio.click();
+pvAudio.onchange=()=>{
+  const file=pvAudio.files[0];
+  $('pvAddAudio').querySelector('span').textContent=file?.name||'添加音乐';
+  $('pvAddAudio').title=file?'更换音乐':'添加音乐';
+  $('pvRemoveAudio').hidden=!file;
+};
+$('pvRemoveAudio').onclick=()=>{
+  pvAudio.value='';pvAudio.onchange();$('pvAddAudio').focus();
+};
+pvInput.onclose=()=>{
+  pvLyrics.value='';pvLyrics.oninput();
+  pvAudio.value='';pvAudio.onchange();
+  $('pvCreate').onclick=null;
+};
+$('newLyricPV').onclick=()=>{
+  audio.pause();sample.pause();hideMenus();showPVInput();
+};
+$('lyricPV').onclick=()=>{
+  if(!$('loading').hidden)return errorBox('正在读取音频，请稍候');
+  if(!song?.audio){openLibrary();return errorBox('请先选择一首歌');}
+  audio.pause();sample.pause();hideMenus();
+  const start=data.start;
+  const clip={title:data.title||song.title,artist:data.artist,audio:song.audio,
+    start,end:start+data.duration,aspect:ratio};
+  // The editable rows are clip-relative. The PV editor crops the original audio.
+  const lines=data.lines.filter(line=>line.text.trim()).map(line=>({
+    text:line.text,start:start+line.start,end:start+line.end
+  }));
+  if(!lines.length)return showPVInput(clip);
+  launchPV($('lyricPV'),{...clip,lines});
+};
 $('importLrc').onclick=()=>$('lrcFile').click();
 $('lrcFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -542,8 +627,9 @@ let sourceTab='桂花音乐';
 function listLibrary(){
   $('libFilter').replaceChildren();
   for(const name of ['桂花音乐','上传项','有歌词']){
-    $('libFilter').append(button(name,()=>{sourceTab=name;listLibrary();},name===sourceTab?'active':''));
+    $('libFilter').append(button(name,()=>{sourceTab=name;listLibrary();$('libFilter').querySelector('.active')?.focus();},name===sourceTab?'active':''));
   }
+  for(const b of $('libFilter').children)b.setAttribute('aria-pressed',String(b.textContent===sourceTab));
   sample.pause();const list=$('songs');list.replaceChildren();
   for(const item of songs){
     if(sourceTab==='有歌词'?!item.lyrics.length:item.id.startsWith('upload-')!==(sourceTab==='上传项'))continue;
@@ -570,8 +656,11 @@ function openLibrary(){
   hideMenus();audio.pause();sample.pause();$('search').value='';
   sourceTab='桂花音乐';listLibrary();$('library').showModal();
 }
-$('library').onclose=()=>sample.pause();
-$('new').onclick=$('choose').onclick=$('quickSong').onclick=openLibrary;
+$('library').onclose=()=>{
+  sample.pause();
+  if(inEditor&&!song&&!selecting&&!document.querySelector('dialog[open]'))closeEditor();
+};
+$('mobileNew').onclick=$('new').onclick=$('choose').onclick=$('quickSong').onclick=openLibrary;
 $('search').oninput=()=>{sample.pause();listLibrary();};
 $('clip').onclick=()=>{if(song)editRange(song,{start:data.start,end:data.start+data.duration});};
 $('upload').onclick=$('importSong').onclick=()=>{hideMenus();$('audioFile').click();};
@@ -607,6 +696,7 @@ async function editRange(item,range){
   }catch(e){errorBox(e);}finally{selecting=false;}
 }
 function setupQuality(){
+  const focused=$('qualityMenu').contains(document.activeElement)?document.activeElement?.parentElement?.id:'';
   $('quality').replaceChildren(document.createTextNode((quality===1440?'2K':quality+'p')+'  ·  '+fps+' 帧/秒'),icon('ChevronUp'));
   $('resolution').replaceChildren();$('fps').replaceChildren();
   for(const n of [480,720,1080,1440]){
@@ -615,6 +705,8 @@ function setupQuality(){
   for(const n of [24,30,60]){
     $('fps').append(button(n+' 帧/秒',()=>{fps=n;setupQuality();},fps===n?'active':''));
   }
+  for(const item of all('#qualityMenu button'))item.setAttribute('aria-pressed',String(item.classList.contains('active')));
+  if(focused)$(focused)?.querySelector('.active')?.focus();
 }
 function showVideo(entry){
   $('result').src=entry.url;$('download').href=entry.url;$('download').download=entry.title+'.mp4';
@@ -676,7 +768,7 @@ async function init(){
   for(const tab of ['收藏','热门榜单','精选','免费','歌词视频','节拍律动','节日热点','封面动效','梦幻','赛博朋克']){
     const control=button(tab,()=>selectTab(tab));if(tab==='精选')control.dataset.featured='';$('filters').append(control);
   }
-  const [,items]=await Promise.all([loadArt(),request('/api/songs')]);
+  const [,items]=await Promise.all([loadArt(),request('/api/songs').catch(e=>{errorBox(e);return [];})]);
   songs=items.map(mediaPath);
   if(songId?.startsWith('mix-')){
     try{songs.unshift(mediaPath(await request('/api/mix?id='+encodeURIComponent(songId))))}catch{errorBox('未找到该版混音，请从 Studio 重新打开')}
@@ -688,4 +780,8 @@ async function init(){
   if(songId&&picked?.id!==songId)errorBox('没有找到这首歌，请从作品库重新选择');
   if(picked)getSpectrum(picked).catch(()=>{});
 }
-init().catch(errorBox);
+init().catch(error=>{
+  errorBox(error);
+  $('grid').setAttribute('aria-busy','false');
+  $('grid').replaceChildren(button('模板加载失败，重新加载',()=>location.reload(),'white'));
+});

@@ -316,6 +316,7 @@
     return { ctx, w, h };
   }
   function drawWave() {
+    const accent = getComputedStyle($('overview')).getPropertyValue('--rt-spot').trim() || '#d4ff59';
     const c = canvas('overview');
     if (!c || !state || !showDuration) return;
     const { ctx, w, h } = c,
@@ -323,7 +324,7 @@
     const a = (from() / showDuration) * w,
       b = (to() / showDuration) * w;
     if (selected) {
-      ctx.fillStyle = '#372e23';
+      ctx.fillStyle = accent+'1c';
       ctx.fillRect(a, 0, b - a, h);
     }
     const peak = Math.max(0.001, ...peaks);
@@ -333,14 +334,14 @@
         ...peaks.slice(Math.floor((x / w) * peaks.length), Math.ceil(((x + 3) / w) * peaks.length))
       );
       const tall = Math.max(2, Math.pow(y / peak, 0.72) * h * 0.9);
-      ctx.fillStyle = !selected || (x >= a && x <= b) ? '#edbf85' : '#77777f';
+      ctx.fillStyle = !selected || (x >= a && x <= b) ? accent : '#62738f';
       ctx.fillRect(x, (h - tall) / 2, 2, tall);
     }
     if (selected) {
-      ctx.fillStyle = '#ffcf8b';
+      ctx.fillStyle = accent;
       for (const x of [a, b]) ctx.fillRect(clamp(x, 0, w - 2), 0, 2, h);
     }
-    const n = w < 540 ? 4 : 8;
+    const n = Math.max(1, Math.min(Math.floor(showDuration), w < 540 ? 4 : 8));
     $('times').innerHTML = Array.from(
       { length: n + 1 },
       (_, i) => '<span>' + clock((showDuration * i) / n) + '</span>'
@@ -418,7 +419,7 @@
     for (let p = low; p <= high; p++) {
       const y = t + (high - p) * dy,
         black = [1, 3, 6, 8, 10].includes(p % 12);
-      ctx.fillStyle = black ? '#161619' : '#1e1e21';
+      ctx.fillStyle = black ? '#10131c' : '#191e2b';
       ctx.fillRect(l, y, w - l, dy);
       ctx.fillStyle = black ? '#232327' : '#37373c';
       ctx.fillRect(0, y, l - 1, dy - 0.6);
@@ -439,10 +440,10 @@
       const x = l + n.start * scale,
         y = t + (high - n.pitch) * dy,
         width = Math.max(3, (n.end - n.start) * scale - 1);
-      ctx.fillStyle = i === picked ? '#ffe4b5' : n.end > d ? '#ed968b' : '#d9a568';
+      ctx.fillStyle = i === picked ? '#d4ff59' : n.end > d ? '#ed968b' : '#91b4ff';
       ctx.fillRect(x, y + 1, width, Math.max(2, dy - 1.4));
       if (dy > 12 && width > 25) {
-        ctx.fillStyle = '#342516';
+        ctx.fillStyle = '#10131c';
         ctx.fillText(noteName(n.pitch), x + 4, y + dy / 2);
       }
       if (i === picked) {

@@ -110,20 +110,67 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
  <button type="button" class="sp-play" data-player="play" aria-label="播放歌曲" aria-pressed="false">${icon('play')}</button>
  <button type="button" data-player="next" aria-label="下一首" title="下一首">${icon('skip-forward')}</button>
  </div>
- <div class="sp-progress"><span data-player-position>00:00</span><div class="sp-seek-track"><input data-player-seek type="range" min="0" max="0" step="0.01" value="0" aria-label="歌曲播放进度" disabled></div><span data-player-duration>00:00</span></div></div>
+ <div class="sp-progress"><span data-player-position>00:00</span><div class="sp-seek-track"><canvas data-player-wave aria-hidden="true" hidden></canvas><input data-player-seek type="range" min="0" max="0" step="0.01" value="0" aria-label="歌曲播放进度" disabled></div><span data-player-duration>00:00</span></div></div>
  <div class="sp-actions">
+ <div class="sp-versions" role="group" aria-label="同批版本" hidden><button type="button" aria-label="播放 A 版">A</button><button type="button" aria-label="播放 B 版">B</button></div>
+ <button type="button" class="sp-compare" hidden>${icon('headphones')}对听</button>
+ <button type="button" data-player="lyrics" aria-label="滚动歌词" title="滚动歌词" aria-pressed="false">词</button>
  <button type="button" data-player="queue" aria-label="播放队列" aria-expanded="false" title="播放队列">${icon('list-music')}</button>
- <button type="button" data-player="favorite" aria-label="收藏当前歌曲" aria-pressed="false" title="收藏">${icon('thumbs-up')}</button>
+ <button type="button" data-player="favorite" aria-label="收藏当前歌曲" aria-pressed="false" title="收藏">${icon('heart')}</button>
  <button type="button" data-player="share" aria-label="分享当前歌曲" title="分享">${icon('share-2')}</button>
  <button type="button" data-player="more" aria-label="歌曲更多操作" aria-haspopup="menu" aria-expanded="false" title="更多">${icon('ellipsis')}</button>
  <button type="button" data-player="mute" aria-label="播放器静音" aria-pressed="false" title="静音">${icon('volume-2')}</button><input data-player-volume type="range" min="0" max="100" step="1" value="100" aria-label="播放器音量">
  <button type="button" data-player="details-toggle" aria-label="展开歌曲详情" aria-expanded="false" title="展开歌曲详情">${icon('panel-right')}</button></div>
  <span class="sp-status" data-player-status role="status" aria-live="polite" hidden></span>
  <section class="sp-loading-panel" data-player-loading role="status" aria-live="polite" hidden><span class="sp-loading-spinner" aria-hidden="true"></span><div><strong>正在加载歌曲</strong><p data-player-loading-title></p><small>音频准备好后自动播放</small></div><button type="button" data-player="cancel-loading" aria-label="取消歌曲加载">取消</button></section>
- <canvas data-player-wave aria-hidden="true" hidden></canvas>
+
  <div class="studio-player-menu" role="menu" hidden><button role="menuitem" type="button" data-player="edit">${icon('pencil-line')}编辑歌曲</button><button role="menuitem" type="button" data-player="share">${icon('share-2')}分享歌曲</button><button role="menuitem" type="button" data-player="copy" ${onCopyShare?'':'hidden'}>${icon('link')}复制分享链接</button><button role="menuitem" type="button" data-player="export">${icon('download')}导出歌曲</button></div>`;
  root.append(footer);
  const q=selector=>footer.querySelector(selector),playButton=q('[data-player="play"]'),seek=q('[data-player-seek]'),volume=q('[data-player-volume]'),seekTrack=q('.sp-seek-track'),menu=q('.studio-player-menu');
+ const wave=q('[data-player-wave]'), versions=q('.sp-versions'), compare=q('.sp-compare');
+ const bridge=window.OsmanthusBridge;
+ let overviewProject=null,overviewReady=false;
+ // Before audio decoding, show an envelope from the real track peaks. Replace
+ // this with the current routed mix when playback buffers become available.
+ function paintOverview(state) {
+  const project=state.kind==='engine'?engine.getProject():null;
+  const ready=state.ready;
+  if(overviewProject===project&&overviewReady===ready)return;
+  overviewProject=project;overviewReady=ready;
+  wave.hidden=true;
+  if(!project?.tracks?.length||!state.duration)return;
+  const solo=project.tracks.some(t=>t.solo);
+  const layers=project.tracks.filter(t=>!t.muted&&(!solo||t.solo)&&t.peaks?.length);
+  let values=ready&&engine.overview?.(mixOverviewPeaks);
+  if(!values?.length&&layers.length)values=Array.from({length:190},(_,i)=>Math.max(...layers.map(t=>{
+   const start=Math.floor(i*t.peaks.length/190),end=Math.ceil((i+1)*t.peaks.length/190);
+   let max=0;for(let x=start;x<end;x++)max=Math.max(max,Math.abs(t.peaks[x]));
+   return max*10**((t.gain_db||0)/20);
+  })));
+  if(!values?.length)return;
+  const max=Math.max(...values,.001);
+  wave.width=values.length*6;wave.height=94;
+  const ctx=wave.getContext('2d');
+  ctx.fillStyle=getComputedStyle(footer).getPropertyValue('--os-accent').trim()||'#d4ff59';
+  values.forEach((v,i)=>{const h=Math.max(2,43*v/max);ctx.fillRect(i*6,47-h,4,h*2);});
+  wave.hidden=false;
+ }
+ function pairControls(){
+  const id=footer.dataset.songId;
+  const pair=id&&bridge?.versions?.(id);
+  const show=pair?.length===2;
+  if(versions.hidden!==!show)versions.hidden=compare.hidden=!show;
+  if(!show)return;
+  pair.forEach((v,i)=>{
+   const button=versions.children[i],song=songById(v.id);
+   button.dataset.songPlay=v.id;
+   button.setAttribute('aria-pressed',String(v.id===id));
+   button.disabled=!song||(!song.project_ready&&!song.media?.complete&&!song.media?.preview_complete);
+   button.title=button.disabled?'版本尚未就绪':'播放 '+v.version+' 版';
+  });
+ }
+ compare.onclick=()=>bridge?.compare?.(footer.dataset.songId,compare);
+ root.addEventListener('osmanthus:catalog',pairControls);
  const icons=()=>globalThis.lucide?.createIcons({attrs:{width:18,height:18}});
  let preview=null,sourceKind='engine',scrubbing=false,scrubProject=null,seekTimer=null,lastNonzero=1,metadataKey='',stateKey='',lastPlaying=false,lastTime=0,lastId=null,frame=0,lastFrame=0,closed=false,manualPause=false,pendingLoop=false;
  let pendingMessage='',lastEngineProjectId=null,nativeIntent=0,nativeLoading=null,pendingContinuation=null;
@@ -287,10 +334,20 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
   for(const record of root.querySelectorAll('[data-record-song]'))record.dataset.playing=String(record.dataset.recordSong===state.id&&state.playing&&!busy);
   footer.dataset.loading=String(busy);q('[data-player-loading]').hidden=!busy;q('[data-player-loading-title]').textContent=studio.displaySongTitle?.(song.title)||song.title||'正在准备音频…';
   const mk=JSON.stringify([state.id,song.title,song.cover_url,song.artwork,state.kind,song.candidate_label]);
-  if(mk!==metadataKey){metadataKey=mk;q('[data-player-title]').textContent=studio.displaySongTitle?.(song.title)||song.title||'选择一首歌';q('[data-player-subtitle]').textContent=state.kind==='preview'?song.style||song.candidate_label||'原始歌曲':song.style||'当前作品';footer.dataset.songId=state.id||'';footer.dataset.source=state.kind;updateCover(song);}
-  setIcon(playButton,busy?'loader-circle':state.playing?'pause':'play');playButton.setAttribute('aria-label',busy?'取消歌曲加载':state.playing?'暂停歌曲':'播放歌曲');playButton.setAttribute('aria-pressed',String(state.playing));playButton.disabled=!state.id;
+  if(mk!==metadataKey){metadataKey=mk;q('[data-player-title]').textContent=studio.displaySongTitle?.(song.title)||song.title||'选择一首歌';q('[data-player-subtitle]').textContent=state.kind==='preview'?song.style||song.candidate_label||'原始歌曲':song.style||'当前作品';footer.dataset.songId=state.id||'';footer.dataset.source=state.kind;updateCover(song);
+    let hash=0;for(const letter of String(state.id))hash=(hash*31+letter.codePointAt(0))>>>0;
+    const pos=['.35%','50%','99.65%'];
+    footer.style.setProperty('--cover-x',pos[hash%3]);
+    footer.style.setProperty('--cover-y',pos[Math.floor(hash%9/3)]);
+    const empty=!state.id||!!song.empty;
+    footer.classList.toggle('sp-empty',empty);
+    if(empty){q('[data-player-title]').textContent='还没有选歌';q('[data-player-subtitle]').textContent='';}
+    pairControls();
+  }
+  paintOverview(state);
+  setIcon(playButton,busy?'loader-circle':state.playing?'pause':'play');playButton.setAttribute('aria-label',busy?'取消歌曲加载':state.playing?'暂停歌曲':'播放歌曲');playButton.setAttribute('aria-pressed',String(state.playing));playButton.disabled=!state.id||!!song.empty;
   const like=q('[data-player="favorite"]'),liked=!!song.favorite;like.setAttribute('aria-pressed',String(liked));like.setAttribute('aria-label',liked?'取消收藏当前歌曲':'收藏当前歌曲');
-  for(const key of ['favorite','share','more','details','details-toggle','queue'])for(const button of footer.querySelectorAll(`[data-player="${key}"]`))button.disabled=!state.id;
+  for(const key of ['favorite','share','more','details','details-toggle','queue','lyrics'])for(const button of footer.querySelectorAll(`[data-player="${key}"]`))button.disabled=!state.id||!!song.empty;
   if(state.volume>0)lastNonzero=state.volume;
   const mute=q('[data-player="mute"]');setIcon(mute,state.volume>0?'volume-2':'volume-x');mute.setAttribute('aria-pressed',String(state.volume===0));mute.setAttribute('aria-label',state.volume>0?'播放器静音':'恢复播放器音量');
   if(document.activeElement!==volume)volume.value=Math.round(state.volume*100);volume.setAttribute('aria-valuetext',`${Math.round(state.volume*100)}%`);
@@ -306,6 +363,6 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
  function tick(now){if(closed)return;frame=requestAnimationFrame(tick);if(now-lastFrame<40)return;lastFrame=now;paint();}
  icons();paint(true);frame=requestAnimationFrame(tick);
  window.osmanthusSeekTo=seekTo;
- const result={seekTo,playSong,pause,cancelPending,registerPreviewSong,sync:()=>paint(true),get state(){return{...current(),busy:controller.loading||!!nativeLoading};},destroy(){closed=true;if(window.osmanthusSeekTo===seekTo)delete window.osmanthusSeekTo;cancelPending();controller.destroy();cancelAnimationFrame(frame);clearTimeout(seekTimer);for(const audio of ownedAudio.values()){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();}ownedAudio.clear();if(window.pauseGenerationPreview===pauseAllPreviews)window.pauseGenerationPreview=previousPausePreviews;footer.removeEventListener('click',onClick);for(const type of bufferEvents)document.removeEventListener(type,onNativeBuffer,true);window.removeEventListener('osmanthus:user-seek',onUserSeek);document.removeEventListener('play',onNativePlay,true);for(const type of telemetryEvents)document.removeEventListener(type,recordNativeEvent,true);document.removeEventListener('click',onDocumentClick);document.removeEventListener('keydown',onKey);footer.remove();}};
+ const result={seekTo,playSong,pause,cancelPending,registerPreviewSong,sync:()=>paint(true),get state(){return{...current(),busy:controller.loading||!!nativeLoading};},destroy(){closed=true;root.removeEventListener('osmanthus:catalog',pairControls);if(window.osmanthusSeekTo===seekTo)delete window.osmanthusSeekTo;cancelPending();controller.destroy();cancelAnimationFrame(frame);clearTimeout(seekTimer);for(const audio of ownedAudio.values()){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();}ownedAudio.clear();if(window.pauseGenerationPreview===pauseAllPreviews)window.pauseGenerationPreview=previousPausePreviews;footer.removeEventListener('click',onClick);for(const type of bufferEvents)document.removeEventListener(type,onNativeBuffer,true);window.removeEventListener('osmanthus:user-seek',onUserSeek);document.removeEventListener('play',onNativePlay,true);for(const type of telemetryEvents)document.removeEventListener(type,recordNativeEvent,true);document.removeEventListener('click',onDocumentClick);document.removeEventListener('keydown',onKey);footer.remove();}};
  Object.defineProperty(window,'osmanthusPlaybackState',{configurable:true,get:()=>result.state});return result;
 }

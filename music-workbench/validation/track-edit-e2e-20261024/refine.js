@@ -132,17 +132,18 @@ function draw(){
   const w=wave.clientWidth,h=wave.clientHeight,d=window.devicePixelRatio||1;
   wave.width=Math.round(w*d);wave.height=Math.round(h*d);ctx.scale(d,d);
   const a=w*selection[0]/state.duration,b=w*selection[1]/state.duration;
-  ctx.fillStyle='#efbd7620';ctx.fillRect(a,0,b-a,h);
+  const accent=getComputedStyle(wave).getPropertyValue('--rt-spot').trim()||'#d4ff59';
+  ctx.fillStyle=accent+'1c';ctx.fillRect(a,0,b-a,h);
   const n=Math.floor(w/3),max=Math.max(.01,...peaks);
   for(let x=0;x<n;x++){
     const lo=Math.floor(x*peaks.length/n),hi=Math.ceil((x+1)*peaks.length/n);
     const amplitude=peaks.length?Math.max(0,...peaks.slice(lo,hi))/max:0;
     const size=Math.max(2,Math.pow(amplitude,.78)*(h-12));
-    ctx.fillStyle=x*3>=a&&x*3<=b?'#efbf80':'#82828a';ctx.fillRect(x*3,(h-size)/2,2,size);
+    ctx.fillStyle=x*3>=a&&x*3<=b?accent:'#62738f';ctx.fillRect(x*3,(h-size)/2,2,size);
   }
-  ctx.fillStyle='#f9c68a';
+  ctx.fillStyle=accent;
   for(const x of [a,Math.min(b,w-1.5)]){ctx.fillRect(x,0,1.5,h);ctx.fillRect(x-2.5,h/2-9,6.5,18);}
-  const count=w<500?4:8;
+  const count=Math.max(1,Math.min(Math.floor(state.duration),w<500?4:8));
   $('ticks').innerHTML=Array.from({length:count+1},(_,i)=>'<span>'+clock(state.duration*i/count)+'</span>').join('');
 }
 new ResizeObserver(draw).observe(wave);
