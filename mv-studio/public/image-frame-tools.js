@@ -1,3 +1,4 @@
+import {icon} from './icons.js';
 import {localUrl} from './integration.js';
 
 export const IMAGE_CROP_RATIOS = Object.freeze(['free', '1:1', '16:9', '9:16', '4:3']);
@@ -76,7 +77,7 @@ export function mountImageFrameTools({read, toast = () => {}, uploadMaterials, o
     const link = document.createElement('link'); link.id = 'osmanthus-image-frame-tools-css'; link.rel = 'stylesheet'; link.href = new URL('./image-frame-tools.css', import.meta.url).href; document.head.append(link);
   }
   const dialog = document.createElement('dialog'); dialog.className = 'ift-dialog'; dialog.setAttribute('aria-label', '本地图片编辑');
-  dialog.innerHTML = `<header class="ift-heading"><div><strong data-ift-title>裁剪图片</strong><span data-ift-source></span></div><button type="button" data-ift-close aria-label="关闭图片编辑器">×</button></header><div class="ift-body"><div class="ift-stage"><div class="ift-image-wrap"><canvas class="ift-preview" aria-label="图片编辑预览"></canvas><div class="ift-crop-box" hidden>${['n','ne','e','se','s','sw','w','nw'].map(handle=>`<button type="button" class="ift-handle ift-${handle}" data-ift-handle="${handle}" aria-label="调整裁剪区域 ${handle}"></button>`).join('')}</div></div><p class="ift-loading">正在读取原图…</p></div><aside class="ift-controls"><section data-ift-crop-controls><label>裁剪比例<select data-ift-ratio>${IMAGE_CROP_RATIOS.map(ratio=>`<option value="${ratio}">${ratio === 'free' ? '自由' : ratio}</option>`).join('')}</select></label><div class="ift-number-grid">${[['x','X'],['y','Y'],['width','宽度'],['height','高度']].map(([key,label])=>`<label>${label}<input data-ift-field="${key}" type="number" step="1" min="${key==='x'||key==='y'?0:1}" aria-label="裁剪${label}像素"></label>`).join('')}</div><p class="ift-help">拖动选框可移动裁剪区域，拖动边角可调整大小。</p></section><section data-ift-transform-controls hidden><div class="ift-transform-buttons"><button type="button" data-ift-transform="rotateLeft" aria-label="向左旋转 90°">↶ 向左 90°</button><button type="button" data-ift-transform="rotate" aria-label="向右旋转 90°">↻ 向右 90°</button><button type="button" data-ift-transform="flipX" aria-pressed="false">↔ 水平镜像</button><button type="button" data-ift-transform="flipY" aria-pressed="false">↕ 垂直镜像</button></div><p class="ift-help">旋转与镜像按预览画面的方向应用。</p></section><div class="ift-output" data-ift-output></div><p class="ift-help">保存为新的 PNG 素材，原图保留。</p><p class="ift-error" role="status" aria-live="polite"></p></aside></div><footer><button type="button" data-ift-reset>重置</button><span></span><button type="button" data-ift-close>取消</button><button type="button" class="ift-save" data-ift-save disabled>保存为副本</button></footer>`;
+  dialog.innerHTML = `<header class="ift-heading"><div><strong data-ift-title>裁剪图片</strong><span data-ift-source></span></div><button type="button" data-ift-close aria-label="关闭图片编辑器">${icon('close')}</button></header><div class="ift-body"><div class="ift-stage"><div class="ift-image-wrap"><canvas class="ift-preview" aria-label="图片编辑预览"></canvas><div class="ift-crop-box" hidden>${['n','ne','e','se','s','sw','w','nw'].map(handle=>`<button type="button" class="ift-handle ift-${handle}" data-ift-handle="${handle}" aria-label="调整裁剪区域 ${({n:'上边',s:'下边',w:'左边',e:'右边',ne:'右上角',nw:'左上角',se:'右下角',sw:'左下角'})[handle]}" title="方向键微调，Shift 加速"></button>`).join('')}</div></div><p class="ift-loading">正在读取原图…</p></div><aside class="ift-controls"><section data-ift-crop-controls><label>裁剪比例<select data-ift-ratio>${IMAGE_CROP_RATIOS.map(ratio=>`<option value="${ratio}">${ratio === 'free' ? '自由' : ratio}</option>`).join('')}</select></label><div class="ift-number-grid">${[['x','X'],['y','Y'],['width','宽度'],['height','高度']].map(([key,label])=>`<label>${label}<input data-ift-field="${key}" type="number" step="1" min="${key==='x'||key==='y'?0:1}" aria-label="裁剪${label}像素"></label>`).join('')}</div><p class="ift-help">拖动选框可移动裁剪区域，拖动边角可调整大小。</p></section><section data-ift-transform-controls hidden><div class="ift-transform-buttons"><button type="button" data-ift-transform="rotateLeft" aria-label="向左旋转 90°">${icon('rotate')}向左 90°</button><button type="button" data-ift-transform="rotate" aria-label="向右旋转 90°">${icon('rotate-right')}向右 90°</button><button type="button" data-ift-transform="flipX" aria-pressed="false">${icon('flip-x')}水平镜像</button><button type="button" data-ift-transform="flipY" aria-pressed="false">${icon('flip-y')}垂直镜像</button></div></section><div class="ift-output" data-ift-output></div><p class="ift-help">保存为新的 PNG 素材，原图保留。</p><p class="ift-error" role="status" aria-live="polite"></p></aside></div><footer><button type="button" data-ift-reset>${icon('restart')}重置</button><span></span><button type="button" data-ift-close>取消</button><button type="button" class="ift-save" data-ift-save disabled>保存为副本</button></footer>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector), preview = $('.ift-preview'), wrap = $('.ift-image-wrap'), box = $('.ift-crop-box'), stage = $('.ift-stage');
   let current = null, image = null, session = 0, saving = false, destroyed = false, drag = null, scale = 1;
@@ -177,6 +178,18 @@ export function mountImageFrameTools({read, toast = () => {}, uploadMaterials, o
     if (!drag || event.pointerId !== drag.pointerId || !current || saving) return;
     const full = size(), dx = (event.clientX - drag.x) / scale, dy = (event.clientY - drag.y) / scale;
     current.crop = drag.handle ? resizeImageCrop(drag.rect, drag.handle, dx, dy, full.width, full.height, current.ratio) : moveImageCrop(drag.rect, dx, dy, full.width, full.height, current.ratio); render(false);
+  });
+  box.addEventListener('keydown',event=>{
+    const handle = event.target.closest('[data-ift-handle]')?.dataset.iftHandle;
+    if (!handle || !current || !image || saving || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = event.shiftKey ? 10 : 1;
+    const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+    const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    const full = size();
+    current.crop = resizeImageCrop(current.crop,handle,dx,dy,full.width,full.height,current.ratio);
+    render(false);
   });
   const stopDrag = () => { drag = null; };
   wrap.addEventListener('pointerup', stopDrag); wrap.addEventListener('pointercancel', stopDrag); dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });

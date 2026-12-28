@@ -39,7 +39,11 @@
   const span = () => sec(to() - from());
   const show = (id, visible) => ($(id).hidden = !visible);
   const changed = () => draft || orderDraft;
-  const canLeave = () => !changed() || confirm('有尚未生成试听版的改动，确定放弃吗？');
+  const ask = window.confirmMusicAction;
+  const canLeave = () => !changed() || ask({
+    title:'放弃当前改动？', message:'还没有生成试听版，离开后将丢失这些改动。',
+    accept:'放弃改动', cancel:'继续编辑', danger:true
+  });
   window.addEventListener('beforeunload', (e) => {
     if (changed()) {
       e.preventDefault();
@@ -73,6 +77,7 @@
   }
   async function run(fn, message = '') {
     if (locked) return;
+    const origin = document.activeElement;
     locked = true;
     document.querySelector('main').inert = true;
     document.querySelector('header').inert = true;
@@ -86,6 +91,7 @@
       locked = false;
       document.querySelector('main').inert = false;
       document.querySelector('header').inert = false;
+      if (document.activeElement === document.body && origin?.isConnected) origin.focus({preventScroll:true});
     }
   }
   async function library() {
@@ -137,7 +143,7 @@
       a >= 0 && a < b && b <= state.duration ? b : Math.min(30, state.duration)
     );
     $('part').innerHTML =
-      '<option value="">＋ 新增声部</option>' +
+      '<option value="">新增声部</option>' +
       info.tracks
         .map(
           (t) =>
@@ -185,9 +191,9 @@
     } else if (state) drawRoll();
   }
   document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
-  $('library').onchange = () => {
+  $('library').onchange = async () => {
     const id = $('library').value;
-    if (!id || !canLeave()) {
+    if (!id || !(await canLeave())) {
       $('library').value = state?.id || '';
       return;
     }
@@ -206,7 +212,7 @@
     };
   }
   async function importSong(file, recorded = false) {
-    if (!canLeave()) return;
+    if (!(await canLeave())) return;
     if (!file.size || file.size > 150 * 1048576) throw Error('歌曲最大 150 MB');
     activeTab = 'melody';
     const next = await request('/api/refine/import', file, { 'X-File-Name': encodeURIComponent(file.name) });
@@ -285,11 +291,11 @@
   }
   audio.ontimeupdate = tick;
   audio.onplay = () => {
-    $('toggle').textContent = 'Ⅱ';
+    $('toggle').querySelector('path').setAttribute('d','M7 5h3v14H7zM15 5h3v14h-3z');
     $('toggle').setAttribute('aria-label', '暂停');
   };
   audio.onpause = () => {
-    $('toggle').textContent = '▶';
+    $('toggle').querySelector('path').setAttribute('d','M7 4v16l13-8Z');
     $('toggle').setAttribute('aria-label', '播放');
   };
   $('toggle').onclick = () => {
@@ -537,8 +543,8 @@
     loadNotes(sourceTrack?.notes || []);
     modeHelp();
   }
-  $('part').onchange = () => {
-    if (draft && !confirm('切换会放弃尚未生成试听版的音符修改，继续吗？')) {
+  $('part').onchange = async () => {
+    if (draft && !(await ask({title:'切换声部？', message:'切换后将丢弃当前音符草稿。', accept:'切换声部', danger:true}))) {
       $('part').value = sourceTrack?.id || '';
       return;
     }
@@ -671,7 +677,7 @@
       properties();
     };
   async function detect() {
-    if (draft && !confirm('用识别结果替换当前音符草稿吗？')) return;
+    if (draft && !(await ask({title:'重新识别旋律？', message:'识别结果将替换当前音符草稿。', accept:'识别并替换', danger:true}))) return;
     const result = await post('detect', validRange(120));
     loadNotes(result.notes, true);
     $('mode').value = 'backing';
@@ -681,7 +687,7 @@
   $('detect').onclick = () => run(detect, '正在识别单人旋律…');
   fileButton('midiIn', 'midiFile', async (file) => {
     if (file.size > 524288) throw Error('MIDI 文件最大 512 KB');
-    if (draft && !confirm('用 MIDI 替换当前音符草稿吗？')) return;
+    if (draft && !(await ask({title:'导入 MIDI？', message:'导入后将替换当前音符草稿。', accept:'导入并替换', danger:true}))) return;
     const result = await post('midi-import', {}, file);
     const end = Math.max(...result.notes.map((n) => n.end));
     if (end > span() + 0.0001) {
@@ -725,11 +731,11 @@
     if (!artist) throw Error('请在歌手库为这首歌绑定已授权的声音。');
     if (
       approval !== state.id + artist.id &&
-      !confirm(
-        '确认你有权使用「' +
-          artist.name +
-          '」的人声采样演奏这首歌吗？撤回后不能再采样，已经生成的版本会保留。'
-      )
+      !(await ask({
+        title:'确认采样授权',
+        message:'确认你有权使用「'+artist.name+'」的人声采样演奏这首歌。撤回后不能再采样，已生成的版本会保留。',
+        accept:'确认有权使用'
+      }))
     )
       throw Error('未使用歌手采样。');
     approval = state.id + artist.id;
@@ -786,21 +792,21 @@
       <span class="num">${String(i + 1).padStart(2, '0')}</span><strong class="${insert ? 'insert' : ''}">${insert ? '过门' : esc(part.label)}</strong>
       <div class="cut">${time(start)} – ${time(total)}<small>${insert ? '本地器乐 · ' + ref.bridge + ' 秒' : esc(first?.text || '无歌词')}</small></div>
       ${insert ? '' : '<button data-step="play" class="link">听原段</button>'}
-      <button data-step="up" aria-label="上移第 ${i + 1} 段" ${i === 0 ? 'disabled' : ''}>↑</button>
-      <button data-step="down" aria-label="下移第 ${i + 1} 段" ${i === order.length - 1 ? 'disabled' : ''}>↓</button>
+      <button data-step="up" aria-label="上移第 ${i + 1} 段" ${i === 0 ? 'disabled' : ''}><svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 21V3M5 10l7-7 7 7"/></svg></button>
+      <button data-step="down" aria-label="下移第 ${i + 1} 段" ${i === order.length - 1 ? 'disabled' : ''}><svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v18m-7-7 7 7 7-7"/></svg></button>
       <button data-step="copy">重复</button><button data-step="remove" ${order.length === 1 ? 'disabled' : ''}>移除</button></div>`;
       })
       .join('');
     $('newLength').textContent = '全长 ' + time(total);
     $('sectionHelp').textContent =
       (info.sections.length === 1
-        ? '只有一个段落。可在「编辑歌词与短片」中分段。'
-        : '按歌词分段，试听版会同步调整字幕。') +
-      '过门插在末尾，可上移到任意位置。编排后生成整曲混音，分轨保留在原版本。';
+        ? '可在「歌词与短片」分段。'
+        : '字幕随段落移动。') +
+      '分轨保留在原版本。';
     $('reorder').disabled = !orderDraft;
   }
   $('order').onclick = (e) => {
-    const action = e.target.dataset.step;
+    const action = e.target.closest('[data-step]')?.dataset.step;
     if (!action) return;
     const i = Number(e.target.closest('.cue').dataset.index),
       ref = order[i];
@@ -818,6 +824,9 @@
     }
     orderDraft = true;
     drawOrder();
+    const dest = i + (action === 'up' ? -1 : action === 'down' || action === 'copy' ? 1 : 0);
+    const row = $('order').children[Math.min(order.length - 1, dest)];
+    (row?.querySelector('[data-step="' + action + '"]:enabled') || row?.querySelector('button:enabled'))?.focus();
   };
   $('resetOrder').onclick = resetOrder;
   $('addBridge').onclick = () => {
@@ -942,7 +951,7 @@
         return;
       }
       if (act === 'detail') return showChanges(id);
-      if (!canLeave()) return;
+      if (!(await canLeave())) return;
       const next = await request('/api/refine/' + state.id + '/save', {
         revision: state.revision,
         active: id,

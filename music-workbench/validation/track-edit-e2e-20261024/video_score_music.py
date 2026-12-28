@@ -1,5 +1,6 @@
 """Create one instrumental take from the confirmed video scoring brief."""
-import os
+import happyshrimp
+import music_providers as music
 import time
 
 import workflow as w
@@ -18,17 +19,21 @@ def start_video_score_music(workflow, body):
     with workflow.lock:
         previous = workflow.jobs.get(identifier)
         if previous:
-            if previous.get('origin') != 'video_score' or previous.get('prompt') != prompt:
+            if (previous.get('origin') != 'video_score' or previous.get('prompt') != prompt
+                    or ('provider' in body and body['provider'] != previous.get('provider', 'yinchao'))):
                 raise RuntimeError('这条请求已用于其他创作内容')
             return workflow.public(previous)
         if identifier in workflow.recovery_issues or (w.RUNS / identifier).exists():
             raise RuntimeError('已有配乐请求记录，需要先核对原任务')
         if workflow.creation_busy():
             raise RuntimeError('已有音乐任务正在处理，请稍后生成配乐')
-        if not os.environ.get('YINCHAO_API_KEY'):
-            raise ValueError('本机尚未配置音潮纯音乐服务')
+        provider = body.get('provider', 'bailian' if happyshrimp.configured() else 'yinchao')
+        if provider not in ('bailian', 'yinchao'):
+            raise ValueError('请选择音乐模型')
+        music.require({'provider': provider, 'instrumental': True})
         job = {
-            'id': identifier, 'title': '视频配乐', 'model': 'v4.5',
+            'id': identifier, 'title': '视频配乐', 'provider': provider,
+            'model': happyshrimp.MODEL if provider == 'bailian' else 'v4.5',
             'origin': 'video_score', 'instrumental': True, 'prompt': prompt,
             'stage': 'generating', 'status': 'pending', 'created_at': time.time(),
             'submission_started': False, 'download_ready': False,

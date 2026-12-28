@@ -21,7 +21,7 @@
         <select id="library" aria-label="打开本机配乐项目">
           <option value="">最近项目</option>
         </select>
-        <button id="import">导入视频</button>
+        <button id="import"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导入视频</button>
       </div>
     </header>
     <main class="wrap">
@@ -30,10 +30,10 @@
           <h2 id="proofTitle">按原稿改字</h2>
           <p id="proofHint"></p>
           <textarea
-            id="proofText"
+            id="proofText" autofocus
             rows="6"
             maxlength="50000"
-            aria-label="按字幕顺序输入原稿"
+            aria-label="按字幕顺序输入原稿" aria-describedby="proofHint proofStatus"
             required
           ></textarea>
           <p id="proofStatus" role="status"></p>
@@ -43,20 +43,20 @@
           </div>
         </form>
       </dialog>
-      <dialog id="conflict" aria-labelledby="conflictTitle">
+      <dialog id="conflict" aria-labelledby="conflictTitle" aria-describedby="conflictDetail">
         <h2 id="conflictTitle">另一页保存了新版本</h2>
-        <p>可以把本页的音轨和时间轴另存为副本，原项目保持最新版本。直接载入新版会放弃本页未保存的修改。</p>
+        <p id="conflictDetail">另存副本可保留本页的音轨和时间轴。载入新版会放弃本页未保存的修改。</p>
         <div class="row">
           <button id="reloadLatest">放弃本页修改并载入新版</button>
-          <button id="saveCopy" class="primary">另存副本</button>
+          <button id="saveCopy" class="primary" autofocus><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M9 9h11v12H9ZM5 15H3V3h11v2"/></svg>另存副本</button>
         </div>
         <p id="conflictError" role="alert" hidden></p>
       </dialog>
-      <dialog id="submitCloud" aria-labelledby="cloudTitle">
+      <dialog id="submitCloud" aria-labelledby="cloudTitle" aria-describedby="payloadInfo cloudTerms">
         <form method="dialog">
           <h2 id="cloudTitle">确认发送素材</h2>
           <p id="payloadInfo"></p>
-          <p>请确认你有权使用这段素材。服务商可能扣除额度或按量计费。分析结果会保存在本机。</p>
+          <p id="cloudTerms">请确认你有权使用这段素材。服务商可能扣除额度或按量计费。分析结果会保存在本机。</p>
           <div class="row">
             <button value="cancel" autofocus>取消</button>
             <button id="confirmCloud" value="approve" class="primary">确认发送</button>
@@ -65,10 +65,10 @@
       </dialog>
       <section id="empty" hidden>
         <div class="emptyState rt-start">
-          <div class="rt-copy"><div class="rt-kicker">分轨与音效</div>
+          <div class="rt-copy">
           <h1>让声音跟上画面</h1>
-          <p>拖入视频，从原声和镜头变化中找节拍。先听本地配乐，再给动作加上声音。</p>
-          <button class="primary" id="pickFirst">选择一段视频</button>
+          <p>配乐、音效和字幕，跟着镜头一起调。</p>
+          <button class="primary" id="pickFirst"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>选择视频</button>
           <small>MP4、MOV 或 WebM，最长 60 秒，最大 80 MB<br />本机导出 30 帧每秒，长边最多 1280 像素</small>
           </div>
           <div class="rt-art rt-frames" aria-hidden="true"><div class="rt-scenes"><i></i><i></i><i></i></div><div class="rt-meter"></div></div>
@@ -79,8 +79,8 @@
           <h1 id="title"></h1>
           <span id="facts"></span>
           <div class="spacer"></div>
-          <span id="saved" role="status"></span><button id="undo" title="撤回上一次修改">撤销</button>
-          <button id="export" class="primary">导出成片与分轨</button>
+          <span id="saved" role="status"></span><button id="undo" title="撤回上一次修改"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 9h10a6 6 0 0 1 0 12H9 M9 4 4 9l5 5"/></svg>撤销</button>
+          <button id="export" class="primary"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导出成片与分轨</button>
         </div>
         <div id="scoreChoice" class="row" hidden>
           <span id="scoreNote"></span><div class="spacer"></div>
@@ -97,12 +97,12 @@
               <button class="ghost" id="bypass" aria-pressed="false">对比原片</button>
             </div>
             <div class="row transport">
-              <button id="play" aria-label="播放">▶</button><output id="clock">0:00.00</output>
+              <button id="play" aria-label="播放"><svg class="tool-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M7 4v16l13-8Z"/></svg></button><output id="clock">0:00.00</output>
               <input type="range" id="seek" aria-label="视频播放位置" min="0" max="1" step=".001" /><span
                 id="length"
               ></span>
               <button id="loop" aria-label="循环播放" aria-pressed="false" title="循环播放">
-                <svg viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="tool-icon" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
                   <path d="M4 11V9a4 4 0 0 1 4-4h11m-3-3 3 3-3 3M20 13v2a4 4 0 0 1-4 4H5m3 3-3-3 3-3" />
                 </svg>
               </button>
@@ -137,12 +137,12 @@
               <label class="switch"><input id="duck" type="checkbox" /><span id="duckLabel">原声响起时压低配乐</span></label>
               <div id="musicFile" class="slot"></div>
               <details id="scoreCredit" hidden>
-                <summary>配乐署名 · 随分轨 ZIP 保存</summary>
+                <summary>配乐署名（随分轨 ZIP 保存）</summary>
                 <p id="scoreCreditText"></p>
               </details>
               <details id="songChoice">
                 <summary>从桂花歌曲导入</summary>
-                <p>有分轨的歌曲会同时载入可听鼓轨和人声轨。画面从下方设置的音乐位置开始响应。</p>
+                <p>有分轨时会载入鼓轨和人声。</p>
                 <select id="song" aria-label="桂花歌曲"></select>
                 <div class="row">
                   <label>音乐起点 <input id="offset" type="number" min="0" value="0" step=".1" /> 秒</label>
@@ -162,7 +162,7 @@
               >
               <div class="slot" id="drumFile"></div>
               <div class="slot" id="vocalFile"></div>
-              <p class="subtle">参考轨只控制画面，不会重复混进成片。请从视频起点对齐，过长的部分会截去。</p>
+              <p class="subtle">参考轨从片头对齐，超出部分截断，仅控制画面。</p>
             </section>
             <section id="captions" hidden aria-label="字幕校对">
               <div class="row captionTools">
@@ -170,9 +170,9 @@
                 <input id="captionFile" type="file" accept=".srt,.vtt,.lrc" hidden />
                 <button id="localAsr" disabled>本机转写</button>
                 <span class="spacer"></span>
-                <button id="addCaption" class="quiet">＋ 在此加句</button>
+                <button id="addCaption" class="quiet"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>在此加句</button>
               </div>
-              <p id="captionHelp">可导入 SRT、LRC 或 VTT，也可以先定位画面，再手动加句。</p>
+              <p id="captionHelp">支持 SRT、LRC 和 VTT。</p>
               <div id="captionProposal" hidden>
                 <p id="proposalInfo"></p>
                 <div class="row">
@@ -227,7 +227,7 @@
                   <option value="lrc">LRC</option>
                   <option value="vtt">VTT</option>
                   <option value="txt">TXT</option></select
-                ><button id="saveCaptions" class="quiet">下载字幕</button>
+                ><button id="saveCaptions" class="quiet"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载字幕</button>
               </div>
             </section>
             <section id="assist" hidden>
@@ -235,8 +235,8 @@
                 <h2>按动作配音效</h2>
                 <span class="spacer"></span>
                 <select id="cueProvider" aria-label="画面分析模型">
-                  <option value="ali">百炼 · Qwen3.8 Flash</option>
-                  <option value="ark">方舟 · 豆包 Seed 2.1 Lite</option>
+                  <option value="ali">百炼 Qwen3.8 Flash</option>
+                  <option value="ark">方舟 豆包 Seed 2.1 Lite</option>
                 </select>
               </div>
               <p id="frameHint">定位到动作结束处。仅发送附近最多 6 张静帧，不发送原声。</p>
@@ -244,12 +244,12 @@
               <div id="actionResult" aria-live="polite" hidden></div>
               <div class="row assistTitle subtitleTitle">
                 <h2>原声转字幕</h2>
-                <span class="spacer"></span><small>百炼 · Qwen Audio ASR</small>
+                <span class="spacer"></span><small>百炼 Qwen Audio ASR</small>
               </div>
-              <p id="speechHint">仅发送视频原声。返回文本和时间戳，可逐句检查后导出。</p>
+              <p id="speechHint">仅发送视频原声，返回带时间戳的字幕。</p>
               <button id="transcribe">转写原声</button>
               <div id="speechResult" aria-live="polite" hidden></div>
-              <p id="assistCost">新分析会消耗额度或按量计费，提交前会再次确认。相同结果优先从本机读取。</p>
+              <p id="assistCost">新分析需用额度或按量计费，提交前会再次确认。优先读取本机记录。</p>
               <p id="assistStatus" role="status"></p>
             </section>
           </aside>
@@ -276,13 +276,12 @@
           </div>
           <div class="row actions">
             <select id="kind" aria-label="新音效种类"></select>
-            <button id="sample" class="quiet">试听单声</button>
-            <button id="add">＋ 在此添加</button><button id="uploadFx" class="quiet">导入音效</button>
+            <button id="sample" class="quiet"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 16v-4a9 9 0 1 1 18 0v4M3 14h4v6H5a2 2 0 0 1-2-2ZM21 14h-4v6h2a2 2 0 0 0 2-2Z"/></svg>试听单声</button>
+            <button id="add"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>在此添加</button><button id="uploadFx" class="quiet">导入音效</button>
             <div class="spacer"></div>
-            <span class="subtle">拖动金色标记可移动音效</span>
           </div>
           <div id="events"></div>
-          <p id="cueNote">画面切换、局部动作与原声起音用于建议落点。音效类型可自行替换。</p>
+          <p id="cueNote"></p>
         </section>
         <section id="exports" hidden>
           <h2>已导出</h2>

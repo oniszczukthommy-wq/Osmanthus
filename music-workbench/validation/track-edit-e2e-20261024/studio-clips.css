@@ -82,3 +82,16 @@
  #studio-clips :is(button,input,select){font-size:12px;padding:6px 8px}
  #studio-clips .cl-row>span{padding-inline:5px}
 }
+
+#studio-clips button.cl-point::before {content:"";position:absolute;inset:-8px;border-radius:50%}
+#studio-clips :is(input,select) {min-height:38px}
+#studio-clips #cl-marker {pointer-events:none}
+#studio-clips .cl-clip:focus-visible {outline-offset:-2px}
+#studio-clips .cl-curve-head {row-gap:3px}
+#studio-clips .cl-tools button:enabled:active {transform:translateY(1px)}
+@media(max-width:520px) {
+ #studio-clips .cl-header .cl-tools {display:grid;grid-template-columns:1fr 1fr;width:100%}
+ #studio-clips :is(input,select) {font-size:14px}
+ #studio-clips .cl-tools label {font-size:13px}
+ #studio-clips input[type=number] {width:92px}
+}

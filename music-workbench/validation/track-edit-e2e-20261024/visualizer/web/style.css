@@ -19,7 +19,7 @@ nav>*:hover,.new:hover,.songMini:hover,#recent button:hover{background:#e7e8ed}
 #recent button img,.songMini img{width:34px;height:34px;border-radius:6px}.songMini{margin-top:auto;border-top:1px solid #dedfe6;padding-top:14px;border-radius:0;color:#1c1c21;text-align:left}
 .songMini small{display:block}.songMini svg{margin-left:auto}.songMini span,#recent span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #shell.collapsed{grid-template-columns:68px 1fr}.collapsed #sidebar{padding:22px 10px}.collapsed #sidebar span:not(.mark),.collapsed .brand strong,.collapsed .recent,.collapsed .songMini svg,.collapsed .mark{display:none}
-.collapsed #collapse{margin:auto;transform:rotate(180deg)}.collapsed .brand{height:29px}.collapsed nav>*,.collapsed .new{justify-content:center}
+.collapsed #collapse{margin:auto}.collapsed .brand{height:29px}.collapsed nav>*,.collapsed .new{justify-content:center}
 main{min-width:0}#hero{height:clamp(260px,22vw,370px);display:grid;place-items:center;isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse 55% 48% at 32% 51%,#b6a3fa88,transparent),radial-gradient(ellipse 38% 55% at 74% 49%,#ffd97562,transparent),#f8f9fb}
 #bars{position:absolute;inset:5% -1% 2%;display:flex;align-items:center;gap:clamp(7px,.85vw,17px);z-index:-1}
 #bars b{flex:1;border-radius:100px;border:1px solid #ffffffef;box-shadow:inset 0 1px 13px 4px #fffe,0 2px 23px var(--halo);background:linear-gradient(180deg,#ffffff60 0%,var(--tint) 48%,var(--halo) 88%,#ffffff80);height:var(--h);opacity:.91}
@@ -62,7 +62,7 @@ h1{font-size:clamp(58px,6.1vw,102px);font-weight:900;line-height:1.25;letter-spa
 #next{right:4px}#prev{left:4px}
 .settings{border-left:1px solid var(--line);display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
 .form{padding:32px clamp(18px,2.1vw,34px) 22px;overflow:auto}
-h2{font-size:23px;font-weight:650;line-height:1.35}#templateInfo{color:#777983;margin-top:10px;font-size:14px}
+h2{font-size:23px;font-weight:650;line-height:1.35}
 h3{font-weight:600;font-size:14px}.form .row{margin:26px 0 12px}.row button{font-size:12px;color:#6e6e79;gap:5px}.row svg{width:14px;height:14px}
 .songBox,.track,.visualOptions,.visualOptions label{display:flex;align-items:center;gap:12px}
 .songBox{background:var(--light);padding:9px;border-radius:12px;position:relative}
@@ -127,7 +127,6 @@ dialog::backdrop{background:#15152350;backdrop-filter:blur(5px)}.modalHeader{mar
 .clipHeader select{font:inherit;color:#34323b;padding:7px;background:var(--light);border:0;border-radius:7px}
 .clipHeader #highlight{gap:6px;padding:8px 14px;color:#5945c8;border:1px solid #dbd5fb}
 #filters{min-width:0}#filters button,.videos{flex-shrink:0}
-#filters button[data-featured]::after{content:'✦';color:#8166fe;margin-left:3px}
 .rail{min-height:0}#strip button{overflow:hidden;white-space:nowrap;padding:3px}
 #strip canvas{flex-shrink:0}
 #preview{cursor:pointer}
@@ -198,7 +197,6 @@ button:disabled { cursor:not-allowed }
 .catalog :is(#filters button,.videos,.card p) { color:var(--soft) }
 .catalog :is(#filters button:hover,.videos:hover) { color:var(--paper) }
 .catalog #filters .active,#libFilter button.active { color:var(--paper); border-bottom:3px solid var(--rt-spot) }
-#filters button[data-featured]::after { content:none }
 #filters button:focus-visible,#libFilter button:focus-visible { outline-offset:-2px }
 #viz-result { margin:0 0 22px; color:var(--soft) }
 #grid .card strong { font-weight:630; font-size:16px }
@@ -220,7 +218,7 @@ dialog::backdrop { background:#020713ba; backdrop-filter:blur(10px) }
 .dialog button,.modalHeader button { border-radius:50%; padding:5px }
 .modalHeader button:hover { background:#ffffff12 }
 .modalHeader h2 { font-size:clamp(18px,2.5vw,24px) }
-#editor :is(.row button,#templateInfo,#strip button,#ratios button,.form label,#fixLyrics,#templateFields button,.line),
+#editor :is(.row button,#strip button,#ratios button,.form label,#fixLyrics,#templateFields button,.line),
 dialog :is(#libFilter button:not(.active),.empty),#recognize p,#percent { color:var(--soft) }
 #editor :is(.row button,#ratios button,#strip button):enabled:hover,.menu>button:hover,#fixLyrics button:hover { color:white; background:#ffffff0f }
 #editor .form .editingTitle button { background:#ffffff0b }
@@ -319,4 +317,206 @@ dialog :is(#libFilter button:not(.active),.empty),#recognize p,#percent { color:
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important }
   #grid .card:is(:hover,:focus-within) .art { transform:none }
+}
+
+/* Gallery and editor controls */
+#shell main{min-width:0}
+#sidebar .recent{flex:0 0 auto}
+#sidebar #recent button,.songMini,nav>*{font-size:14px}
+#sidebar nav svg{width:19px;height:19px}
+#sidebar .songMini span,#recent span{min-width:0;text-align:left}
+#grid .use{min-height:36px;gap:5px}
+#grid .use svg{width:16px;height:16px}
+#grid .star svg{width:17px;height:17px}
+#grid .star:focus-visible,#grid .use:focus-visible{outline-offset:-3px;outline-color:white}
+#grid .use:focus-visible{outline-color:#111725}
+#strip button{font-size:13px;min-width:0}
+#strip button:focus-visible{outline-offset:-2px;border-radius:10px}
+#strip canvas{max-width:100%}
+#strip button span{max-width:100%;text-overflow:ellipsis;overflow:hidden}
+#close,#editorStar,.rail>button,.listen{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;border-radius:50%}
+#close{background:#ffffff09}
+#close svg{width:20px;height:20px}
+#editorStar{flex:none}
+#editorStar svg{width:19px;height:19px}
+#editor .form{scroll-padding:12px}
+.form h2{font-size:21px;font-weight:650;letter-spacing:-.02em}
+.form h3{font-size:15px;font-weight:620}
+.form .row:not(.editingTitle){margin:22px 0 10px}
+.form .row button,#fixLyrics summary{border-radius:8px;font-size:13px;min-height:32px;gap:5px;line-height:1.4;padding-inline:5px}
+.form .row svg{width:16px;height:16px}
+#editor .form :is(.lyricHeading,.lyricTools){gap:6px;flex-wrap:wrap}
+.form .row.lyricTools{margin:8px 0}
+#editor .form .lyricHeading #lyricPV{padding-inline:10px}
+#editor .form #undoLyrics{color:var(--rt-spot)}
+#fixLyrics summary{display:flex;align-items:center;list-style:none;cursor:pointer}
+#fixLyrics summary::-webkit-details-marker{display:none}
+#fixLyrics summary:hover,#fixLyrics[open] summary,#editor .row button:hover:enabled{background:#ffffff0d;color:white}
+#fixLyrics summary svg:last-child,#replace svg,#quality svg{width:15px;transition:transform .16s}
+#fixLyrics[open] summary svg:last-child,#replace[aria-expanded=true] svg,#quality[aria-expanded=true] svg{transform:rotate(180deg)}
+#replace{min-height:36px;gap:5px}
+#songArt{position:relative;overflow:hidden;border-radius:8px}
+#songArt span{position:absolute;inset:0;display:grid;place-items:center;background:#04070ea6;opacity:0;transition:opacity .15s}
+#songArt svg{width:21px;height:21px}
+#songArt:is(:hover,:focus-visible,[aria-pressed=true]) span{opacity:1}
+#songArt:focus-visible{outline-offset:2px}
+#quality{font-variant-numeric:tabular-nums}
+#quality span+span{border-left:1px solid #ffffff32;padding-left:8px;line-height:1.1;color:#c8d0e1}
+#qualityMenu,#sourceMenu,#lineMenu,#fixLyrics>div{
+  position:fixed;inset:auto;overflow:auto;z-index:12;max-width:calc(100vw - 16px);
+  border-radius:14px;overscroll-behavior:contain;scrollbar-width:thin
+}
+#qualityMenu{width:min(324px,calc(100vw - 16px))}
+#qualityMenu div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+#qualityMenu button{font-variant-numeric:tabular-nums;min-height:37px;padding:6px 4px}
+#qualityMenu button:hover{color:white;box-shadow:inset 0 0 0 1px #ffffff3a}
+#qualityMenu h3{font-size:14px}
+#sourceMenu,#lineMenu,#fixLyrics>div{width:max-content;padding:6px;gap:0}
+#editor #fixLyrics button,.menu>button{display:flex;gap:10px;font-size:14px;padding:9px 13px;min-height:40px;white-space:nowrap;border-radius:8px;justify-content:flex-start}
+#editor #fixLyrics button svg,.menu>button svg{width:17px;height:17px}
+#editor #fixLyrics button:focus-visible,.menu>button:focus-visible{outline-offset:-2px}
+#editor #fixLyrics button:hover,.menu>button:hover{background:#ffffff10}
+#lineMenu button:last-child:hover{background:#ff726517}
+#lines{padding:5px;background:#11151e;scroll-padding:5px}
+#editor .line{font-size:12px;grid-template-columns:56px 8px 56px minmax(0,1fr) 28px;padding:4px 3px;gap:1px;border-radius:8px}
+#editor .line:not(.current):is(:hover,:focus-within){background:#ffffff09}
+#editor .line input{color:#b0bbd0;text-align:center;letter-spacing:-.03em}
+#editor .line textarea{font-size:14px;line-height:1.5;padding:4px 6px}
+#editor .line.current :is(input,textarea){color:var(--rt-spot)}
+#editor .line button{min-height:30px;width:28px;border-radius:7px;opacity:0;color:var(--soft)}
+#editor .line button svg{width:16px;height:16px}
+#editor .line:is(:hover,:focus-within,.current) button{opacity:1}
+#editor .line button:hover,#editor .line button[aria-expanded=true]{opacity:1;background:#ffffff14;color:var(--paper)}
+#editor :is(.line input,.line textarea):focus-visible{outline:1px solid #c8e68f92;outline-offset:0}
+#editor :is(.form>label,#templateFields label,.typeControls label,.visualOptions label,#changeCover){font-size:14px}
+#editor :is(.form>label,.person,#templateFields) input:not([type=color],[type=file]){
+  color:var(--paper);background:#10141e;border:1px solid var(--line);border-radius:10px;min-height:40px;min-width:0
+}
+#editor .form :is(input,textarea):not([type=range],[type=color])::placeholder{color:#939db1}
+#editor .form :is(input[type=color],input[type=checkbox],input[type=range]){cursor:pointer}
+#watermark{width:17px;height:17px;margin:0}
+#templateFields .imagePickers button{font-size:13px}
+#templateFields .imagePickers button:hover,#changeCover:hover{color:var(--rt-spot)}
+#templateFields .imagePickers button:hover img,#changeCover:hover img{outline:2px solid var(--rt-spot);outline-offset:2px}
+#editor .footer{gap:8px;padding:16px 18px}
+#editor .footer>button{height:44px;font-size:14px;white-space:nowrap;padding-inline:12px;min-width:0}
+#surface{container-type:inline-size}
+#surface .transport{gap:7px;padding:26px 12px 9px}
+#surface .transport button{border-radius:50%;flex:none;width:34px;height:34px}
+#surface .transport button:hover{background:#ffffff24}
+#surface .transport button:focus-visible{outline-offset:-2px}
+#surface #progress{height:22px;min-width:0}
+#surface #timer{font-size:13px;white-space:nowrap}
+#loading{display:flex;align-items:center;justify-content:center;text-align:center;gap:9px;flex-wrap:wrap;font-size:14px}
+@container (max-width:360px){
+  #surface .transport{gap:4px;padding-inline:6px}
+  #surface .transport #timer{display:none}
+}
+@container (max-width:190px){
+  #surface .transport{display:grid;grid-template-columns:repeat(3,1fr);justify-items:center;gap:1px;padding-inline:3px}
+  #surface #progress{grid-column:1/-1;grid-row:1;width:90%;margin:0}
+  #surface .transport button{width:min(32px,29cqw)}
+}
+@media(hover:none){
+  #surface.playing:not(:hover):not(:focus-within) .transport{opacity:1}
+  #editor .line button{opacity:.8}
+  #grid .star{min-width:34px;min-height:34px}
+}
+
+/* Song picker, trim dialog and render queue */
+#pvHint:empty{display:none}
+#pvLyrics{margin-bottom:16px}
+#pvHint{margin:-5px 0 16px}
+#library .track,#history .track{padding:10px 6px;border-radius:10px}
+.track:is(:hover,:focus-within){background:#ffffff08}
+.track .listen{background:#ffffff09}
+.track .listen:hover{background:#ffffff19;color:var(--rt-spot)}
+.track small,#songTime{font-size:13px}
+.track .white{min-height:36px;gap:6px;font-size:13px}
+#exports .track>svg{color:var(--soft);width:20px;height:20px}
+#songs,#exports{overscroll-behavior:contain;scroll-padding:6px}
+#recognize #transcript{background:#10141e;overflow-wrap:anywhere;overscroll-behavior:contain}
+#trim .presets{gap:7px;margin:16px 0}
+#trim .presets button{align-items:center;justify-content:center;text-align:center;min-height:42px;padding:8px;font-size:14px}
+#trim .presets button:not(.active):hover{background:#323846}
+#trim .row small{font-size:13px;font-variant-numeric:tabular-nums}
+#trim .trim-status{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;margin:0 8px}
+#trim .clipHeader label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+#trim #highlight{min-height:37px;font-size:14px}
+#trim .trimControls>div{font-size:13px}
+#trim .trimControls strong,#trim .trimControls input{font-variant-numeric:tabular-nums}
+#trim .trimControls input{height:36px}
+#trim #audition{flex:none}
+#trim #audition:hover{filter:brightness(1.08)}
+#trim #bounds i{width:16px;min-height:30px;border-radius:6px;background:var(--rt-spot);border:0}
+#trim #bounds i::after{left:7px;background:#1c2512;border-radius:5px}
+#making #cancel{display:flex;margin:18px 0 0 auto}
+#making #percent{font-size:14px;font-variant-numeric:tabular-nums}
+@media(min-width:741px) and (max-width:1180px){
+  .editTop{padding-left:56px;padding-right:8px}
+  #ratios{max-width:100%}
+  #ratios button{padding-inline:7px}
+}
+@media(max-width:740px){
+  #editor{padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  #editor .footer{padding:12px 14px max(12px,env(safe-area-inset-bottom))}
+  .workspace{min-height:354px}
+  .editTop{padding:0 8px 0 48px}
+  #ratios{padding:3px;margin:0;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  #ratios button{min-height:34px;flex:none;font-size:13px;padding-inline:9px}
+  #ratios button:focus-visible{outline-offset:-2px}
+  #strip button{font-size:13px}
+  #trim .clipHeader{gap:6px}
+  #trim .clipHeader label{font-size:13px;gap:4px}
+  #trim .clipHeader #highlight{font-size:13px;padding:6px 9px}
+  #history .track>svg{display:none}
+  #history .track .white{padding-inline:11px}
+  #done .modalActions>*{min-width:0}
+  #editor .typeControls{padding-bottom:12px}
+  #trim #wave{height:clamp(90px,19dvh,150px)}
+}
+@media(max-width:480px){
+  #trim .trimControls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+  #trim .trimControls>div:first-child{display:flex;align-items:center;gap:14px;width:100%}
+  #trim .trimControls>div:last-child{display:flex;grid-column:1/-1;justify-content:space-between;align-items:center;gap:8px}
+  #trim .trimControls input{width:78px;font-size:15px}
+  #trim .trimControls span{font-size:13px}
+  #trim .modalActions{margin-top:17px}
+  #trim .modalActions>*{flex:1;min-width:0}
+  #history .track{display:grid;grid-template-columns:1fr 1fr}
+  #history .track>div{grid-column:1/-1}
+  #history .track strong{white-space:normal;overflow-wrap:anywhere}
+  #history .track small{display:block;margin-top:3px}
+  #library .track{gap:7px}
+  #library .track .white{min-height:38px;padding-inline:14px}
+  #library .track .listen{min-width:36px;min-height:36px}
+  #done .modalActions>*{flex:1}
+  #download.primary{width:100%;flex-basis:100%}
+  #recognize .modalActions>*{flex:1;min-width:0}
+}
+@media(max-width:370px){
+  #ratios button{padding-inline:7px}
+  #editor .form{padding-inline:12px}
+  #editor .footer{gap:6px;padding-inline:10px}
+  #editor .footer>button{font-size:13px;padding-inline:10px;gap:5px}
+  #editor .form .lyricHeading{gap:3px}
+  #trim .clipHeader{align-items:stretch;flex-direction:column}
+  #trim .clipHeader label{justify-content:space-between}
+  #trim .trimControls input{width:67px}
+  #pvInput .pvInputActions{flex-wrap:wrap}
+  #pvClip,#pvAttachment{max-width:100%}
+  #pvCreate{margin-left:auto;flex:1}
+}
+
+#surface .transport #progress {height:36px}
+#editor #lines .line {grid-template-columns:58px 6px 58px minmax(0,1fr) 34px;align-items:center}
+#editor #lines .line :is(input,textarea) {min-height:36px;font-variant-numeric:tabular-nums}
+#editor #lines .line .more {width:34px;min-height:36px}
+@media(max-width:450px) {
+  #editor #lines .line {grid-template-columns:58px 6px 58px minmax(0,1fr) 38px}
+  #editor #lines .line .more {opacity:.9;width:38px}
+}
+@media(max-width:359px) {
+  #editor #lines .line textarea{grid-area:2/1/3/-1}
+  #editor #lines .line .more{grid-area:1/5}
 }

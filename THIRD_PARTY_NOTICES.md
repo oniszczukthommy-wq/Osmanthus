@@ -23,3 +23,9 @@ The composition knowledge collection and book-reference archive used during priv
 ## Portable runtime dependencies
 
 The Windows/core installer uses NumPy (BSD-3-Clause), SoundFile (BSD-3-Clause; bundled libsndfile keeps its own LGPL terms), Pillow (HPND), psutil (BSD-3-Clause), and Portalocker (BSD-3-Clause on Windows). Their transitive dependencies retain their upstream licenses. The optional separation installer uses PyTorch / torchaudio (BSD-style) and Demucs (MIT); model weights remain subject to upstream terms and are not included in this repository.
+
+## Optional local audio transcription
+
+The score installer obtains the Basic Pitch 0.4.0 ONNX weights from the [basic-pitch wheel](https://pypi.org/project/basic-pitch/0.4.0/) and [UVR-MDX-NET-Inst_HQ_3.onnx](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) from its upstream release. This checkout does not redistribute the models. Review upstream terms for your use and distribution, including the terms for individual weights. The project license covers our integration code only.
+
+The optional worker uses ONNX Runtime for inference, NumPy, SciPy and SoundFile for audio analysis, Mido for MIDI, Verovio for engraving, resvg-py and Pillow for rendering and an external FFmpeg installation for decoding and previews. Their own licenses and those of bundled dependencies apply. See [installer requirements](music-workbench/requirements-staff.txt).

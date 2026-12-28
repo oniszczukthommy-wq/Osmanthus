@@ -6,6 +6,7 @@
   <title>视频配乐 · 桂花音乐</title>
   <link rel="stylesheet" href="/video-scoring.css">
   <script src="/studio-icons.js" defer></script>
+  <script defer src="/refine-mv.js"></script>
   <script src="/video-scoring.js" type="module"></script>
 <link rel="stylesheet" href="/record-tools.css">
 <script defer src="/record-tools.js"></script>
@@ -16,29 +17,28 @@
     <a class="home" href="/"><i data-lucide="arrow-left"></i>返回音乐工作台</a>
   </div></header>
   <main>
-    <h1>视频配乐<span class="rt-edition">经典版</span></h1>
-    <p class="lead">先选择视频，再分析画面或直接写下配乐提示词。</p>
-    <div class="local-score"><a id="local-score" href="/soundtrack">本地分轨与音效 →</a><span>移动音效、按鼓点缩放画面、跟随人声调光。</span></div>
+    <h1>视频配乐<span class="rt-edition">文字配乐</span></h1>
+    <div class="local-score"><a id="local-score" href="/soundtrack"><span>本地分轨与音效</span><svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a></div>
     <div class="work">
       <section aria-labelledby="footage-title">
-        <div class="section-head"><h2 id="footage-title">视频预览</h2><button type="button" class="quiet" id="replace" hidden>更换视频</button></div>
+        <div class="section-head"><h2 id="footage-title">视频预览</h2><button type="button" class="quiet" id="replace" hidden><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 8h16l-4-4 M20 16H4l4 4"/></svg>更换视频</button></div>
         <div id="drop">
           <input id="file" type="file" accept=".mp4,.mov,.webm" hidden>
-          <button type="button" class="dropzone" id="choose"><svg class="scoring-still" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21V5m-6 6 6-6 6 6M5 19v5a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3v-5"/></svg><strong>选择或拖入视频</strong><small>MP4、MOV、WebM · 最大 80 MB</small></button>
+          <button type="button" class="dropzone" id="choose"><svg class="scoring-still" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><strong>选择或拖入视频</strong><small>MP4、MOV、WebM，最大 80 MB</small></button>
           <video id="video" controls playsinline preload="metadata" hidden></video>
         </div>
         <p id="file-info" class="meta"></p>
         <div class="mix" id="mix" hidden>
           <strong><i data-lucide="music-2"></i>配乐试听</strong>
           <label><input type="checkbox" id="original">保留视频原声</label>
-          <label>配乐音量 <input type="range" id="gain" min="0" max="1" step=".05" value=".8"></label>
-          <a id="download" download="桂花视频配乐.mp3">下载配乐</a>
+          <label>配乐音量 <input type="range" id="gain" min="0" max="1" step=".05" value=".8"> <output id="gain-value" for="gain">80%</output></label>
+          <a id="download" download="桂花视频配乐.mp3"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载配乐</a>
         </div>
         <audio id="score" preload="auto"></audio>
         <p id="media-status" class="meta" role="status"></p>
         <div id="export-panel" hidden>
-          <button type="button" id="render" class="secondary">合成 MP4</button>
-          <a id="movie" download="桂花视频配乐.mp4" hidden>下载 MP4</a>
+          <button type="button" id="render" class="secondary"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 5h18v14H3zM7 5v14M17 5v14M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>合成 MP4</button>
+          <a id="movie" download="桂花视频配乐.mp4" hidden><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载 MP4</a>
           <p id="export-status" class="meta" role="status"></p>
         </div>
         <section id="timeline" hidden><h2>画面时间线</h2><ol id="cues"></ol></section>
@@ -51,6 +51,10 @@
         <div class="prompt-area"><label for="prompt">配乐提示词</label>
           <textarea id="prompt" rows="8" maxlength="3000" placeholder="使用分析方案，或直接写下想要的情绪、乐器和节奏。" disabled></textarea>
         </div>
+        <select id="music-provider" aria-label="配乐模型">
+          <option value="bailian">百炼 HappyShrimp 2.0（预计 ¥0.20）</option>
+          <option value="yinchao">音潮 V4.5（备用）</option>
+        </select>
         <button type="button" id="generate" class="primary" disabled><i data-lucide="music-2"></i>生成纯音乐</button>
         <button type="button" id="check" class="quiet" hidden>查询原任务</button>
         <button type="button" id="resubmit" class="quiet" hidden>继续提交原任务</button>

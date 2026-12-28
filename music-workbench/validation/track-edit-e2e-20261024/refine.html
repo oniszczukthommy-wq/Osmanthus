@@ -9,13 +9,13 @@
 </head><body>
 <header><div class="bar"><a class="back brand" href="/" aria-label="返回桂花音乐首页"><span class="os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span>桂花音乐</a><i></i><span>修歌与短片</span>
 <div class="space"></div><select id="library" aria-label="选择歌曲"><option value="">选择歌曲</option></select>
-<button data-pick="audioFile" class="light"><b>＋</b> 导入歌曲</button></div></header>
+<button data-pick="audioFile" class="light"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导入歌曲</button></div></header>
 <main>
 <section id="empty" hidden>
 <div class="rt-start">
-  <div class="rt-copy"><div class="rt-kicker">歌词与短片</div>
-<h1>逐句精修一首歌</h1><p>拖入歌曲或从曲库选择，逐句改词、对齐字幕，把喜欢的副歌剪成短片。</p>
-<button class="light" data-pick="audioFile">选择本地歌曲</button><small>MP3、WAV 或 FLAC　·　最大 150 MB</small>
+  <div class="rt-copy">
+<h1>逐句精修一首歌</h1><p>逐句改词、对齐字幕，剪出喜欢的副歌。</p>
+<button class="light" data-pick="audioFile"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>选择本地歌曲</button><small>MP3、WAV 或 FLAC，最大 150 MB</small>
 </div>
   <div class="rt-art rt-vocal" aria-hidden="true"></div>
 </div>
@@ -23,23 +23,23 @@
 </section>
 <section id="workspace" hidden>
 <div class="row title"><h1 id="song"></h1><span class="version" id="version"></span><div class="space"></div>
-<span id="saveState" role="status"></span><button id="workshop">编曲与歌手</button><button id="save" class="light" disabled>保存时间轴</button></div>
+<span id="saveState" role="status"></span><button id="workshop">编曲与歌手</button><button id="save" class="light" disabled><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 3h12l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2ZM8 3v6h8V3M8 21v-7h8v7"/></svg>保存时间轴</button></div>
 <section id="deck">
-<div id="parts" aria-label="分段导航"></div>
+<div id="parts" role="group" aria-label="分段导航"></div><div id="partRail" aria-hidden="true"></div>
 <div id="waveWrap"><canvas id="wave" aria-label="单击定位，拖动选择一段" tabindex="0"></canvas>
 <div id="needle"></div></div><div id="ticks"></div>
 <div class="transport row">
-<button class="round" id="play" aria-label="播放或暂停"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
-<span id="clock">0:00.0</span><span id="total"></span><span class="space"></span>
+<button class="round" id="play" aria-label="播放"><svg class="tool-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M7 4v16l13-8Z"/></svg></button>
+<div class="read-time"><span id="clock" title="当前播放位置">0:00.0</span><span id="total" title="歌曲时长"></span></div><span class="space"></span>
 <div class="range row"><label>选区 <input id="start" aria-label="选区起点秒数" type="number" step=".01" min="0"></label>
 <span>—</span><label><input id="end" aria-label="选区终点秒数" type="number" step=".01" min="0"> 秒</label></div>
-<button id="audition">试听选区</button><button id="context" title="选区前后各多听两秒">前后各 2 秒</button>
+<button id="audition"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 16v-4a9 9 0 1 1 18 0v4M3 14h4v6H5a2 2 0 0 1-2-2ZM21 14h-4v6h2a2 2 0 0 0 2-2Z"/></svg>试听选区</button><button id="context" title="选区前后各多听两秒">前后各 2 秒</button>
 </div></section>
 <div class="columns">
 <section class="sheet"><div class="row"><h2>歌词时间轴</h2><span id="count"></span><div class="space"></div>
-<button class="quiet" id="importLyrics">导入歌词</button><button id="add">＋ 加一行</button></div>
-<div class="row note"><span>点行号选句，按住 Shift 连选</span><div class="space"></div><button class="link" id="shift">平移后续</button><button class="link" id="suggest">识别段落</button><button class="link" id="lrc">下载 LRC</button></div>
-<div id="lineHeader" class="lyric"><span></span><span>起点 / 秒</span><span>终点 / 秒</span><span>段落</span><span>歌词</span><span></span></div>
+<button class="quiet" id="importLyrics">导入歌词</button><button id="add"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>加一行</button></div>
+<div class="row note"><button class="link" id="restoreLine" hidden>撤销移除</button><button class="link" id="shift">平移后续</button><button class="link" id="suggest">识别段落</button><button class="link" id="lrc"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载 LRC</button></div>
+<div id="lineHeader" class="lyric"><span></span><span>起点（秒）</span><span>终点（秒）</span><span>段落</span><span>歌词</span><span></span></div>
 <div id="lines"></div><p id="timingNote" hidden></p><div id="lyricEmpty" hidden><h3>还没有同步歌词</h3><p>导入 LRC，或粘贴歌词，边听边为每句打点。</p><button id="paste">添加歌词</button></div>
 </section>
 <section class="tools">
@@ -63,29 +63,29 @@
 <small id="pinNote" role="status"></small>
 </div>
 <p id="mediaHint"></p>
-<div class="row action"><button class="light" id="render">导出快慢两版</button><button id="full">全曲歌词视频</button></div>
-<p>竖屏 720 × 1280 · 本机合成，使用当前版本和已保存歌词。</p>
+<div class="row action"><button class="light" id="render"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导出快慢两版</button><button id="full">全曲歌词视频</button></div>
+<p>竖屏 720 × 1280，使用已保存的歌词。</p>
 <div id="jobs"></div>
 </section>
 <section id="director" hidden>
-<div class="row"><h3>关联的 MV</h3><div class="space"></div><button id="reloadMV">刷新</button></div>
+<div class="row"><h3>关联的 MV</h3><div class="space"></div><button id="reloadMV"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 11a8 8 0 0 1 13-5l3 3M20 4v5h-5M20 13a8 8 0 0 1-13 5l-3-3M4 20v-5h5"/></svg>刷新</button></div>
 <div id="sessions"></div>
-<button id="handoff" class="light">以当前版本新建 MV</button>
-<p>传入音频和已保存的时间轴，保留原工程。此步不生成新镜头，也不扣费。</p>
+<button id="handoff" class="light"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 5h18v14H3zM7 5v14M17 5v14M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>以当前版本新建 MV</button>
+<p>沿用音频与已保存的时间轴，保留原工程，本步免费。</p>
 </section></section></div>
 </section>
 </main>
-<dialog id="lyricsDialog" aria-labelledby="lyricsDialogTitle"><div class="row"><h2 id="lyricsDialogTitle">添加歌词</h2><div class="space"></div><button data-close class="link">关闭</button></div>
+<dialog id="lyricsDialog" aria-labelledby="lyricsDialogTitle"><div class="row"><h2 id="lyricsDialogTitle">添加歌词</h2><div class="space"></div><button data-close class="link" aria-label="关闭"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <p>支持 LRC 时间戳和 [主歌]、[副歌] 等段落。纯文本可跟着音乐逐行打点。</p>
 <textarea id="source" rows="9" aria-label="歌词文本" maxlength="40000" placeholder="[主歌]&#10;[00:03.20]第一句歌词&#10;[00:08.50]第二句歌词"></textarea>
 <div class="row"><button data-pick="textFile">选择 LRC / TXT</button><div class="space"></div><button id="parse" class="light">载入时间轴</button></div>
-<div id="tap" hidden><p id="cue"></p><div class="row"><button id="tapPlay">播放 / 暂停</button><button id="undo">上一步</button><button id="mark" class="light">标记句首</button></div><p>在每句开头按回车，最后一次标记结束时间。关闭弹窗可取消。</p></div>
+<div id="tap" hidden><p id="cue"></p><div class="row"><button id="tapPlay">播放 / 暂停</button><button id="undo"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 9h10a6 6 0 0 1 0 12H9 M9 4 4 9l5 5"/></svg>上一步</button><button id="mark" class="light">标记句首</button></div><p>按回车标记句首，最后再按一次结束。</p></div>
 <p id="dialogError" role="alert"></p>
 </dialog>
-<dialog id="shiftDialog" aria-labelledby="shiftDialogTitle"><div class="row"><h2 id="shiftDialogTitle">平移后续字幕</h2><div class="space"></div><button class="link" data-close>关闭</button></div>
+<dialog id="shiftDialog" aria-labelledby="shiftDialogTitle"><div class="row"><h2 id="shiftDialogTitle">平移后续字幕</h2><div class="space"></div><button class="link" data-close aria-label="关闭"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <p id="shiftCount"></p><div class="row"><label for="offset">偏移秒数</label><input type="number" id="offset" step=".1" value="0.5"><div class="space"></div><button class="light" id="applyShift">应用偏移</button></div>
-<p>正数延后，负数提前。只移动字幕，音频和原 MV 不变。超出曲尾的最后一句将停在曲尾。</p><p id="shiftError" class="warn" role="alert"></p></dialog>
-<dialog id="preview" aria-labelledby="previewTitle"><div class="row"><h2 id="previewTitle">成片预览</h2><div class="space"></div><button class="link" data-close>关闭</button></div><video controls playsinline></video></dialog>
+<p>正数延后，负数提前。仅移动字幕，超出部分截到曲尾。</p><p id="shiftError" class="warn" role="alert"></p></dialog>
+<dialog id="preview" aria-labelledby="previewTitle"><div class="row"><h2 id="previewTitle">成片预览</h2><div class="space"></div><button class="link" data-close aria-label="关闭"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><video controls playsinline></video><img hidden id="previewImage" alt=""><p id="previewError" role="status" hidden></p></dialog>
 <audio id="audio" preload="metadata"></audio>
 <input hidden id="audioFile" type="file" accept=".wav,.mp3,.flac">
 <input hidden id="clip" type="file" accept=".wav,.mp3">

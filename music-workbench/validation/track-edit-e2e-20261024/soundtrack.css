@@ -314,8 +314,11 @@ video {
   background: var(--text);
   color: #171719;
   font-size: 13px;
-  padding-left: 1px;
+  padding: 0;
 }
+#play .tool-icon {fill:currentColor}
+#cueNote:empty {display:none}
+#reloadLatest:enabled:hover, #removeLine:enabled:hover {color:#ffa8a8;border-color:#e79f9f70}
 #loop {
   background: none;
   border-color: transparent;
@@ -1145,4 +1148,21 @@ details p {
   border-radius: 8px;
   padding: 12px;
   resize: vertical;
+}
+
+#motionLevels .control input,#levels .control input,#events .event input[type=range] {min-height:36px;background:none}
+#events .event .n {min-width:36px;display:inline-grid;place-items:center;padding:0}
+#events .event.focus {background:#d4ff590a;box-shadow:inset 2px 0 var(--rt-spot)}
+#events .event button:last-child:hover {background:#ff757518;color:#ffaeae}
+#events .event .n:hover {background:#ffffff12;color:var(--rt-spot)}
+aside .switch {min-height:38px}
+#sound .control button[aria-pressed=true], #visual .control button[aria-pressed=true] {background:#d4ff5914;color:var(--rt-spot);border-color:#d4ff5928}
+
+#songChoice summary,#scoreCredit summary {min-height:38px;line-height:38px}
+#points button[aria-pressed=true] {z-index:1}
+#points button[aria-pressed=true]::before {outline-color:#f4ffe5}
+@media(min-width:790px){
+  #points button {width:30px}
+  #points button::before {left:11px}
+  #points button::after {left:14px}
 }

@@ -191,3 +191,35 @@ test('a direct canvas URL waits for activation instead of exposing the previous 
  assert.equal(f.context.view,'home');assert.equal(f.element('canvas-view').inert,true);
  finish();await tick();assert.equal(f.context.view,'canvas');assert.equal(f.element('canvas-view').inert,false);
 });
+
+test('画布操作菜单只在可用项间循环，关闭后焦点返回原按钮',()=>{
+ const start=canvas.indexOf('let menuAnchor='),end=canvas.indexOf('function addMenu(',start);
+ assert.ok(start>0&&end>start);
+ const document={},context=new Element('menu'),root=new Element('main'),trigger=new Element('button');
+ const first=new Element('first'),last=new Element('last');
+ for(const item of [trigger,first,last])item.focus=()=>{document.activeElement=item;};
+ trigger.focus();
+ trigger.closest=()=>trigger;
+ trigger.hasAttribute=name=>name==='aria-haspopup';
+ trigger.isConnected=true;
+ trigger.setAttribute=(name,value)=>{trigger[name]=value;};
+ context.replaceChildren=()=>{context.innerHTML='';};
+ context.querySelector=selector=>selector==='button:enabled'?first:null;
+ context.querySelectorAll=selector=>selector==='button:enabled'?[first,last]:[];
+ const env=vm.createContext({context,document,root,viewport:new Element('viewport'),REMOVED_ACTIONS:new Set(),icon:()=>'',esc:x=>x});
+ vm.runInContext(canvas.slice(start,end),env);
+ env.openMenu([['copy','复制'],['duplicate','创建副本',null,true],['delete','删除']]);
+ assert.equal(trigger['aria-expanded'],'true');
+ assert.equal(document.activeElement,first);
+ const press=key=>{
+   let stopped=false;
+   context.listeners.keydown[0]({key,stopPropagation(){stopped=true;},preventDefault(){}});
+   assert.equal(stopped,true);
+ };
+ for(const [key,item] of [['ArrowUp',last],['ArrowDown',first],['End',last],['Home',first],['Delete',first],['Escape',trigger]]){
+   press(key);
+   assert.equal(document.activeElement,item,key);
+ }
+ assert.equal(context.hidden,true);
+ assert.equal(trigger['aria-expanded'],'false');
+});

@@ -7,10 +7,11 @@
   // including the recorder's in-progress and disabled states.
   document.querySelectorAll('[data-trigger]').forEach(button => {
     const source = document.getElementById(button.dataset.trigger);
-    const label = button.textContent;
+    const labelNode = button.querySelector('span') || button;
+    const label = labelNode.textContent;
     const sync = () => {
       button.disabled = source.disabled;
-      button.textContent = source.id === 'record' && source.textContent.trim() !== '录哼唱'
+      labelNode.textContent = source.id === 'record' && source.textContent.trim() !== '录哼唱'
         ? source.textContent : label;
     };
     sync();
@@ -24,17 +25,18 @@
     const note = document.querySelector('#welcome .rt-copy p');
     const prompts = {
       melody: [heading.textContent, note.textContent],
-      structure: ['重新编排歌曲段落', '先录一段哼唱或导入歌曲，再调整段落的播放顺序，试听不同的编排。'],
-      vocal: ['让旋律唱起来', '先导入歌曲或录下旋律，再选择歌手，准备云端演唱。']
+      structure: ['重新编排歌曲段落', '移动、复制段落，试听新的编排。'],
+      vocal: ['让旋律唱起来', '导入歌曲或录下旋律，选择歌手演唱。']
     };
     document.querySelector('.tabs').addEventListener('click', event => {
       const id = event.target.closest('button[data-tab]')?.dataset.tab;
       if (prompts[id]) [heading.textContent, note.textContent] = prompts[id];
     });
   }
-  document.querySelectorAll('.tabs, .tools nav').forEach(tabs => {
+  document.querySelectorAll('.tabs, .tools nav, .modes[aria-label]').forEach(tabs => {
+    tabs.setAttribute('role','group');
     tabs.addEventListener('keydown', event => {
-      const available = Array.from(tabs.querySelectorAll('button[data-tab]:enabled:not([hidden])'));
+      const available = Array.from(tabs.querySelectorAll('button:is([data-tab],[data-mode]):enabled:not([hidden])'));
       const index = available.indexOf(event.target);
       if (index === -1 || event.altKey || event.metaKey || event.ctrlKey) return;
       const next = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: available.length - 1}[event.key];
@@ -70,7 +72,6 @@
     new MutationObserver(update).observe(library,{childList:true,subtree:true});
   }
   document.querySelectorAll('.tabs, .tools nav').forEach(group=>{
-    group.setAttribute('role','group');
     const buttons=group.querySelectorAll('[data-tab]');
     const sync=()=>buttons.forEach(b=>{
       b.setAttribute('aria-pressed',String(b.matches('.chosen,.selected,.on')));

@@ -151,3 +151,39 @@
   }
   window.RefineMV = Object.freeze({load, impact, files, lipEstimate});
 })();
+
+// Shared by the editing rooms, including the singers and vocal tabs.
+(() => {
+  let active = false;
+  window.confirmMusicAction = ({title, message, accept, cancel='取消', danger=false}) => {
+    if (active) return Promise.resolve(false);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'music-confirm';
+    dialog.setAttribute('aria-labelledby','music-confirm-title');
+    dialog.setAttribute('aria-describedby','music-confirm-message');
+    dialog.innerHTML = '<form method="dialog"><h2 id="music-confirm-title"></h2>' +
+      '<p id="music-confirm-message"></p><div class="music-confirm-controls">' +
+      '<button type="submit" value="cancel" autofocus></button>' +
+      '<button type="submit" value="approve"></button></div></form>';
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = message;
+    dialog.querySelector('[value=cancel]').textContent = cancel;
+    const action = dialog.querySelector('[value=approve]');
+    action.textContent = accept;
+    action.className = danger ? 'music-danger' : 'light';
+    dialog.addEventListener('keydown', event => {
+      event.stopPropagation();
+      if (event.repeat && ['Enter',' '].includes(event.key)) event.preventDefault();
+    });
+    active = true;
+    document.body.append(dialog);
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => {
+        active = false;
+        dialog.remove();
+        resolve(dialog.returnValue === 'approve');
+      }, {once:true});
+      dialog.showModal();
+    });
+  };
+})();

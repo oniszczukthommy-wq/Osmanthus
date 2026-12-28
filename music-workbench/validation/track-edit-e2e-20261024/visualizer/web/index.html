@@ -4,13 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>音乐可视化 · 桂花音乐</title>
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./controls.css">
 <script src="./icons.js" defer></script><script type="module" src="./app.js"></script>
 </head>
-<body>
+<body class="visualizer">
 <div id="shell">
   <aside id="sidebar">
     <div class="brand"><a class="brand-link" href="/" aria-label="返回桂花音乐首页"><span class="mark os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span><strong>桂花音乐</strong></a><button id="collapse" aria-expanded="true" aria-controls="sidebar" title="切换侧栏"><i data-lucide="panel-left-close"></i></button></div>
-    <button id="new" class="new"><i data-lucide="plus"></i><span>新建视频</span></button>
+    <button id="new" class="new" aria-label="新建视频" aria-haspopup="dialog"><i data-lucide="plus"></i><span>新建视频</span></button>
     <nav>
       <a href="/" title="桂花首页"><i data-lucide="house"></i><span>首页</span></a>
       <a href="/?view=library" title="桂花作品库"><i data-lucide="library"></i><span>作品库</span></a>
@@ -25,7 +26,6 @@
     <div class="mobileNav"><a href="/" aria-label="返回桂花音乐首页"><span class="os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span>桂花音乐</a><button id="mobileNew"><i data-lucide="plus"></i>新建视频</button></div><header id="hero">
       <div id="bars" aria-hidden="true"></div><div class="heroText">
         <h1>音乐可视化</h1>
-        <p>选一个模板，让画面跟着音乐跳动。</p>
         <div class="viz-actions">
           <label class="viz-search"><i data-lucide="search"></i><input type="search" id="template-search" placeholder="搜索模板或风格" autocomplete="off" aria-label="在当前分类搜索模板或风格"></label>
           <button id="newLyricPV" aria-haspopup="dialog" aria-controls="pvInput"><i data-lucide="clapperboard"></i>文字 PV</button>
@@ -41,7 +41,7 @@
 </div>
 <section id="editor" hidden>
   <div class="workspace">
-    <div class="editTop"><a class="mobileHome" href="/" title="桂花首页"><i data-lucide="house"></i></a><button id="close" title="返回模板库"><i data-lucide="x"></i></button><div id="ratios"></div></div>
+    <div class="editTop"><a class="mobileHome" href="/" title="桂花首页"><i data-lucide="house"></i></a><button id="close" title="返回模板库"><i data-lucide="x"></i></button><div id="ratios" role="group" aria-label="画幅"></div></div>
     <div class="stage" id="stage">
       <div id="surface">
         <canvas id="preview" width="1280" height="720" aria-label="音乐可视化预览"></canvas>
@@ -51,38 +51,38 @@
           <button id="mute" title="静音"><i data-lucide="volume-2"></i></button>
           <button id="fullscreen" title="全屏预览"><i data-lucide="maximize"></i></button>
         </div>
-        <div id="loading" hidden>正在分析音频…</div>
+        <div id="loading" role="status" aria-busy="true" hidden>正在分析音频…</div>
       </div>
     </div>
     <div class="rail"><button id="prev" title="上一组"><i data-lucide="chevron-left"></i></button><div id="strip"></div><button id="next" title="下一组"><i data-lucide="chevron-right"></i></button></div>
   </div>
   <aside class="settings">
     <div class="form">
-      <div class="row editingTitle"><h2 id="templateName"></h2><button id="editorStar" title="收藏当前模板"><i data-lucide="star"></i></button></div><p id="templateInfo"></p>
-      <div class="row"><h3>音乐 <small>（必填）</small></h3><button id="clip"><i data-lucide="scissors"></i> 裁剪片段</button></div>
-      <div class="songBox"><button id="songArt" title="播放或暂停"></button><div><strong id="songName"></strong><small id="songTime"></small></div><button class="white" id="replace">替换</button>
+      <div class="row editingTitle"><h2 id="templateName"></h2><button id="editorStar" title="收藏当前模板"><i data-lucide="star"></i></button></div>
+      <div class="row"><h3>音乐</h3><button id="clip"><i data-lucide="scissors"></i> 裁剪片段</button></div>
+      <div class="songBox"><button id="songArt" title="播放或暂停"></button><div><strong id="songName"></strong><small id="songTime"></small></div><button class="white" id="replace" aria-controls="sourceMenu" aria-expanded="false">替换<i data-lucide="chevron-down"></i></button>
         <div class="menu" id="sourceMenu" hidden><button id="upload"><i data-lucide="upload"></i>上传音频</button><button id="choose"><i data-lucide="library"></i>我的曲库</button></div>
       </div>
       <div class="row lyricHeading">
-        <h3>展示歌词</h3><button id="restore" title="恢复原始歌词"><i data-lucide="undo-2"></i>原始歌词</button>
+        <h3>歌词</h3><button id="restore" title="恢复原始歌词"><i data-lucide="rotate-ccw"></i>还原歌词</button>
         <button id="lyricPV" title="用当前片段和歌词制作文字 PV" aria-haspopup="dialog"><i data-lucide="clapperboard"></i>文字 PV</button>
       </div>
       <div id="lines"></div>
-      <div class="row lyricTools"><button id="add"><i data-lucide="plus"></i>添加一行</button>
-      <details id="fixLyrics"><summary>歌词不准确？</summary>
-      <div><button id="asr"><i data-lucide="audio-lines"></i>重新识别歌词</button><button id="importLrc" title="支持 .srt .lrc .vtt .ass"><i data-lucide="upload"></i>上传歌词文件</button><small>.srt、.lrc、.vtt 或 .ass · 自动同步</small></div></details></div>
-      <div class="row"><h3>文本 <small>（选填）</small></h3></div>
+      <div class="row lyricTools"><button id="add"><i data-lucide="plus"></i>添加一行</button><button id="undoLyrics" title="撤销上一次歌词操作" hidden><i data-lucide="undo-2"></i>撤销</button>
+      <details id="fixLyrics"><summary><i data-lucide="captions"></i>歌词工具<i data-lucide="chevron-down"></i></summary>
+      <div id="lyricMenu"><button id="asr"><i data-lucide="audio-lines"></i>重新识别歌词</button><button id="importLrc" title="支持 .srt .lrc .vtt .ass"><i data-lucide="upload"></i>上传歌词文件</button></div></details></div>
+      <div class="row"><h3>文本</h3></div>
       <label>歌曲名<input id="title" maxlength="70" placeholder="填写歌曲名"></label>
       <label>歌手名<input id="artist" maxlength="60" placeholder="填写歌手名"></label>
       <label>副标题<input id="subtitle" maxlength="90" placeholder="可填写一句译文"></label>
-      <div class="row"><h3>画面</h3><button id="resetArt">恢复默认</button></div>
+      <div class="row"><h3>画面</h3><button id="resetArt"><i data-lucide="rotate-ccw"></i>恢复默认</button></div>
       <div id="portraitControls" hidden></div>
       <div class="visualOptions"><button id="changeCover"><img id="coverThumb" alt=""><span>更换封面</span></button><label><span id="mainColorLabel">主题色</span><input id="color" type="color" value="#beff00"></label></div>
       <section id="templateFields"></section><div class="typeControls"><label>歌词大小<input id="lyricSize" type="range" min="75" max="135" value="100"><output id="scaleLabel">100%</output></label><label><input type="checkbox" id="watermark"> 显示桂花水印</label></div>
     </div>
     <div class="footer">
       <div id="qualityMenu" class="menu" hidden><h3>分辨率</h3><div id="resolution"></div><h3>帧率</h3><div id="fps"></div></div>
-      <button id="quality" aria-controls="qualityMenu" aria-expanded="false"></button><button id="make" class="primary" disabled><i data-lucide="video"></i>生成视频</button>
+      <button id="quality" aria-controls="qualityMenu" aria-expanded="false"></button><button id="make" class="primary" disabled><i data-lucide="download"></i>导出视频</button>
     </div>
   </aside>
 </section>
@@ -100,32 +100,32 @@
     <button id="pvCreate" class="primary" disabled>生成分镜<i data-lucide="arrow-right"></i></button>
   </div>
 </dialog>
-<dialog id="library"><div class="modalHeader"><h2>选择一段音乐</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div>
+<dialog id="library"><div class="modalHeader"><h2>选择音乐</h2><button data-close title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div>
   <div class="libTabs"><div id="libFilter"></div><input type="search" id="search" aria-label="搜索歌曲名" placeholder="搜索歌曲名"></div>
   <div id="songs"></div><button id="importSong" class="white"><i data-lucide="upload"></i>上传音频</button>
 </dialog>
 <dialog id="trim">
-  <div class="modalHeader"><h2>让你的音乐可视化</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div>
-  <div class="presets"><button data-length="15">15 秒 · 短视频<small>精彩片段</small></button><button data-length="30">30 秒 · 动态<small>一段副歌</small></button><button data-length="60">60 秒 · 短片<small>完整呈现</small></button></div>
-  <div class="row clipHeader"><button id="highlight" type="button" class="white"><i data-lucide="sparkles"></i>推荐精彩片段</button><label>歌曲语言 <select id="clipLanguage"><option value="auto">自动识别</option><option value="zh">中文</option><option value="en">英语</option><option value="ja">日语</option><option value="ko">韩语</option><option value="none">纯音乐</option></select></label></div>
+  <div class="modalHeader"><h2>裁剪片段</h2><button data-close title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div>
+  <div class="presets" id="presets" role="group" aria-label="片段时长"><button data-length="15">15 秒</button><button data-length="30">30 秒</button><button data-length="60">60 秒</button></div>
+  <div class="row clipHeader"><button id="highlight" type="button" class="white"><i data-lucide="sparkles"></i>推荐选段</button><label>歌曲语言 <select id="clipLanguage"><option value="auto">自动识别</option><option value="zh">中文</option><option value="en">英语</option><option value="ja">日语</option><option value="ko">韩语</option><option value="none">纯音乐</option></select></label></div>
   <div class="row"><small>00:00</small><small id="fullTime"></small></div>
   <div id="wave"><canvas id="waveform" height="168" width="1800"></canvas><div id="bounds"><i data-edge="left"></i><i data-edge="right"></i></div><div id="needle"></div></div>
   <div class="trimControls"><div>时长<strong id="length"></strong></div><button id="audition" title="试听选区"><i data-lucide="play"></i></button>
     <div>选区（秒）<span><input type="number" id="from" min="0" step="0.01" aria-label="开始秒数"> – <input type="number" id="to" step="0.01" aria-label="结束秒数"></span></div>
   </div>
-  <div class="modalActions"><button class="white" id="back">上一步</button><button id="useClip" class="primary">下一步</button></div>
+  <div class="modalActions"><button class="white" id="back"><i data-lucide="arrow-left"></i>重新选歌</button><button id="useClip" class="primary"><i data-lucide="check"></i>应用选段</button></div>
 </dialog>
 <dialog id="recognize">
-  <div class="modalHeader"><h2>识别歌词草稿</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div>
-  <p>本机识别当前选区内的歌声，支持 60 秒以内的片段。伴奏和多声部可能影响准确度。</p>
+  <div class="modalHeader"><h2>识别歌词草稿</h2><button data-close title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div>
+  <p>本机识别，支持 60 秒以内的片段。</p>
   <label>歌曲语言<select id="language"><option value="auto">自动识别</option><option value="zh">中文</option><option value="en">英语</option><option value="ja">日语</option><option value="ko">韩语</option></select></label>
-  <div id="transcript"></div>
-  <div class="modalActions"><button data-close class="white">取消</button><button id="recognizeStart" class="primary">开始识别</button><button id="applyLyrics" class="primary" hidden>应用歌词</button></div>
+  <div id="transcript" role="status"></div>
+  <div class="modalActions"><button data-close class="white secondary">取消</button><button id="recognizeStart" class="primary"><i data-lucide="audio-lines"></i><span>开始识别</span></button><button id="applyLyrics" class="primary" hidden><i data-lucide="check"></i>应用歌词</button></div>
 </dialog>
-<dialog id="history"><div class="modalHeader"><h2>我的视频</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div><div id="exports"></div></dialog>
-<dialog id="making"><div class="modalHeader"><h2>正在制作视频</h2></div><progress id="bar" max="1" value="0"></progress><p id="percent"></p><button class="white" id="cancel">取消</button></dialog>
-<dialog id="done"><div class="modalHeader"><h2>视频已生成</h2><button data-close title="关闭"><i data-lucide="x"></i></button></div><video id="result" controls playsinline></video><div class="modalActions"><button data-close class="white">继续编辑</button><a id="toSoundtrack" class="white" target="_blank" rel="noopener" hidden>音效与字幕</a><a id="download" class="primary" download>下载 MP4</a></div></dialog>
+<dialog id="history"><div class="modalHeader"><h2>我的视频</h2><button data-close title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div><div id="exports"></div></dialog>
+<dialog id="making"><div class="modalHeader"><h2>正在导出</h2></div><progress aria-label="导出进度" id="bar" max="1" value="0"></progress><p id="percent"></p><button class="white secondary" id="cancel"><i data-lucide="x"></i><span>取消导出</span></button></dialog>
+<dialog id="done"><div class="modalHeader"><h2>视频已生成</h2><button data-close title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div><video id="result" controls playsinline></video><div class="modalActions"><button data-close class="white"><i data-lucide="pencil-line"></i>继续编辑</button><a id="toSoundtrack" class="white" target="_blank" rel="noopener" hidden><i data-lucide="captions"></i>音效与字幕</a><a id="download" class="primary" download><i data-lucide="download"></i>下载 MP4</a></div></dialog>
 <input id="audioFile" type="file" accept="audio/*,.flac,.m4a" hidden><input id="coverFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="lrcFile" type="file" accept=".lrc,.srt,.vtt,.ass" hidden>
-<div id="lineMenu" class="menu" hidden><button data-op="before">在上方插入行</button><button data-op="after">在下方插入行</button><button data-op="delete">删除行</button></div>
+<div id="lineMenu" class="menu" hidden><button data-op="before"><i data-lucide="arrow-up"></i>在上方插入</button><button data-op="after"><i data-lucide="arrow-down"></i>在下方插入</button><button data-op="delete"><i data-lucide="trash-2"></i>删除本行</button></div>
 <div id="toast" role="status" hidden></div>
 </body></html>

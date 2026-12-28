@@ -77,7 +77,7 @@
   #gh-assistant .gh-body {padding-inline:16px}
 }
 #gh-assistant .gh-goals {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-radius:12px;padding:4px;background:#101013}
-#gh-assistant .gh-goals button {padding:6px 2px;font-size:12px;background:transparent;border:0;color:#bcbcc5}
+#gh-assistant .gh-goals button {padding:6px 2px;font-size:14px;background:transparent;border:0;color:#bcbcc5}
 #gh-assistant .gh-goals button[aria-pressed=true] {background:#403029;color:#ffb18d}
 #gh-assistant .gh-take {display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #343439}
 #gh-assistant .gh-take button {min-height:32px;padding:6px 12px}
@@ -85,8 +85,8 @@
 #gh-assistant .gh-take .gh-listen {background:#37251e;border-color:#70422d;color:#ffb38e}
 #gh-assistant .gh-length {font-variant-numeric:tabular-nums;font-size:12px;color:#bdbec6;margin-right:auto}
 #gh-assistant .gh-trim {display:flex;gap:6px;align-items:center;width:100%;flex-wrap:wrap}
-#gh-assistant .gh-trim input {appearance:auto;padding:6px;width:67px;height:33px;font-size:13px;line-height:1.2;color:#fff;background:#111114;border:1px solid #414148;border-radius:7px}
-#gh-assistant .gh-trim span {font-variant-numeric:tabular-nums;margin-left:auto;color:#ffb38e;font-size:11px}
+#gh-assistant .gh-trim input {appearance:auto;padding:6px;width:67px;height:38px;font-size:14px;line-height:1.2;color:#fff;background:#111114;border:1px solid #414148;border-radius:7px}
+#gh-assistant .gh-trim span {font-variant-numeric:tabular-nums;margin-left:auto;color:#ffb38e;font-size:13px}
 #gh-assistant .gh-help {color:#aaaab6;margin:10px 0;font-size:12px}
 #gh-assistant .gh-prompts {margin-bottom:12px}
 #gh-assistant .gh-prompts button {padding:6px 9px;font-size:12px;min-height:31px}
@@ -100,7 +100,7 @@
    the scrollable navigation so it also remains available on small screens. */
 .gh-symbol, #os-mix-28 svg.gh-symbol {
   display:block;flex:none;width:17px;height:17px;fill:none;stroke:currentColor;
-  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
 }
 .gh-symbol.gh-flower, #os-mix-28 .gh-symbol.gh-flower {
   width:21px;height:21px;fill:#ff8048;stroke:none;transform:rotate(-12deg);
@@ -161,7 +161,8 @@
 #gh-assistant::backdrop {overflow:hidden}
 #gh-assistant header {gap:9px;padding:15px 17px}
 #gh-assistant header .gh-symbol:not(.gh-back svg) {width:22px;height:22px;color:var(--gh-tint,#ff924e)}
-#gh-assistant header .gh-back {background:none;border:0;padding:0;width:28px;min-width:28px;color:#c9c7ca}
+#gh-assistant header .gh-back {background:none;border:0;padding:0;width:38px;min-width:38px;min-height:38px;color:#c9d2e3;border-radius:50%}
+#gh-assistant header .gh-back:is(:hover,:focus-visible){color:#fff;background:#ffffff0e}
 #gh-assistant .gh-roles,#gh-assistant .gh-pick-list {display:grid;gap:10px;margin-top:17px}
 #gh-assistant .gh-role,#gh-assistant .gh-pick {background:#212125;border-color:#39393e;padding:15px}
 #gh-assistant .gh-next {margin-left:auto;color:#a7a6aa}
@@ -243,14 +244,104 @@ body>.top .gh-mv-main,body>.top + #app button.gh-launch {
 #gh-assistant .gh-handoff-actions button:disabled {color:#d0d4e1;background:#ffffff0b;border-color:#ffffff19}
 #gh-assistant .gh-handoff-actions button:hover:enabled {color:#10150b;background:var(--accent)}
 #gh-assistant .gh-question-draft {margin:22px 0 0;border-top:1px solid #ffffff15}
-#gh-assistant .gh-question-draft summary {padding:14px 0;cursor:pointer;font-weight:500;color:#b6bdcb}
+#gh-assistant .gh-question-draft summary {
+  display:flex;align-items:center;gap:8px;padding:14px 0;cursor:pointer;font-weight:500;color:#b6bdcb;
+}
+#gh-assistant .gh-question-draft summary::-webkit-details-marker {display:none}
+#gh-assistant .gh-question-draft summary .gh-next {margin-left:auto}
+#gh-assistant .gh-question-draft[open] summary .gh-next {transform:rotate(90deg)}
+#gh-assistant .gh-take :is(.gh-link,.gh-listen) {display:inline-flex;align-items:center;gap:5px}
+#gh-assistant .gh-take .gh-pause {stroke-width:3}
+#gh-assistant :is(button,summary):focus-visible {outline:2px solid var(--accent,#d4ff59);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference) {
+  #gh-assistant .gh-question-draft .gh-next {transition:transform .16s ease}
+  #gh-assistant .gh-review button:enabled:active {transform:scale(.97)}
+}
 #gh-assistant .gh-question-draft summary:hover {color:white}
 #gh-assistant .gh-review:has(.gh-handoff) .gh-take {
   margin-top:9px;padding:10px 12px;gap:8px;border:1px solid #ffffff12;border-radius:12px;
 }
 #gh-assistant .gh-review:has(.gh-handoff) .gh-goals {background:#0d1018}
 #gh-assistant .gh-review:has(.gh-handoff) .gh-link {padding-inline:6px}
+#gh-assistant .gh-insights {
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;
+  font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;color:#b3bfd5;
+}
+#gh-assistant .gh-insights:empty {display:none}
+#gh-assistant .gh-edit-summary {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 90px;min-width:0;
+}
+#gh-assistant .gh-insights button {
+  min-height:35px;padding:5px 11px;border:1px solid #d4ff592b;background:#d4ff590b;
+  color:var(--accent,#d4ff59);font-size:13px;
+}
+#gh-assistant .gh-insights button:hover {background:#d4ff591c}
 @media(max-width:360px) {
   #gh-assistant .gh-handoff-actions button {gap:4px}
   #gh-assistant .gh-review:has(.gh-handoff) .gh-trim input {width:56px}
 }
+#gh-assistant .gh-measure:not(:empty) {
+  display:block;margin-top:12px;padding-left:12px;border-left:2px solid #d4ff5959;
+  white-space:pre-line;color:#c3ccdd;font-size:13px;line-height:1.75;font-variant-numeric:tabular-nums;
+}
+#gh-assistant .gh-insights [hidden],#gh-assistant .gh-measure:empty {display:none}
+#gh-assistant .gh-transcript-check{flex-basis:100%;color:#ffd6a3;overflow-wrap:anywhere}
+
+#gh-assistant {
+  .gh-body:has(.gh-pick-list) h3,.gh-body .gh-critic-title {font-size:22px;letter-spacing:.012em;font-weight:650;line-height:1.4;margin:0 0 18px}
+  .gh-pick-list {gap:0;margin-top:10px}
+  .gh-pick-list .gh-pick {border:0;border-radius:0;border-bottom:1px solid #ffffff0e;padding:14px 4px;background:none;font-size:16px;line-height:1.4;gap:14px}
+  .gh-pick-list .gh-pick:hover {background:#ffffff04;transform:none;color:var(--accent)}
+  .gh-sleeve {display:block;position:relative;flex:none;width:52px;height:52px;overflow:hidden;border-radius:10px;background:#272d3b url('/assets/brand/aec-sleeves.webp') center/302.8% 302.8%;box-shadow:inset 0 0 0 1px #ffffff16}
+  .gh-sleeve img {width:100%;height:100%;object-fit:cover}
+  .gh-sleeve b {position:absolute;right:3px;bottom:3px;padding:2px 5px;color:#fff;background:#0c101ada;font-size:12px;border-radius:6px}
+  .gh-pick .gh-next {transition:translate .16s}
+  .gh-pick:hover .gh-next {translate:3px;color:var(--accent)}
+  .gh-review .gh-insights button {min-height:38px;font-size:14px;border-radius:21px}
+  .gh-review .gh-goals button {min-height:40px;font-size:14px}
+  .gh-review:has(.gh-handoff) .gh-take {padding:14px 13px 9px;gap:8px;border-radius:16px;background:#ffffff04}
+  .gh-review .gh-trim {row-gap:9px}
+  .gh-review .gh-take .gh-sleeve {width:40px;height:40px;border-radius:50%}
+  .gh-review .gh-take .gh-sleeve::after {content:'';position:absolute;inset:39%;border-radius:50%;background:#141720;box-shadow:0 0 0 2px #ffffff7a}
+  .gh-review .gh-take .gh-listen {border-radius:28px;padding:0 13px;font-size:14px}
+  .gh-review .gh-length {font-size:14px;font-variant-numeric:tabular-nums}
+  .gh-scrub {flex:1 0 100%;height:46px;position:relative;isolation:isolate;--position:0%}
+  .gh-envelope {position:absolute;inset:4px 0;display:flex;align-items:center;gap:1.4px;pointer-events:none}
+  .gh-envelope i {height:100%;flex:1;border-radius:3px;background:#778399}
+  .gh-envelope:empty:before {content:'';width:100%;height:4px;background:#667088;border-radius:4px}
+  .gh-envelope:after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--accent,#d4ff59) var(--position),transparent var(--position));mix-blend-mode:color}
+  .gh-take .gh-scrub .gh-seek {appearance:none;display:block;position:absolute;inset:0;height:100%;background:none;box-shadow:none;border:0;cursor:pointer;width:100%;padding:0}
+  .gh-seek::-webkit-slider-runnable-track {height:100%;background:none}
+  .gh-seek::-webkit-slider-thumb {appearance:none;width:4px;height:100%;background:var(--accent,#d4ff59);border-radius:4px;box-shadow:0 0 5px #090c1666}
+  .gh-seek::-moz-range-thumb {width:4px;height:100%;border:none;background:var(--accent,#d4ff59)}
+  .gh-review .gh-handoff-note {min-height:46px;padding:0 13px;font-size:15px}
+  .gh-review .gh-handoff-actions button {font-size:14px;min-height:44px;border-radius:25px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #gh-assistant .gh-review .gh-take.is-listening .gh-sleeve {animation:gh-turntable 10s linear infinite}
+  @keyframes gh-turntable {to {rotate:1turn}}
+}
+@media(max-width:416px){
+  #gh-assistant .gh-review .gh-take .gh-sleeve {display:none}
+  #gh-assistant .gh-review .gh-handoff-note {font-size:16px}
+  #gh-assistant .gh-review .gh-take .gh-listen {padding:0 9px}
+}
+
+#gh-assistant .gh-body.gh-composer {
+ .gh-draft-head {display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:14px}
+ .gh-draft-head h3 {font-size:21px;font-weight:630;line-height:1.4;margin:0}
+ .gh-draft-head .gh-actions button {background:transparent;color:#c4d1eb;border:none;padding:0 6px;font-size:14px;min-height:38px}
+ .gh-draft-head .gh-actions button:before {content:'+';font-size:19px;color:var(--accent)}
+ .gh-draft-head .gh-actions button:hover {color:var(--accent)}
+ .gh-draft-actions {margin:14px 0 0;gap:12px}
+ .gh-draft-actions button {min-height:44px;font-size:15px;border-radius:26px;justify-content:center}
+ .gh-draft-actions .gh-apply {padding:0 19px}
+ .gh-draft-actions button:disabled {display:none}
+ > textarea {background:#0b0f18;border:1px solid #ffffff19;border-radius:17px;color:#edf1ff;line-height:1.8;padding:15px 17px;font-size:16px;resize:vertical}
+ > textarea:focus {border-color:#d4ff5977;outline:none;box-shadow:0 0 0 3px #d4ff5909}
+ .gh-question-draft {margin-top:24px}
+}
+#gh-assistant .gh-body .gh-prompts button {min-height:39px;font-size:14px;line-height:1.4;text-align:left}
+#gh-assistant .gh-body .gh-handoff:has(.gh-handoff-note:enabled):not(:has(.gh-handoff-versions)) .gh-handoff-scope {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#gh-assistant .gh-body .gh-question-draft summary {font-size:15px;min-height:46px}
+#gh-assistant .gh-body.gh-composer .gh-card[hidden] {display:none}

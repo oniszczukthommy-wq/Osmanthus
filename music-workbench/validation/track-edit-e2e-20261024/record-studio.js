@@ -170,9 +170,9 @@
     one('h2',header).textContent='灵感曲库';
     const actions=el('div','os-shelf-actions');
     header.append(actions);
-    const status=one('p',header);
+    const status=el('p','os-preview-status');
     status.setAttribute('role','status');
-    status.textContent='';
+    one('h2',header).after(status);
     let onlyFavorites=false, current=null, requested=null, initiator=null;
     const list=()=>all('.style-library-card:not([hidden]) audio',grid);
     const random=button('os-random','随机试听',()=>{
@@ -283,6 +283,7 @@
     mute.append(icon('sound'));
     level.append(mute,volume);
     volume.oninput=()=>{
+      volume.style.setProperty("--level",Number(volume.value)*100+"%");
       if(current)current.volume=Number(volume.value);
       const silent=Number(volume.value)===0;
       mute.setAttribute('aria-pressed',String(silent));
@@ -382,6 +383,17 @@
         e.preventDefault();play(current);
       }
     },true);
+    const dismissCredit=(e)=>{
+      for(const open of grid.querySelectorAll('.style-library-credit[open]')){
+        if(e.type==='keydown'){
+          if(e.key!=='Escape'||!open.contains(document.activeElement))continue;
+          e.preventDefault();e.stopPropagation();one('summary',open).focus({preventScroll:true});
+        }else if(open.contains(e.target))continue;
+        open.open=false;
+      }
+    };
+    document.addEventListener('pointerdown',dismissCredit,true);
+    grid.addEventListener('keydown',dismissCredit,true);
     function decorate() {
       end();
       for (const card of all('.style-library-card',grid)) {
@@ -415,9 +427,21 @@
           if(description)one('summary',credit).after(description);
           if(info)credit.append(info);
           const summary=one('summary',credit);
-          summary.title=summary.textContent;
+          summary.title=label+'样曲信息';
           summary.setAttribute('aria-label',summary.title);
           summary.replaceChildren(icon('info'));
+          const panel=el('div','creditSheet');
+          const heading=el('strong');
+          heading.textContent=label;
+          panel.append(heading,...Array.from(credit.children).filter(child=>child!==summary));
+          credit.append(panel);
+          credit.ontoggle=()=>{
+            if(!credit.open)return;
+            for(const other of grid.querySelectorAll('.style-library-credit[open]'))if(other!==credit)other.open=false;
+            panel.style.removeProperty('left');
+            const rect=panel.getBoundingClientRect();
+            if(rect.right>innerWidth-12)panel.style.left=(innerWidth-12-rect.right)+'px';
+          };
         }
         one('[data-style-use] span',card).textContent='选用';
         for (const event of ['loadedmetadata','timeupdate']) audio.addEventListener(event,()=>update(audio));

@@ -10,12 +10,12 @@ panel.innerHTML = `
       <button id="cl-undo" title="撤销上一次工程修改">撤销</button>
       <button id="cl-redo">重做</button>
       <button id="cl-export">导出 WAV</button>
-      <button id="cl-done" class="cl-primary">完成</button>
+      <button id="cl-done" class="cl-primary" autofocus>完成</button>
     </div>
   </div>
   <div class="cl-toolbar cl-tools">
     <button id="cl-play" class="cl-primary">播放</button>
-    <label>定位到 <input id="cl-at" type="number" step=".01" min="0"> 秒</label>
+    <label>定位到 <input id="cl-at" type="number" step=".001" min="0"> 秒</label>
     <button id="cl-split">切分</button><button id="cl-delete">移除片段</button>
     <label class="cl-zoom">缩放 <input id="cl-zoom" type="range" min="1" max="16" step="1" value="1"></label>
   </div>
@@ -28,22 +28,22 @@ panel.innerHTML = `
   <fieldset id="cl-inspector">
     <div class="cl-tools">
       <label>移至 <select id="cl-track"></select></label>
-      <label>起点 <input id="cl-start" type="number" step=".01" min="0"> 秒</label>
+      <label>起点 <input id="cl-start" type="number" step=".001" min="0"> 秒</label>
       <button id="cl-move">移动</button>
       <button id="cl-audition">试听接缝</button>
-      <label class="cl-fade">时长 <input id="cl-fade" type="number" step=".05" value="0.25" min=".001"> 秒</label>
+      <label class="cl-fade">时长 <input id="cl-fade" type="number" step=".001" value="0.25" min=".001"> 秒</label>
       <button id="cl-in">淡入</button><button id="cl-out">淡出</button>
       <button id="cl-blend" title="同轨两个片段的首尾部分重叠后可用">交叉淡化</button>
     </div>
     <div class="cl-curve-head"><b>片段音量</b><span id="cl-gain"></span><button id="cl-clear">重置曲线</button></div>
     <div class="cl-graph">
       <div class="cl-scale"><span>100%</span><span>50%</span><span>0%</span></div>
-      <div id="cl-points"><svg preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true">
+      <div id="cl-points" title="点按加点，拖动调音量，双击移除中间点"><svg preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true">
       <path id="cl-shape"></path></svg><div id="cl-handles"></div><div id="cl-marker"></div></div>
     </div>
-    <p>点击曲线区加点，拖动调音量，双击移除中间点。首尾点仅可上下移动。</p>
+
   </fieldset>
-  <p>点波形定位，拖动色块移动片段。重叠的声音会叠加，移入后沿用目标轨的音量和静音设置。修改自动保存到当前工程。</p>`;
+  <p>自动保存到当前工程</p>`;
 document.body.append(panel);
 const el = id => panel.querySelector('#cl-' + id);
 const limit = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -54,7 +54,16 @@ const lane = id => project.tracks.find(t => t.id === id);
 const clip = () => clips(lane(chosen))[idx];
 const sec = n => (n / sr).toFixed(3);
 const pct = value => 100 * value + '%';
-const text = (id, value) => {el(id).textContent = value;};
+const clipsIcons={done:'check',undo:'undo-2',redo:'redo-2',export:'download',split:'scissors',delete:'trash-2',move:'move-horizontal',audition:'headphones',in:'trending-up',out:'trending-down',blend:'shuffle',clear:'rotate-ccw'};
+for(const [id,name] of Object.entries(clipsIcons))el(id).insertAdjacentHTML('afterbegin',`<i data-lucide="${name}" aria-hidden="true"></i>`);
+el('track').title='移动后使用目标轨的音量和静音设置';
+window.lucide?.createIcons({attrs:{'stroke-width':1.8}});
+const text = (id, value) => {
+  if(id==='play'){
+    const playing=value==='暂停';
+    el(id).innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${playing?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3v18l15-9z'}"/></svg>${value}`;
+  }else el(id).textContent = value;
+};
 const info = (msg, error=false) => {text('info',msg);el('info').classList.toggle('cl-warn',error);};
 const num = id => {
   const n = el(id).valueAsNumber;
@@ -100,6 +109,7 @@ function drawTracks() {
       const label = (lane(c.source)?.label ?? c.source) + '  ' + (k+1);
       const bar = section('button','cl-clip',label);
       bar.title = label + ' · ' + sec(c.start) + ' – ' + sec(c.start+c.length) + ' 秒';
+      bar.setAttribute('aria-label',bar.title);
       bar.dataset.index = k;
       bar.style.left = pct(c.start/frames);
       bar.style.width = pct(c.length/frames);
@@ -115,6 +125,7 @@ function drawTracks() {
 }
 function zoom() {
   const z = +el('zoom').value;
+  el('zoom').setAttribute('aria-valuetext',z+' 倍');
   panel.querySelector('.cl-sheet').style.width = pct(z);
   const clock = n => Math.floor(n/60) + ':' + (n%60).toFixed(1).padStart(4,'0');
   const count = Math.max(3, Math.floor(el('ruler').clientWidth/85));
@@ -139,6 +150,11 @@ function graph(points, moving=false) {
   points.forEach(([f,v],i) => {
     const b = moving ? el('handles').children[i] : section('button','cl-point');
     b.dataset.point = i;
+    b.setAttribute('role','slider');
+    b.setAttribute('aria-orientation','vertical');
+    b.setAttribute('aria-valuemin','0');
+    b.setAttribute('aria-valuemax','100');
+    b.setAttribute('aria-valuenow',String(Math.round(v*100)));
     b.style.left = pct(f/n);
     b.style.top = pct(1-v);
     b.title = sec(clip().start+f)+' 秒 · '+Math.round(v*100)+'%';
@@ -248,7 +264,7 @@ async function commit(command, target=chosen, index=idx) {
     await engine().mutate('/api/edit',{command:{...command,track_id:chosen,index:idx}},message);
   if (data) {chosen=target;idx=index;}
   redraw();
-  info(data ? message+' · 可在 Studio 版本记录恢复' : document.getElementById('notice').textContent||'修改未完成，请稍后重试',!data);
+  info(data ? message : document.getElementById('notice').textContent||'修改未完成，请稍后重试',!data);
 }
 function move(target,frame) {
   const changed = target!==chosen;
@@ -410,11 +426,14 @@ panel.onkeydown=e=>{
     const i=Number(e.target.dataset.point);
     if (e.key==='Delete'||e.key==='Backspace') {
       e.preventDefault();
-      void run(()=>removePoint(i));
-    } else if (['ArrowDown','ArrowUp'].includes(e.key)) {
+      void run(async()=>{await removePoint(i);el('handles').children[i]?.focus();});
+    } else if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
       e.preventDefault();
       const pts=curve(clip());
-      pts[i][1]=limit(pts[i][1]+(e.key==='ArrowUp'?.05:-.05),0,1);
+      const delta=['ArrowUp','ArrowRight'].includes(e.key)?.05:-.05;
+      const gain=e.key==='Home'?0:e.key==='End'?1:limit(pts[i][1]+delta,0,1);
+      if(gain===pts[i][1])return;
+      pts[i][1]=Math.round(gain*100)/100;
       void run(async()=>{await setCurve(pts);el('handles').children[i]?.focus();});
     }
   }
@@ -438,7 +457,7 @@ open.addEventListener('click',()=>run(async()=>{
     chosen=state.selection.track_id;
     idx=Math.max(0,p.tracks.find(t=>t.id===chosen)?.clips?.findIndex(c=>c.start<=pos && pos<c.start+c.length)??0);
     redraw();
-    info('点击片段定位，再点击切分');
+    info('');
     tick();
   } catch(e) {
     panel.close();

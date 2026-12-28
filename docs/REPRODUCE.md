@@ -38,7 +38,7 @@ bash scripts/osmanthus.sh status
 | 需要使用 | 需要准备 |
 | --- | --- |
 | [导入与局部编辑](song-refine.md)、[哼唱与 MIDI](workshop.md)、[配乐和混音](soundtrack.md)、[字幕导入与导出](caption-delivery.md) | 基础安装，自备有授权的音频或视频 |
-| 歌词、灵感与歌曲生成 | 在根目录 `.env` 填写自有 `DEEPSEEK_API_KEY` 和 `YINCHAO_API_KEY` |
+| 歌词、灵感与歌曲生成 | 百炼使用 `BAILIAN_MUSIC_API_KEY` 和 `BAILIAN_MUSIC_WORKSPACE_ID`。音潮备用填写 `YINCHAO_API_KEY`。独立写词与灵感使用 `DEEPSEEK_API_KEY`。详见[音乐配置](song-refine.md) |
 | Mureka 局部重唱 | 按 [修歌说明](song-refine.md) 选择站点与对应密钥，确认接口权限和费用。默认提交上限为 0 |
 | MV 生成及云端辅助 | 按 [MV 说明](../mv-studio/README.md) 与 [配乐说明](soundtrack.md) 配置自己的服务。默认关闭生成，先检查[预算与调用限制](SAFETY_LIMITS.md) |
 | 分轨、语音识别、换声、音源 | [分轨依赖](../music-workbench/requirements-separation.txt)、[离线转写环境及模型校验](caption-delivery.md)，其他模型和素材按各自许可单独准备 |

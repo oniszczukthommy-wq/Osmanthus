@@ -49,3 +49,11 @@ textarea::placeholder{color:#80808a}textarea:disabled{opacity:.72}
 .local-score{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-block:1px solid #323238;padding:15px 0;margin:-10px 0 24px;font-size:14px;color:#aaaab3}
 .local-score a{font-weight:600;color:#d8d1ff}
 .local-score a:hover{text-decoration:underline}
+#music-provider{display:block;width:100%;margin:14px 0 6px;padding:10px 12px;border-radius:10px;border:1px solid #34353e;background:#1a1b21;color:inherit;font:inherit;color-scheme:dark}
+
+body[data-record-tool=classic] .local-score {margin-top:14px}
+#gain-value {min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+#local-score {display:inline-flex;align-items:center;gap:7px}
+#movie:not([hidden]), #download:not([hidden]) {align-items:center;gap:6px;min-height:34px}
+#music-provider {max-width:100%;text-overflow:ellipsis}
+#status:empty, .meta:empty {display:none}

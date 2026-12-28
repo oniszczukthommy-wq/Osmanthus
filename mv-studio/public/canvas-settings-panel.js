@@ -1,3 +1,4 @@
+import {icon} from './icons.js';
 export const DEFAULT_CANVAS_SETTINGS = Object.freeze({
   grid: true, snap: true, showConnections: true, minimap: false, autosave: true,
   focusSelection: false, focusNew: false, agentExpanded: false,
@@ -5,6 +6,10 @@ export const DEFAULT_CANVAS_SETTINGS = Object.freeze({
   inputFontSize: 'medium', groupColor: '#ffffff', shortcuts: Object.freeze({}),
 });
 
+const sectionIcons = {
+  preferences:'settings', editing:'edit', tools:'crop', navigation:'map', mouse:'mouse',
+  input:'text', groups:'layers', images:'image', videos:'video', audio:'music'
+};
 const sections = [
   ['preferences', '偏好设置'], ['editing', '编辑操作'], ['tools', '工具'],
   ['navigation', '视图与导航'], ['mouse', '鼠标'], ['input', '输入框'],
@@ -98,14 +103,35 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
   const keyRow = (label, keys = [], note = '', unavailable = false) => `<div class="csp-row ${unavailable ? 'is-unavailable' : ''}"><span><span class="csp-row-title">${esc(label)}</span>${note ? `<small>${esc(note)}</small>` : ''}</span><span class="csp-key-value">${unavailable ? '<button type="button" disabled data-csp-unavailable="true" class="csp-unavailable">未接入</button>' : keys.length ? keys.map(key => `<kbd>${esc(key)}</kbd>`).join('<span class="csp-or">/</span>') : '<span class="csp-unset">未设置</span>'}</span></div>`;
   const group = (id, title, content, note = '') => `<section id="${uid}-${id}" class="csp-section" data-csp-content="${id}" aria-labelledby="${uid}-${id}-heading"><h3 id="${uid}-${id}-heading">${esc(title)}</h3>${note ? `<p class="csp-section-note">${esc(note)}</p>` : ''}${content}</section>`;
   const canAction=action=>canvasSettingsActionAvailable(action,{onAction,availableActions,onGroupColor});
-  const actionRow=(action,label)=>{if(hiddenActions.includes(action))return '';const enabled=canAction(action),binding=draft.shortcuts?.[action];return`<div class="csp-row ${enabled?'':'is-unavailable'}"><span class="csp-row-title">${esc(label)}</span><span class="csp-key-value">${typeof onShortcutsChange==='function'&&enabled?`<button type="button" data-csp-shortcut="${esc(action)}" class="csp-unavailable" style="opacity:1" aria-label="设置 ${esc(label)} 快捷键">${esc(binding||'设置快捷键')}</button>${binding?`<button type="button" data-csp-clear-shortcut="${esc(action)}" aria-label="清除 ${esc(label)} 快捷键">×</button>`:''}`:binding?`<kbd>${esc(binding)}</kbd>`:''}<button type="button" data-csp-invoke="${esc(action)}" ${enabled?'':'disabled data-csp-unavailable="true"'} class="csp-unavailable" ${enabled?'style="opacity:1"':''}>${enabled?'打开':'未接入'}</button></span></div>`;};
+  const keyboardIcon = '<svg class="mv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15.3h6"/></svg>';
+  const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform||'');
+  const keyNames={Mod:mac?'⌘':'Ctrl',Shift:'⇧',Alt:mac?'⌥':'Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Equal:'=',Minus:'−',Space:'空格',Backspace:'⌫',Delete:'Del',BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Backslash:'\\',Quote:"'",Semicolon:';',Backquote:'\u0060'};
+  const shortcutName=value=>value.split('+').map(part=>keyNames[part]||part.replace(/^(?:Key|Digit)/,'')).join(' + ');
+  const actionLabels=new Map();
+  function actionRow(action, label){
+    if(hiddenActions.includes(action))return '';
+    const name=label.replace(/（默认 [^）]+）|（快捷键）/g,'');
+    actionLabels.set(action,name);
+    const enabled=canAction(action),binding=draft.shortcuts?.[action],def=label.match(/（默认 (.+)）/)?.[1];
+    const fallback=def?.replace('⌘ / Ctrl',keyNames.Mod).replace('Backspace / Delete','⌫ / Del');
+    const key=binding?shortcutName(binding):fallback;
+    const shortcutLabel=`设置${name}快捷键${key?'，'+(binding?'当前':'默认')+key:''}`;
+    const color=CANVAS_GROUP_COLORS.find(item=>'group-color-'+item.id===action);
+    const setKey=enabled&&typeof onShortcutsChange==='function';
+    const set=setKey?`<button type="button" class="csp-shortcut" data-csp-shortcut="${action}" aria-pressed="false" aria-label="${esc(shortcutLabel)}" title="${esc(shortcutLabel)}">${keyboardIcon}<span>${esc(key||'快捷键')}</span></button>`:key?`<kbd>${esc(key)}</kbd>`:'';
+    const clear=binding&&setKey?`<button type="button" class="csp-clear" data-csp-clear-shortcut="${action}" aria-label="清除${esc(name)}自定义快捷键" title="清除自定义快捷键">${icon('close')}</button>`:'';
+    const invoke=enabled
+      ? `<button type="button" class="csp-invoke" data-csp-invoke="${action}" aria-label="执行${esc(name)}" title="${esc(name)}">${icon('arrow-right')}</button>`
+      : `<button type="button" class="csp-unavailable" data-csp-invoke="${action}" data-csp-unavailable="true" disabled aria-label="${esc(name)}未接入">未接入</button>`;
+    return `<div class="csp-row csp-action-row${enabled?'':' is-unavailable'}"><span class="csp-row-title">${color?`<i class="csp-swatch" aria-hidden="true" style="background:${color.color}"></i>`:''}${esc(name)}</span><span class="csp-key-value">${set}${clear}${invoke}</span></div>`;
+  }
 
   function preferenceRows() {
     return [
       switchRow('focusSelection', '选中节点自动聚焦'),
       switchRow('focusNew', '新增空白节点聚焦'),
-      actionRow('add-image','新增空白图片节点（快捷键）'),
-      switchRow('agentExpanded', 'Agent 对话框默认展开'),
+      actionRow('add-image','新增空白图片节点'),
+      switchRow('agentExpanded', '默认展开画布助手'),
       switchRow('showDimensions', '显示尺寸信息'),
       switchRow('clickOpenInspector', '点击打开输入框'),
       switchRow('promptHighlight', '提示词高亮'),
@@ -118,11 +144,11 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
 
   function inputRows() {
     const options = [['small', '小'], ['medium', '中'], ['large', '大']];
-    return keyRow('引用资源', [], '从资产选择器引用；@ 快捷引用尚未接入')
+    return keyRow('引用素材', [], '@ 快捷引用尚未接入', true)
       + keyRow('换行', ['Enter', '⇧ + Enter', '⌥ + Enter'])
       + keyRow('发送', ['⌘ / Ctrl + Enter'])
       + `<label class="csp-row"><span class="csp-row-title">输入框字号</span><select aria-label="输入框字号" data-csp-font>${options.map(([value, label]) => `<option value="${value}" ${draft.inputFontSize === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
-      + `<div class="csp-input-preview" data-csp-preview="${draft.inputFontSize}"><div class="csp-preview-heading"><strong>提示词</strong><span>智能体</span><small>字号预览</small></div><p><span class="csp-preview-tag">[参数]</span><br>15 秒，16:9，保留完整画面。</p><p><span class="csp-preview-tag">[风格]</span><br>写实电影风格，35mm 胶片质感。黄昏的站台被暖色路灯照亮，人物站在画面中央，远处的城市逐渐安静。保留细腻的光影层次和自然的环境细节。</p></div>`;
+      + `<div class="csp-input-preview" data-csp-preview="${draft.inputFontSize}"><p>黄昏的站台亮起暖灯，镜头缓缓推向画面中央的人物。</p></div>`;
   }
 
   function render() {
@@ -139,29 +165,28 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
     const navigation = actionRow('projects','搜索画布列表')
       + actionRow('zoom-in','放大（默认 + / =）') + actionRow('zoom-out','缩小（默认 −）')
       + actionRow('minimap','打开小地图') + actionRow('fit','适应画布（默认 0）')
-      + actionRow('zoom-100','100%') + actionRow('zoom-200','200%') + keyRow('添加比例', [], '自定义缩放快捷键尚未接入', true);
+      + actionRow('zoom-100','100%') + actionRow('zoom-200','200%') + keyRow('添加比例', [], '暂不支持自定义缩放比例', true);
     const mouse = keyRow('平移画布', ['滚轮', 'Space + 拖拽'])
       + keyRow('缩放画布', ['⌘ / Ctrl + 滚轮']);
     const grouping = actionRow('group','打组（默认 ⌘ / Ctrl + G）') + actionRow('ungroup','解组（默认 ⌘ / Ctrl + ⇧ + G）')
       + actionRow('group-expand','展开分组') + actionRow('group-collapse','收起分组')
-      + `<label class="csp-row"><span class="csp-row-title">默认分组颜色（保存后生效）</span><input type="color" data-csp-group-color value="${esc(draft.groupColor||'#ffffff')}"></label>`
+      + `<label class="csp-row"><span class="csp-row-title">默认分组颜色</span><input type="color" data-csp-group-color value="${esc(draft.groupColor||'#ffffff')}"></label>`
       + actionRow('group-color-picker','打开颜色选择器') + actionRow('group-color-next','切换到下一种颜色')
       + CANVAS_GROUP_COLORS.map(item=>actionRow('group-color-'+item.id,'设为'+item.name)).join('');
     const images = [['image-edit','局部编辑'],['image-reverse-prompt','反推提示词'],['image-character-views','角色三视图'],['image-face-views','脸部三视图'],['image-prop-views','道具三视图'],['image-scene-grid','场景宫格图'],['image-lighting','打光'],['image-upscale-2x','高清 2x'],['image-upscale-4x','高清 4x'],['crop-image','裁剪'],['transform-image','旋转与镜像'],['annotation','画笔标记'],['image-keep-object','保留物品'],['image-keep-person','保留人物'],['image-outpaint','AI图像扩展'],['image-remove-object','移除物体'],['camera','多视角'],['image-depth','深度提取'],['draw','绘制']].map(([id,label])=>actionRow(id,label)).join('');
     const videos = [['video-remix','爆款复刻'],['video-upscale','视频高清'],['video-reshoot','片段重拍'],['video-crop','片段裁剪'],['video-remove-subtitles','字幕擦除'],['video-reverse-prompt','反推提示词'],['video-depth','深度提取'],['video-extract-audio','分离音频']].map(([id,label])=>actionRow(id,label)).join('');
-    dialog.innerHTML = `<header class="csp-header"><h2 id="${uid}-title">画布设置</h2><button type="button" class="csp-close" data-csp-action="cancel" aria-label="关闭画布设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="csp-layout"><nav class="csp-nav" aria-label="画布设置分类">${sections.map(([id, label]) => `<button type="button" data-csp-section="${id}" aria-controls="${uid}-${id}" ${active === id ? 'aria-current="location"' : ''}>${label}</button>`).join('')}</nav><main class="csp-scroll" tabindex="0" aria-label="画布设置内容">${group('preferences', '偏好设置', preferenceRows())}${group('editing', '编辑操作', editing, '快捷键在画布中生效，仅供查看。')}${group('tools', '工具', tools)}${group('navigation', '视图与导航', navigation)}${group('mouse', '鼠标', mouse)}${group('input', '输入框', inputRows())}${group('groups', '分组', grouping)}${group('images', '图片', images, '图像编辑与 AI 能力尚未接入。')}${group('videos', '视频', videos, '视频编辑与 AI 能力尚未接入。')}${group('audio', '音频', keyRow('MV 制作', [], '从音频素材菜单选择 MV 配乐'))}</main></div><footer class="csp-footer"><button type="button" class="csp-reset" data-csp-action="reset">全部重置</button><span class="csp-status" role="status" data-csp-status>保存后应用到当前画布</span><div class="csp-footer-actions"><button type="button" class="csp-cancel" data-csp-action="cancel">取消</button><button type="button" class="csp-save" data-csp-action="save">保存</button></div></footer>`;
-    dialog.innerHTML=dialog.innerHTML.replace('快捷键在画布中生效，仅供查看。','支持的操作可设置自定义快捷键；清除自定义绑定会保留默认快捷键。').replace('图像编辑与 AI 能力尚未接入。','仅启用已连接的操作；点击打开对应工具。').replace('视频编辑与 AI 能力尚未接入。','仅启用已连接的操作；真实处理由对应工具完成。');
+    dialog.innerHTML = `<header class="csp-header"><h2 id="${uid}-title">画布设置</h2><button type="button" class="csp-close" data-csp-action="cancel" aria-label="关闭画布设置">${icon('close')}</button></header><div class="csp-layout"><nav class="csp-nav" aria-label="画布设置分类">${sections.map(([id, label]) => `<button type="button" data-csp-section="${id}" aria-controls="${uid}-${id}" ${active === id ? 'aria-current="location"' : ''}>${icon(sectionIcons[id])}${label}</button>`).join('')}</nav><main class="csp-scroll" tabindex="0" aria-label="画布设置内容">${group('preferences', '偏好设置', preferenceRows())}${group('editing', '编辑操作', editing)}${group('tools', '工具', tools)}${group('navigation', '视图与导航', navigation)}${group('mouse', '鼠标', mouse)}${group('input', '输入框', inputRows())}${group('groups', '分组', grouping)}${group('images', '图片', images)}${group('videos', '视频', videos)}${group('audio', '音频', keyRow('MV 制作', [], '从音频素材菜单选择 MV 配乐'))}</main></div><footer class="csp-footer"><button type="button" class="csp-reset" data-csp-action="reset">${icon('undo')}恢复默认</button><span class="csp-status" role="status" data-csp-status></span><div class="csp-footer-actions"><button type="button" class="csp-cancel" data-csp-action="cancel">取消</button><button type="button" class="csp-save" data-csp-action="save">${icon('check')}保存</button></div></footer>`;
     dialog.querySelector('.csp-scroll').addEventListener('scroll', updateActiveSection, {passive: true});
     setBusy(busy);
   }
 
-  function setBusy(value) {
+  function setBusy(value, invoking=false) {
     busy = value; dialog.setAttribute('aria-busy', String(busy));
     for (const control of dialog.querySelectorAll('button,input,select')) {
       control.disabled = (busy&&control.dataset.cspAction!=='cancel') || control.dataset.cspUnavailable === 'true';
     }
     const save = dialog.querySelector('[data-csp-action="save"]');
-    if (save) save.textContent = busy ? '保存中…' : '保存';
+    if (save) save.innerHTML = busy&&!invoking ? '保存中…' : icon('check')+'保存';
   }
 
   function setActive(id) {
@@ -203,7 +228,7 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
     if (busy || !draft) return;
     if (read()?.id !== projectId) { status('工程已切换，请关闭后重新打开设置'); return; }
     const next = copy(normalizeCanvasSettings(draft)),token=session,origin=projectId,previous=copy(original),live=()=>!disposed&&session===token&&read()?.id===origin&&dialog.open;
-    setBusy(true); status('正在保存设置…');
+    setBusy(true); status('');
     try {
       if (await configure({canvasSettings: next}, false) === false) throw new Error('当前设置未能保存，请稍后重试');
       if(!live())return;
@@ -222,10 +247,26 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
     if(!live())return;setBusy(false);close();if(applied)notify('画布设置已更新');
   }
 
-  function renderPreservingScroll(){const top=dialog.querySelector('.csp-scroll')?.scrollTop||0;render();dialog.querySelector('.csp-scroll').scrollTop=top;}
+  function stopCapture(){
+    if(!capturing)return;
+    const {button,text}=capturing;
+    capturing=null;
+    button.setAttribute?.('aria-pressed','false');
+    const label=button.querySelector?.('span');
+    if(label)label.textContent=text;
+    status('');
+  }
+  function renderPreservingScroll(button,action){
+    const scroller=dialog.querySelector('.csp-scroll'),top=scroller.scrollTop||0;
+    const section=button.closest('[data-csp-content]')?.dataset.cspContent||active;
+    stopCapture();
+    render();
+    dialog.querySelector('.csp-scroll').scrollTop=top;
+    dialog.querySelector(`[data-csp-content="${section}"] [data-csp-shortcut="${action}"]`)?.focus({preventScroll:true});
+  }
   async function invoke(action){
     if(!canAction(action)||busy||!draft)return;if(read()?.id!==projectId){status('工程已切换，请重新打开设置');return;}
-    const token=session,origin=projectId,resolved=resolveCanvasSettingsAction(action);if(resolved.action==='group-color'&&!resolved.payload.color)resolved.payload.color=draft.groupColor;setBusy(true);status('正在打开操作…');
+    const token=session,origin=projectId,resolved=resolveCanvasSettingsAction(action);if(resolved.action==='group-color'&&!resolved.payload.color)resolved.payload.color=draft.groupColor;setBusy(true,true);status('正在执行…');
     try{const result=resolved.action==='group-color'&&typeof onGroupColor==='function'?await onGroupColor(resolved.payload.color,{project_id:origin}):await onAction(resolved.action,copy(resolved.payload));if(token!==session||disposed||read()?.id!==origin)return;if(result===false)throw Error('该操作未能完成');setBusy(false);close();}catch(error){if(token===session&&!disposed&&read()?.id===origin){setBusy(false);status(error.message||'操作未完成');notify(error.message||'操作未完成');}}
   }
 
@@ -238,7 +279,7 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
       dialog.querySelector('[data-csp-preview]').dataset.cspPreview = target.value;
     }
     if(target.matches('[data-csp-group-color]')&&/^#[a-f0-9]{6}$/i.test(target.value))draft.groupColor=target.value.toLowerCase();
-    status('更改尚未保存');
+    status('尚未保存');
   });
   dialog.addEventListener('click', event => {
     if (event.target === dialog) {
@@ -247,12 +288,31 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
       return;
     }
     const button = event.target.closest('button');
+    if(capturing){
+      const same=button===capturing.button;
+      stopCapture();
+      if(same)return;
+    }
     if (!button || button.disabled) return;
     if(button.dataset.cspAction==='cancel'){close();return;}
     if(busy||!draft)return;
     if(button.dataset.cspInvoke){void invoke(button.dataset.cspInvoke);return;}
-    if(button.dataset.cspShortcut&&typeof onShortcutsChange==='function'&&canAction(button.dataset.cspShortcut)){capturing=button.dataset.cspShortcut;status('按下新的快捷键，Esc 取消；保留原有默认快捷键');button.focus();return;}
-    if(button.dataset.cspClearShortcut&&typeof onShortcutsChange==='function'){draft.shortcuts={...draft.shortcuts,[button.dataset.cspClearShortcut]:null};capturing=null;renderPreservingScroll();status('自定义绑定已清除，保存后生效');return;}
+    const {cspShortcut:shortcut,cspClearShortcut:clear}=button.dataset;
+    if(shortcut&&typeof onShortcutsChange==='function'&&canAction(shortcut)){
+      const label=button.querySelector?.('span');
+      capturing={button,action:shortcut,text:label?.textContent};
+      button.setAttribute?.('aria-pressed','true');
+      if(label)label.textContent='请按键';
+      status('按下快捷键，Esc 取消');
+      button.focus();
+      return;
+    }
+    if(clear&&typeof onShortcutsChange==='function'&&canAction(clear)){
+      draft.shortcuts={...draft.shortcuts,[clear]:null};
+      renderPreservingScroll(button,clear);
+      status('已清除自定义快捷键，尚未保存');
+      return;
+    }
     if (button.dataset.cspSection) scrollToSection(button.dataset.cspSection);
     if (button.dataset.cspAction === 'cancel') close();
     if (button.dataset.cspAction === 'save') void save();
@@ -260,14 +320,31 @@ export function mountCanvasSettings({read, configure, onApply, toast, onAction, 
       const scrollTop = dialog.querySelector('.csp-scroll').scrollTop;
       draft = normalizeCanvasSettings({...savedExtras});capturing=null;render();
       dialog.querySelector('.csp-scroll').scrollTop = scrollTop;
-      status('已恢复默认值，点击保存后应用');
+      status('已恢复默认，尚未保存');
+      dialog.querySelector('[data-csp-action=reset]')?.focus();
     }
   });
   dialog.addEventListener('keydown',event=>{
-    if(!capturing||busy||!draft)return;event.preventDefault();event.stopPropagation?.();
-    if(event.key==='Escape'){capturing=null;status('已取消快捷键录入');return;}
-    if(event.isComposing||event.keyCode===229||!supportedCode.test(event.code||'')||event.metaKey&&event.ctrlKey)return;
-    try{if(read()?.id!==projectId)throw Error('工程已切换，请重新打开设置');const binding=normalizeCanvasShortcut([...(event.metaKey||event.ctrlKey?['Mod']:[]),...(event.altKey?['Alt']:[]),...(event.shiftKey?['Shift']:[]),event.code].join('+'));draft.shortcuts=normalizeCanvasShortcuts({...draft.shortcuts,[capturing]:binding});capturing=null;renderPreservingScroll();status('自定义快捷键已录入，保存后生效');}catch(error){status(error.message);notify(error.message);}
+    if(!capturing||busy||!draft)return;
+    if(event.key==='Tab'){stopCapture();return;}
+    event.preventDefault();event.stopPropagation?.();
+    if(event.key==='Escape'){stopCapture();return;}
+    if(event.isComposing||event.keyCode===229||event.repeat||event.metaKey&&event.ctrlKey)return;
+    if(!supportedCode.test(event.code||'')){
+      if(!['Control','Meta','Alt','Shift'].includes(event.key))status('不支持此按键，请重试');
+      return;
+    }
+    const {button,action}=capturing;
+    try{
+      if(read()?.id!==projectId)throw Error('工程已切换，请重新打开设置');
+      const binding=normalizeCanvasShortcut([...(event.metaKey||event.ctrlKey?['Mod']:[]),...(event.altKey?['Alt']:[]),...(event.shiftKey?['Shift']:[]),event.code].join('+'));
+      draft.shortcuts=normalizeCanvasShortcuts({...draft.shortcuts,[action]:binding});
+      renderPreservingScroll(button,action);
+      status('快捷键已录入，尚未保存');
+    }catch(error){
+      const message=error.message.replace(/ ([\w-]+)$/,(_,name)=>'「'+(actionLabels.get(name)||'其他操作')+'」');
+      status(message);notify(message);
+    }
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('close', () => {if(dialog.open)return;draft=undefined;capturing=null;if(returnFocus?.isConnected)returnFocus.focus();});

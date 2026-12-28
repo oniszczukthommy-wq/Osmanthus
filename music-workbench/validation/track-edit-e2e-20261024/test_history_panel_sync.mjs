@@ -8,7 +8,7 @@ const source=await readFile(new URL('./studio.js',import.meta.url),'utf8');
 const between=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const renderers=between('const esc=','const clock=')+
  between('function renderHistory(','const wrap=')+
- between('function dialog(name)','$(\'studio-dialog-close\')');
+ between('let menuReturn=null;','$(\'studio-dialog-close\')');
 
 function node(){let html='',writes=0;return{
  get innerHTML(){return html;},set innerHTML(value){html=value;writes++;},
@@ -18,11 +18,11 @@ function project(id='qa-song',count=13){return{id,revision:15,fingerprint:'uncha
  history:Array.from({length:count},(_,i)=>({id:'edit-'+i,label:'修改 '+(i+1),applied:true}))};}
 function fixture(p=project(),{sidebar=true}={}){
  const nodes={'studio-history-restore':node(),'studio-target':node(),'studio-sections':node(),
-  'studio-dialog-title':node(),'studio-dialog-status':node(),'studio-dialog':{open:false,showModal(){this.open=true;}}};
+  'studio-dialog-title':node(),'studio-dialog-status':node(),'studio-menu-back':node(),'studio-dialog':{open:false,dataset:{},showModal(){this.open=true;}}};
  if(sidebar)nodes['studio-sidebar-history']=node();
  const sections=['history','score'].map(name=>({dataset:{studioContent:name},hidden:true}));
  const state={project:p,drawCalls:0,drawError:null},overlay=node();
- const context={lastHistory:'',lastProject:'',lastSelection:'',lastSections:'',lastLibrary:'',
+ const context={icons:()=>{},lastHistory:'',lastProject:'',lastSelection:'',lastSections:'',lastLibrary:'',
   engine:{getProject:()=>state.project,drawWave(){state.drawCalls++;if(state.drawError)throw state.drawError;}},
   window:{trackEditorState:{selection:{track_id:null,start_seconds:0,end_seconds:15}},trackEditorBuffers:{original:null}},
   $:id=>nodes[id],q:()=>overlay,all:()=>sections,validSections:()=>null,clock:String};
@@ -112,4 +112,22 @@ test('history can render before selection/audio is ready and stable polls do not
  assert.equal(buttons(f).length,14);const before=f.nodes['studio-history-restore'].writes;
  f.run('renderEditor()');assert.equal(f.nodes['studio-history-restore'].writes,before);
  f.state.project=null;f.run("dialog('history')");assert.equal(f.nodes['studio-dialog'].open,true);
+});
+
+test('nested song panels return to the requesting action, unrelated entries do not',()=>{
+ const f=fixture(), seen=[];
+ f.nodes['studio-song-menu']={querySelector:selector=>({isConnected:true,focus:()=>seen.push(selector)})};
+ f.nodes['studio-menu-back'].focus=()=>{};
+ for(const [child,key] of [['mv-path','mv-song'],['share','share-project'],['score','song-score'],['export','song-download']]){
+  f.run("dialog('song-menu')");
+  f.run("dialog('"+child+"')");
+  assert.equal(f.nodes['studio-menu-back'].hidden,false);
+  f.run("returnToMenu()");
+  assert.equal(f.nodes['studio-menu-back'].hidden,true);
+  assert.equal(f.nodes['studio-dialog'].dataset.panel,'song-menu');
+  assert.equal(seen.at(-1),'[data-'+key+']');
+ }
+ f.nodes['studio-dialog'].open=false;
+ f.run("dialog('share')");
+ assert.equal(f.nodes['studio-menu-back'].hidden,true);
 });

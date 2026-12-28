@@ -89,3 +89,16 @@
 @media (max-width: 600px) {
   #singers { padding: 16px }
 }
+
+#singers .sg-meta {display:flex;gap:4px 14px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#singers .sg-head {flex-wrap:wrap}
+#singers :is(button,summary) {min-height:40px;border-radius:10px;font-size:14px}
+#singers summary {display:inline-flex;align-items:center;gap:8px;list-style:none}
+#singers summary::-webkit-details-marker {display:none}
+#singers summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-3px 4px 0 2px}
+#singers details[open]>summary::after {transform:rotate(225deg);margin-top:4px}
+#singers summary:hover {color:var(--text)}
+#singers .sg-primary:hover:not(:disabled) {background:color-mix(in srgb,var(--sg-gold) 84%,white)}
+#singers .sg-exports button {justify-content:flex-start}
+#singers .sg-consent {gap:10px;font-size:14px;line-height:1.5}
+#singers .sg-consent input {width:18px;height:18px;flex:none}

@@ -203,7 +203,7 @@ main {
   height: 18px;
   background: #424245
 }
-.bar span {
+.bar > span {
   color: #c3c3cb
 }
 .back {
@@ -244,33 +244,25 @@ main {
   padding: 18px 22px 16px
 }
 #parts {
-  height: 25px;
-  position: relative;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #232327
+  display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;
+  padding:2px 0 7px;scrollbar-width:thin;scrollbar-color:#43506b transparent;
+  scroll-snap-type:x proximity;
 }
 #parts button {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  padding: 0 5px;
-  overflow: hidden;
-  justify-content: flex-start;
-  color: #c3c1c6;
-  background: #303036;
-  border-radius: 0;
-  border: 0;
-  border-right: 2px solid var(--panel);
-  font-size: 11px
+  flex:none;scroll-snap-align:start;min-width:60px;min-height:39px;padding:0 14px;
+  border:1px solid #ffffff12;background:#ffffff07;color:#d6deee;
+  border-radius:11px;font-size:14px;line-height:1.4;font-weight:550;
 }
-#parts button.chorus {
-  background: #4d3c29;
-  color: #ffd89e
-}
-#parts button:hover {
-  filter: brightness(1.35)
-}
+#parts button.chorus {background:#799bfa17;color:#bfd2ff}
+#parts button:hover {background:#ffffff10;color:white}
+#parts button[aria-pressed=true] {color:var(--gold);background:var(--shade);border-color:#d4ff5961}
+#parts button:focus-visible {outline-offset:-3px}
+#partRail {height:5px;position:relative;overflow:hidden;border-radius:4px;background:#ffffff05;margin-top:5px}
+#partRail:empty {display:none}
+#partRail i {position:absolute;inset-block:0;background:#465777;border-radius:3px}
+#partRail .chorus {background:#7498ef}
+#partRail .selected {background:var(--gold)}
+.read-time {display:flex;gap:6px;align-items:baseline;white-space:nowrap;font-variant-numeric:tabular-nums}
 #waveWrap {
   position: relative;
   margin-top: 9px
@@ -319,7 +311,7 @@ main {
   padding: 0
 }
 .round svg {
-  stroke-width: 1;
+  stroke-width: 1.8;
   fill: currentColor
 }
 #clock {
@@ -355,7 +347,7 @@ main {
 }
 .lyric {
   display: grid;
-  grid-template-columns: 32px 65px 65px 81px minmax(70px, 1fr) 25px;
+  grid-template-columns: 38px 72px 72px 82px minmax(0, 1fr) 38px;
   align-items: center;
   gap: 5px;
   padding: 6px 4px;
@@ -365,6 +357,7 @@ main {
 .lyric select,
 .lyric button {
   width: 100%;
+  min-height:38px;
   padding: 6px 3px;
   background: transparent;
   border-color: transparent;
@@ -703,13 +696,6 @@ dialog video {
     gap: 12px;
     grid-template-columns: minmax(460px, 1.3fr) minmax(330px, 1fr)
   }
-  .lyric {
-    grid-template-columns: 26px 53px 53px 73px minmax(60px, 1fr) 23px;
-    gap: 3px
-  }
-  .lyric input[type=number] {
-    width: 100%
-  }
 }
 @media(max-width:870px) {
   .columns {
@@ -780,9 +766,6 @@ dialog video {
   .range input[type=number] {
     width: 76px
   }
-  #total {
-    display: none
-  }
   .transport {
     justify-content: space-between
   }
@@ -796,24 +779,8 @@ dialog video {
     padding: 7px 9px;
     font-size: 12px
   }
-  .lyric {
-    grid-template-columns: 23px 46px 46px 61px minmax(45px, 1fr) 20px;
-    padding-inline: 0;
-    gap: 1px
-  }
-  .lyric select {
-    font-size: 11px;
-    padding: 4px 0
-  }
-  .lyric input[type=number] {
-    font-size: 11px;
-    padding: 6px 0
-  }
   .note {
     flex-wrap: wrap
-  }
-  .note span:first-child {
-    width: 100%
   }
   .note .space {
     display: none
@@ -844,19 +811,79 @@ dialog video {
   .row h2 {
     font-size: 15px
   }
-  #parts button {
-    font-size: 10px
-  }
   .back {
     font-size: 15px
   }
 }
 
 
-#parts:empty::before {
-  content: "拖动波形选择片段，单击定位";
-  padding-left: 10px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 25px
+#parts:empty {display:none}
+body dialog [data-close] {width:36px;min-height:36px;padding:0;border-radius:50%}
+body dialog [data-close]:hover {background:#ffffff12;color:var(--text)}
+.lyric [data-remove]:enabled:hover {color:#ffa9a9;background:#ff747419}
+#shiftError:empty {display:none}
+
+.sheet {container-type:inline-size}
+.sheet .row.note {margin:7px 0 10px;gap:8px}
+.sheet #add,.sheet #importLyrics {min-height:38px;font-size:14px}
+#lines {scroll-padding-block:8px}
+#lines .lyric :is(input,button,select) {min-width:0;width:100%;min-height:38px;border-radius:9px}
+#lines .lyric :is(input[type=number],button,select) {font-size:13px;color:#c3ccdf;font-variant-numeric:tabular-nums}
+#lines .lyric [data-field=text] {font-size:14px;padding-inline:7px}
+#lines .lyric button[data-line] {font-weight:610;background:#ffffff08}
+#lines .lyric.sel button[data-line] {background:#d4ff5910;color:var(--gold)}
+#lines .lyric button[data-line]:hover {background:#ffffff15}
+#lines .lyric [data-remove] {padding:0;color:#a3afc5}
+#lines .lyric [data-remove]:enabled:is(:hover,:focus-visible) {color:#ffb4ad;background:#ff8a7318}
+#lines .lyric [data-remove] svg {width:17px;height:17px}
+#lines .lyric :focus-visible {outline-offset:-2px}
+#lines .lyric.now [data-field=text] {color:var(--gold)}
+#lineHeader {font-size:12px;font-weight:550;color:#b2bed4;padding-block:9px;border-radius:10px 10px 0 0}
+@container (max-width:520px) {
+  .sheet .lyric {grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) minmax(76px,1.1fr) 38px;padding-inline:0;gap:3px}
+  .sheet #lineHeader span:nth-child(5) {display:none}
+  .sheet #lineHeader span:nth-child(4) {text-align:center;padding:0}
+  .sheet #lines {max-height:clamp(295px,45dvh,450px)}
+  .sheet #lines .lyric {padding-block:6px}
+  .sheet #lines .lyric [data-field=text] {
+    grid-column:1/-1;grid-row:2;padding-inline:10px;min-height:41px;
+    font-size:15px;font-weight:510;background:#080b123b
+  }
+  .sheet #lines .lyric [data-field=text]:focus {background:#0f131d}
+  .sheet #lines .lyric [data-remove] {grid-column:5;grid-row:1}
+  .sheet #lines .lyric :is(select,input[type=number]) {padding-inline:2px;text-align:center}
+  .sheet #lines .lyric select {text-align-last:center}
+  .sheet #lines .lyric input[type=number] {font-size:13px}
 }
+@container (max-width:300px) {
+  .sheet .lyric {grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) 68px 36px;gap:1px}
+  .sheet #lineHeader :is(span:nth-child(2),span:nth-child(3)) {font-size:11px;white-space:nowrap}
+  .sheet #lines .lyric :is(input[type=number],select) {font-size:12px}
+}
+@media (max-width:620px) {
+  #deck .transport {display:grid;grid-template-columns:auto 1fr auto auto;gap:9px 6px}
+  #deck .read-time {gap:4px;justify-content:center}
+  #deck #total {font-size:12px}
+  #deck .transport .range {grid-column:1/-1;grid-row:2}
+  #deck .transport .range input {min-height:38px}
+  #deck .transport button:not(.round) {padding-inline:8px;min-height:38px;font-size:13px}
+  #deck .transport .range label {display:inline-flex;align-items:center;gap:4px}
+  #parts button {min-height:40px;font-size:14px;padding-inline:12px}
+}
+@media(max-width:365px) {
+  #deck .read-time {flex-direction:column;gap:0;align-items:center}
+  #deck .transport button:not(.round) {font-size:12px;padding-inline:6px}
+}
+
+#suggestions button[aria-pressed=true] {background:#d4ff5912;color:var(--rt-spot);border-color:#d4ff5954}
+#suggestions button[aria-pressed=true] small {color:#d2dfb1}
+#restoreLine {color:var(--rt-spot)}
+#preview {width:min(92vw,760px);border-radius:20px}
+#previewTitle {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#preview :is(video, img):not([hidden]) {display:block;width:100%;max-height:70dvh;object-fit:contain;background:#07090e;border-radius:12px;margin-top:16px}
+#preview [hidden] {display:none}
+.asset label {min-height:40px;cursor:pointer}
+.asset input {height:18px;flex-basis:18px;width:18px}
+.asset button[aria-pressed=true] {background:#d4ff5912;color:var(--rt-spot)}
+.asset button[data-preview] {background:#ffffff0b;border-radius:20px;min-width:56px}
+.asset button[data-preview]:hover {background:#d4ff5921}

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="./osmanthus-theme.css"><link rel="stylesheet" href="./mv-director.css">
 <link rel="stylesheet" href="./guihua-assistant.css"><script defer src="./guihua-assistant.js"></script>
 <link rel="stylesheet" href="./record-mv.css"><script src="./record-mv.js"></script>
+  <link rel="stylesheet" href="./mv-crew-room.css">
 </head>
 <body class="osmanthus-director" id="mv-workbench">
   <aside class="studio-sidebar" id="mv-sidebar" aria-label="工作台导航">
@@ -31,8 +32,8 @@
     <audio id="music" preload="metadata" hidden></audio>
   </footer>
   <div id="notice" role="status" hidden></div>
-  <dialog id="confirm"><form method="dialog"><h2 id="confirm-title"></h2><div id="confirm-body"></div><footer><button value="cancel">返回修改</button><button value="ok" class="primary">确认继续</button></footer></form></dialog>
-  <dialog id="edit"><form id="edit-form"><h2 id="edit-title">修改方案</h2><p id="edit-impact"></p><label>描述你想怎么改<textarea id="edit-instruction" rows="4" maxlength="2000" placeholder="例如：保留角色，改成傍晚海边，镜头缓慢拉远" required></textarea></label><footer><button type="button" id="edit-cancel">取消</button><button class="primary" type="submit">应用修改</button></footer></form></dialog>
-  <dialog id="share-dialog"><h2>分享 MV</h2><p>把这支 MV 发给朋友。对方需要能访问当前网站；本机地址仅在本机有效。</p><label>成片链接<input id="share-url" readonly></label><footer><button id="share-close">关闭</button><button id="share-system">系统分享</button><button id="share-copy" class="primary">复制链接</button></footer></dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title"><form method="dialog"><h2 id="confirm-title"></h2><div id="confirm-body"></div><footer><button value="cancel">返回修改</button><button value="ok" class="primary"><span data-icon="check"></span><span id="confirm-action">确认继续</span></button></footer></form></dialog>
+  <dialog id="edit" aria-labelledby="edit-title"><form id="edit-form"><h2 id="edit-title">修改方案</h2><p id="edit-impact"></p><label>描述你想怎么改<textarea id="edit-instruction" rows="4" maxlength="2000" placeholder="例如：保留角色，改成傍晚海边，镜头缓慢拉远" required></textarea></label><footer><button type="button" id="edit-cancel">取消</button><button class="primary" type="submit"><span data-icon="check"></span>应用修改</button></footer></form></dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">分享 MV</h2><p>仅本机可打开本地链接。</p><label>成片链接<input id="share-url" readonly></label><footer><button id="share-close">关闭</button><button id="share-system"><span data-icon="share"></span>系统分享</button><button id="share-copy" class="primary"><span data-icon="copy"></span>复制链接</button></footer></dialog>
   <script type="module" src="./mv-director.js"></script>
 </body></html>

@@ -283,3 +283,44 @@ html,body{margin:0;min-height:100%;background:#000}#os-mix-28{--studio-sidebar-w
 #os-mix-28 .studio-track-level { display:flex; align-items:center; gap:10px; color:#d5d5de; font-size:12px; }
 #os-mix-28 .studio-track-level input { width:clamp(90px,10vw,150px); cursor:pointer; accent-color:#e9d5b0; }
 #os-mix-28 .studio-track-level output { min-width:36px; font-variant-numeric:tabular-nums; }
+
+#os-mix-28 .studio-queue-drawer .studio-queue-row [data-song-play][aria-pressed=true]::after {
+ content:'';position:absolute;inset:0;background:var(--rv-accent,#d4ff59);
+ clip-path:polygon(34% 32%,45% 32%,45% 68%,34% 68%,34% 32%,55% 32%,66% 32%,66% 68%,55% 68%,55% 32%);
+}
+#os-mix-28 .studio-queue-drawer .studio-queue-row [data-song-play][aria-pressed=true]::before {
+ content:'';position:absolute;inset:0;background:#10121c69
+}
+#os-mix-28 #studio-share-links:not(:empty) { padding:12px 0 0; gap:8px }
+#os-mix-28 #studio-share-links a { display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;
+ font-size:14px;text-decoration:none;border-radius:11px;padding:0 14px;color:#e1e8fa;background:#ffffff0c;flex:1 0 auto }
+#os-mix-28 #studio-share-links a:first-child { flex-basis:100%;color:var(--rv-accent,#d4ff59);background:#d4ff5910 }
+#os-mix-28 #studio-share-links a:is(:hover,:focus-visible) { background:#ffffff18 }
+
+#os-mix-28 .tl-library .tl-rows .studio-library-row .studio-library-cover .studio-row-play {
+  width:32px;height:32px;inset:auto auto 2px 2px;padding:0;
+  border-radius:50%;opacity:1;box-shadow:0 2px 6px #05061255;
+  background:#0c101ad8;color:#f8faff;border:1px solid #f8faff2b
+}
+#os-mix-28 .tl-library .tl-rows .studio-library-row .studio-library-cover .studio-row-play svg {width:15px;height:15px}
+#os-mix-28 .tl-library .tl-rows.rv-gallery .studio-library-row .studio-library-cover .studio-row-play {width:42px;height:42px;inset:auto auto 10px 10px}
+#os-mix-28 .tl-library .tl-rows .studio-library-row .studio-library-cover .studio-row-play:is(:hover,:focus-visible,[aria-pressed=true]) {
+  background:var(--rv-accent,#d4ff59);color:#111717
+}
+#os-mix-28 .tl-library .tl-rows:not(.rv-gallery) .studio-library-cover time {right:1px;bottom:5px;pointer-events:none}
+@media(max-width:740px) {
+ #os-mix-28 .tl-library .tl-rows:not(.rv-gallery) .studio-library-cover time {display:none}
+ #os-mix-28 .tl-library .tl-rows:not(.rv-gallery) .studio-song-info small::after {content:'　' attr(data-length);color:#b4bfd2}
+}
+#os-mix-28 #studio-lyrics-expand {min-width:36px;min-height:36px}
+
+#os-mix-28 #studio-dialog[open] #studio-lyric-approval {
+ gap:6px;
+ #studio-review-title,#studio-review-lyrics {border:1px solid #ffffff14;background:#0d111a;border-radius:13px;padding:12px 15px;font-size:16px;color:#eef2fa;line-height:1.7}
+ #studio-review-title {min-height:46px}
+ .studio-candidate-actions {align-items:center;gap:8px;background:inherit}
+ #studio-confirm-lyrics {border-radius:26px;min-height:46px;color:#141a09;background:var(--os-accent,#d4ff59);font-weight:620;font-size:15px;justify-content:center;border:none}
+ #studio-confirm-lyrics:disabled {background:#292e3b;color:#afb7cb;cursor:not-allowed}
+ #studio-review-status {font-size:14px;color:#c7cfe2}
+ .studio-create-label {font-size:15px;line-height:1.4;color:#d9e2f4}
+}

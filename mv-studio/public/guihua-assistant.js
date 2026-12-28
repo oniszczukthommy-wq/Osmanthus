@@ -5,6 +5,7 @@
   const byId = id => document.getElementById(id);
   const one = (selector, root = document) => root.querySelector(selector);
   const studio = () => window.osmanthusStudio;
+  const musicId = id => /^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.test(id);
   const roles = { director: '创作总监', producer: '音乐制作人', mv: 'MV 导演', critic: '作品评审' };
   const rangeOK = (a, b, duration) => Number.isFinite(a) && Number.isFinite(b) &&
     a >= 0 && b > a && Number.isFinite(duration) && b <= duration + 0.001;
@@ -16,6 +17,7 @@
   };
   const span = (a, b) => time(a) + ' – ' + time(b);
   const memory = new WeakMap();
+  const workingCopies = new WeakMap();
   const el = (name, text, css) => {
     const node = document.createElement(name);
     if (text != null) node.textContent = text;
@@ -80,6 +82,56 @@
         : [duration > 0 && time(duration), item.stage === 'ready' && '已就绪'].filter(Boolean).join(' · '),
       excerpt: item.style || batch?.style || ''
     };
+  }
+
+  function sleeve(id, badge) {
+    const art = el('span', null, 'gh-sleeve');
+    art.setAttribute('aria-hidden', 'true');
+    const cover = studio()?.library.find(s => s.id === id)?.cover_url;
+    let hash = 0;
+    for (const letter of String(id)) hash = (hash * 31 + letter.codePointAt(0)) >>> 0;
+    const pos = ['.35%', '50%', '99.65%'];
+    art.style.backgroundPosition = pos[hash % 3] + ' ' + pos[Math.floor(hash % 9 / 3)];
+    if (cover && /^\/(?!\/)/.test(cover)) {
+      const img = el('img');
+      img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.remove();
+      img.src = cover; art.append(img);
+    }
+    if (badge) art.append(el('b', badge));
+    return art;
+  }
+
+  function musicEdit(id) {
+    const app = studio();
+    return app?.library.find(s => s.id === id)?.music_edit ||
+      app?.batches.flatMap(b => b.candidates).find(s => s.id === id)?.music_edit;
+  }
+
+  function editSummary(edit) {
+    if (!edit) return '';
+    const words = edit.kind === 'lyrics' && edit.original_line && edit.replacement_line &&
+      edit.original_line + ' → ' + edit.replacement_line;
+    return [words, edit.instruction].filter(Boolean).join('\n');
+  }
+
+  async function timedLyrics(id) {
+    const context = song(id)?.context;
+    if (!musicId(id) || !context || context.instrumental) return [];
+    try {
+      const {job} = await studio().api('/api/lyrics/song/' + id);
+      if (job?.stage !== 'ready' || !Array.isArray(job.lines)) return [];
+      return job.lines.filter(row => typeof row?.text === 'string' && row.text.trim() &&
+        rangeOK(row.start, row.end, context.duration)).sort((a, b) => a.start - b.start);
+    } catch { return []; }
+  }
+
+  function firstChorus(lines) {
+    const chorus = line => /^(?:副歌|chorus)(?:\s*\d+)?$/i.test(line.section?.trim?.());
+    const start = lines.findIndex(chorus);
+    if (start < 0) return;
+    let i = start;
+    while (i + 1 < lines.length && chorus(lines[i+1]) && lines[i+1].section_id === lines[start].section_id) i++;
+    return [lines[start].start, lines[i].end];
   }
 
   function selection() {
@@ -186,8 +238,7 @@
   // Only /complete reads an existing on-disk MP3. The normal player also has
   // streaming, project activation and telemetry paths that must not run here.
   function localSource(id) {
-    if (!['localhost', '127.0.0.1'].includes(location.hostname) ||
-        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return;
+    if (!['localhost', '127.0.0.1'].includes(location.hostname) || !musicId(id)) return;
     const entry = studio()?.batches.flatMap(b => b.candidates).find(s => s.id === id)
       || studio()?.library.find(s => s.id === id);
     const path = '/api/generation/media/' + id + '/complete';
@@ -199,6 +250,35 @@
 
   let monitor;
   const clips = new Map();
+  // Reuse only decoded audition audio. Opening a review makes no extra media requests.
+  const envelopes = new WeakMap();
+  function waveform(row, buffer) {
+    const wave = row && one('.gh-envelope', row);
+    if (!wave || !buffer?.getChannelData || wave.childElementCount) return;
+    let peaks = envelopes.get(buffer);
+    if (!peaks) {
+      const bins = 84;
+      peaks = new Float32Array(bins);
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < bins; i++) {
+          const end = Math.floor((i + 1) * data.length / bins);
+          let sum = 0;
+          for (let j = Math.floor(i * data.length / bins); j < end; j += 16) sum += data[j] * data[j];
+          peaks[i] = Math.max(peaks[i], Math.sqrt(sum));
+        }
+      }
+      envelopes.set(buffer, peaks);
+    }
+    const max = Math.max(.001, ...peaks);
+    const bars = document.createDocumentFragment();
+    for (const value of peaks) {
+      const bar = el('i');
+      bar.style.height = Math.max(4, value * 100 / max) + '%';
+      bars.append(bar);
+    }
+    wave.append(bars);
+  }
   const auditionRows = new WeakMap();
   const sessions = new Map(); // Per-tab only. No lyrics, listening notes or audio in persistent storage.
   function remember(map, key, value, limit) {
@@ -228,8 +308,8 @@
     }
     const token = ++playbackId;
     const cancel = new AbortController();
-    const label = c.version ? c.version + ' 版' : '歌曲';
-    const row = follow ? null : [...drawer.querySelectorAll('.gh-take')].find(node => node.dataset.take === (c.version || 'song'));
+    const row = follow ? null : [...drawer.querySelectorAll('.gh-take')].find(node => node.dataset.songId === c.id);
+    const label = row?.querySelector('strong')?.textContent || (c.version ? c.version + ' 版' : '歌曲');
     const feedback = auditionRows.get(row);
     let source, timer, tick, position = () => start;
     const stop = stopListening = (ended = false) => {
@@ -272,6 +352,7 @@
       // Keep at most an A/B pair. Long tracks are released when their source stops.
       if (buffer.length * buffer.numberOfChannels * 4 <= 64 * 1024 * 1024) remember(clips, url, buffer, 2);
       clearTimeout(timer);
+      waveform(row, buffer);
       const gain = ctx.createGain();
       gain.gain.value = studio()?.engine?.transport.state().volume ?? 1;
       source = ctx.createBufferSource();
@@ -308,21 +389,31 @@
   // The two edits may have different arrangements. Keep separate timestamps
   // and do not infer verse/chorus correspondence from absolute time.
   function reviewPanel(c, play, jump, stable, invalidate, status) {
-    const rows = c.versions.length ? c.versions : [c];
+    const edit = musicEdit(c.id);
+    const original = edit?.source_id && edit.source_id !== c.id && song(edit.source_id)?.context;
+    const rows = original ? [{...original, take:'source'}, {...c, take:'revision'}] :
+      c.versions.length ? c.versions : [c];
+    const check = edit?.transcript_check;
+    const editedRanges = original && rows.map((v,i) => {
+      const cue = i && check?.text ? check : edit;
+      return [Math.max(0, cue.start - 2), Math.min(v.duration, cue.end + 2)];
+    });
+    const comparable = editedRanges && editedRanges.every((r, i) => rangeOK(...r, rows[i].duration));
     const modes = { single: '完整单曲', short: '15 秒短片', part: '选中段落' };
     const panel = el('div', null, 'gh-review');
     const tabs = el('div', null, 'gh-goals');
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', '评审目标');
     const lines = el('div');
-    panel.append(tabs, lines);
+    const insights = el('div', null, 'gh-insights');
+    panel.append(tabs, insights, lines);
     const selected = selection()?.context;
     const starts = rows.map(v => selected?.id === v.id && selected.end <= v.duration ? selected.start : 0);
     // Different entry points for the same pair share settings, but a new pair
     // never inherits a destination, timestamp or note from an earlier project.
     const key = JSON.stringify(rows.map(v => [v.id, v.version, v.duration]));
     const session = sessions.get(key) || {
-      chosen: rows.length === 1 ? 0 : -1, goal: 'single', notes: new Map(), cursors: new Map()
+      chosen: rows.length === 1 ? 0 : -1, goal: comparable ? 'part' : 'single', notes: new Map(), cursors: new Map()
     };
     remember(sessions, key, session, 24);
     const ranges = session.ranges ||= {
@@ -331,10 +422,10 @@
         const start = Math.min(Math.max(v.duration - 15, 0), starts[i]);
         return [start, start + 15];
       }),
-      part: rows.map((v, i) => [starts[i], selected?.id === v.id && selected.end <= v.duration
+      part: comparable ? editedRanges.map(r => [...r]) : rows.map((v, i) => [starts[i], selected?.id === v.id && selected.end <= v.duration
         ? selected.end : Math.min(10, v.duration)])
     };
-    if (selected) {
+    if (selected && !original) {
       const i = rows.findIndex(v => v.id === selected.id && selected.end <= v.duration);
       if (i >= 0) {
         const clip = [selected.start, selected.end];
@@ -347,7 +438,7 @@
     }
     let goal = session.goal;
     const valid = i => rangeOK(...ranges[goal][i], rows[i].duration);
-    const title = v => v.version ? v.version + ' 版' : '歌曲';
+    const title = v => v.take === 'source' ? '原版' : v.take === 'revision' ? '修订版' : v.version ? v.version + ' 版' : '歌曲';
     const scopeKey = i => JSON.stringify([rows[i].id, goal, ...ranges[goal][i]]);
     const handoff = typeof window.OsmanthusEnsemble?.receive === 'function';
     let syncHandoff = () => {};
@@ -380,7 +471,7 @@
             session.chosen = chosen = i;
             syncHandoff();
           });
-          option.dataset.version = v.version;
+          option.dataset.version = v.take || v.version;
           versions.append(option);
         });
         group.append(versions);
@@ -397,6 +488,8 @@
         }
         const payload = {role, id: target.id, version: target.version || '', title: current.title,
           start, end, goal, note: note.value.trim(), duration: target.duration};
+        if (original) payload.reviewId = c.id;
+        if (target.take === 'revision' && role === 'mv') payload.edit = editSummary(edit);
         close();
         window.OsmanthusEnsemble.receive(payload);
       };
@@ -415,7 +508,7 @@
         scope.hidden = !ready;
         scope.textContent = ready ? title(rows[chosen]) + ' · ' + span(...ranges[goal][chosen]) : '';
         note.disabled = !ready;
-        note.placeholder = chosen < 0 ? '请先选 A 版或 B 版' : ready ? '写下你的听感…' : '请检查时间范围';
+        note.placeholder = chosen < 0 ? original ? '先选原版或修订版' : '请先选 A 版或 B 版' : ready ? '写下你的听感…' : '请检查时间范围';
         note.value = ready ? session.notes.get(scopeKey(chosen)) || '' : '';
         for (const action of buttons.children) {
           action.disabled = !ready;
@@ -423,14 +516,45 @@
         }
       };
     }
+    // Measure the exact excerpt being compared. Results expire on every trim or mode change.
+    const levels = el('output', null, 'gh-measure');
+    const measureKey = () => JSON.stringify(rows.map((_,i) => scopeKey(i)));
+    const meter = button('测电平', async () => {
+      const key = measureKey();
+      meter.disabled = true;
+      try {
+        const result = [];
+        for (const [i,v] of rows.entries()) {
+          if (!panel.isConnected || key !== measureKey()) return;
+          result.push(await studio().api('/api/music/measure',
+            {source_id:v.id, start:ranges[goal][i][0], end:ranges[goal][i][1]}));
+        }
+        if (key !== measureKey() || !panel.isConnected) return;
+        levels.textContent = result.map((r,i) => title(rows[i]) + '  ·  RMS ' + r.rms_dbfs +
+          '  /  峰值 ' + r.peak_dbfs + ' dBFS').join('\n');
+      } catch {
+        if (key === measureKey()) levels.textContent = '当前片段暂时无法测量';
+      } finally { meter.disabled = false; }
+    });
+    meter.title = '在本机测量片段平均电平与采样峰值';
+    insights.append(meter);
+    lines.after(levels);
+    function resetLevels() {
+      levels.textContent = '';
+      meter.hidden = goal === 'single' || !rows.every((v,i) => valid(i) && localSource(v.id)
+        && ranges[goal][i][1] - ranges[goal][i][0] <= 60);
+    }
     function draw() {
+      resetLevels();
       lines.replaceChildren();
       for (const tab of tabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.mode === goal));
       rows.forEach((v, i) => {
         const row = el('div', null, 'gh-take');
-        row.dataset.take = v.version || 'song';
+        row.dataset.take = v.take || v.version || 'song';
+        row.dataset.songId = v.id;
         const name = el('strong', title(v));
         const detail = button('详情', () => { if (stable()) jump(v.id); }, 'gh-link');
+        detail.prepend(glyph('open'));
         detail.setAttribute('aria-label', '查看 ' + title(v));
         const range = ranges[goal][i];
         const length = el('span', '', 'gh-length');
@@ -442,6 +566,7 @@
           const at = cursor();
           if (seek) {
             seek.value = at;
+            seek.parentNode?.style.setProperty('--position', 100 * Number(seek.value) / (Number(seek.max) || 1) + '%');
             seek.setAttribute('aria-valuetext', time(at));
           }
           const progress = at > range[0] || row.classList.contains('is-listening')
@@ -460,6 +585,7 @@
             if (target) play(target, cursor(), range[1]);
           }
         }, 'gh-listen');
+        listen.prepend(glyph('play'));
         listen.setAttribute('aria-label', '试听 ' + title(v));
         listen.disabled = !valid(i);
         auditionRows.set(row, (state, at) => {
@@ -468,11 +594,12 @@
           const label = state === 'loading' ? '取消' : active ? '暂停' : '试听';
           if (listen.textContent !== label) {
             listen.textContent = label;
+            listen.prepend(glyph(state === 'loading' ? 'dismiss' : active ? 'pause' : 'play'));
             listen.setAttribute('aria-label', label + ' ' + title(v));
           }
           move(state === 'ended' ? null : at);
         });
-        row.append(name, length, detail, listen);
+        row.append(sleeve(v.id), name, length, detail, listen);
         if (goal === 'single' && v.duration > 0) {
           seek = el('input', null, 'gh-seek');
           seek.type = 'range'; seek.min = 0; seek.max = Math.max(0, v.duration - 0.1);
@@ -489,7 +616,11 @@
             const target = song(v.id);
             if (target && stable()) play(target, seek.valueAsNumber, v.duration);
           });
-          row.append(seek);
+          const scrub = el('div', null, 'gh-scrub');
+          const envelope = el('div', null, 'gh-envelope');
+          envelope.setAttribute('aria-hidden', 'true');
+          scrub.append(envelope, seek); row.append(scrub);
+          waveform(row, clips.get(localSource(v.id)));
         }
         if (goal !== 'single') {
           const fields = el('div', null, 'gh-trim');
@@ -510,7 +641,7 @@
               if (goal === 'short') range[1] = range[0] + 15;
               place = scopeKey(i);
               move(cursor());
-              update(); invalidate(); syncHandoff();
+              update(); resetLevels(); invalidate(); syncHandoff();
             });
             fields.append(el('small', index ? '至' : '从'), input);
           }
@@ -530,6 +661,42 @@
       tab.disabled = key !== 'single' && rows.some(v => !v.duration || (key === 'short' && v.duration < 15));
       tabs.append(tab);
     }
+    const shortcut = (label, clips) => {
+      const jump = button(label, () => {
+        if (!stable()) return;
+        session.goal = goal = 'part';
+        ranges.part = clips.map(clip => [...clip]);
+        rows.forEach((_, i) => session.cursors.delete(scopeKey(i)));
+        draw(); invalidate();
+      });
+      insights.append(jump);
+    };
+    const difference = (a, b, later, earlier) => {
+      const delta = Math.round((b - a) * 100) / 100;
+      if (delta) insights.append(el('span', title(rows[1]) + (delta > 0 ? later : earlier) + Math.abs(delta) + ' 秒'));
+    };
+    if (comparable) {
+      shortcut('定位修改段', editedRanges);
+      const summary = el('span', editSummary(edit), 'gh-edit-summary');
+      if (check && check.status !== 'match') {
+        const note = check.text ? '回传歌词为“' + check.text + '”，请核听' : '未返回对应歌词，请核听';
+        insights.append(el('span', note, 'gh-transcript-check'));
+      }
+      summary.title = summary.textContent;
+      insights.append(summary);
+    }
+    if (rows.length === 2 && rows.every(v => v.duration > 0)) difference(rows[0].duration, rows[1].duration, '长 ', '短 ');
+    const timings = [];
+    if (!original) Promise.all(rows.map(v => timedLyrics(v.id))).then(results => {
+      if (!panel.isConnected || !drawer.open || !results.every(lines => lines.length)) return;
+      const choruses = results.map(firstChorus);
+      results.forEach((lines, i) => timings.push({first_line_start:lines[0].start, first_chorus:choruses[i]}));
+      const hasChorus = choruses.every(Boolean);
+      const clips = hasChorus ? choruses : results.map(([line]) => [line.start, line.end]);
+      const label = hasChorus ? '首段副歌' : '首句歌词';
+      shortcut(rows.length === 2 ? '对听' + label : label + '　' + time(clips[0][0]), clips);
+      if (rows.length === 2) difference(clips[0][0], clips[1][0], label + '晚 ', label + '早 ');
+    });
     draw();
     return {
       panel, handoff, get goal() { return goal; },
@@ -539,9 +706,10 @@
           return;
         }
         const rangesById = rows.map((v, i) => ({
-          id: v.id, version: v.version, start: ranges[goal][i][0], end: ranges[goal][i][1]
+          id: v.id, version: v.version, label: title(v), duration: v.duration, ...timings[i],
+          start: ranges[goal][i][0], end: ranges[goal][i][1]
         }));
-        return {goal, ranges: rangesById, label: modes[goal]};
+        return {goal, ranges: rangesById, label: modes[goal], audio_attached:false};
       }
     };
   }
@@ -572,7 +740,11 @@
     status.setAttribute('role', 'status');
     const quick = el('div', null, 'gh-actions');
     const planningOnly = c.field === 'plan';
-    if (!planningOnly && !home && role !== 'critic') body.append(el('h4', '本地操作'));
+    const composer = !!field && (c.page === 'create' || (home && c.field === 'prompt'));
+    if (composer) {
+      card.hidden = true;
+      body.classList.add('gh-composer');
+    }
     if (home && card.isConnected) quick.style.marginTop = '12px';
     body.append(quick, status);
     if (planningOnly && root && role === 'mv') {
@@ -637,9 +809,19 @@
       draft.rows = lyrics ? 9 : 4;
       draft.maxLength = field.maxLength > 0 ? field.maxLength : 2000;
       draft.setAttribute('aria-label', label + '草稿');
-      draft.placeholder = home ? (lyrics ? '写下歌词…' : '写下歌曲想法…') : '先在这里编辑，确认后再填回页面。';
+      draft.placeholder = lyrics ? '写下歌词…' : c.page === 'editor' ? '写下修改要求…' :
+        c.field === 'style' ? '曲风、速度和想听到的乐器…' : '写下歌曲想法…';
       let original = field.value;
-      draft.value = original;
+      const entry=JSON.stringify([role,scopeKey,c.instrumental]);
+      let copies=workingCopies.get(field);
+      if(!copies){copies=new Map();workingCopies.set(field,copies)}
+      const cached=copies.get(entry);
+      draft.value = cached?.original===original ? cached.value : original;
+      const keepCopy=()=>{
+        if(draft.value===original)copies.delete(entry);
+        else remember(copies,entry,{original,value:draft.value},8);
+      };
+      draft.addEventListener('input',keepCopy);
       const sync = text => {
         if (!stable() || field.value !== original || field.disabled || field.readOnly) {
           status.textContent = '原输入框有变化，本次未覆盖。';
@@ -652,18 +834,20 @@
         }
         field.dispatchEvent(new Event('input', { bubbles: true }));
         draft.value = text;
+        copies.delete(entry);
         return true;
       };
       const controls = el('div', null, 'gh-actions');
       const undo = button('撤回填入', () => {
         const last = memory.get(field);
         if (!last || last.after !== original || last.scopeKey !== scopeKey) return;
-        const edits = lyrics && draft.value !== original ? draft.value : null;
+        const edits = draft.value;
         if (sync(last.before)) {
-          if (edits !== null) draft.value = edits;
+          draft.value = edits;
+          keepCopy();
           memory.delete(field);
           undo.disabled = true;
-          status.textContent = home ? '' : '已还原上一次填入前的内容。';
+          status.textContent = home ? '' : '已撤回';
         }
       });
       const previous = memory.get(field);
@@ -676,9 +860,26 @@
         if (sync(draft.value)) {
           memory.set(field, { before, after: original, scopeKey });
           undo.disabled = false;
-          status.textContent = home ? '' : '已填入原输入框，可以撤回。没有提交任务。';
+          status.textContent = home ? '' : '已填入'+label;
         }
       }, 'gh-apply'), undo);
+      if (role === 'producer' && c.page === 'editor' && window.OsmanthusEnsemble &&
+          window.OsmanthusBridge.canRevise(c.id)) {
+        controls.append(button('改原曲选区', () => {
+          if (!stable()) return;
+          const songInfo = song(c.id)?.context;
+          if (!songInfo || !rangeOK(c.start, c.end, songInfo.duration)) {
+            status.textContent = '选区超出原曲范围。'; return;
+          }
+          if (draft.value.trim().length > 2000) {
+            status.textContent = '修改要求最多 2000 字。'; return;
+          }
+          const {id, title, version, duration} = songInfo;
+          close();
+          window.OsmanthusEnsemble.receive({role, id, title, version:version||'', duration,
+            start:c.start, end:c.end, goal:'editor', note:draft.value.trim()}, null);
+        }));
+      }
       const template = lyrics ? '[主歌]\n\n[副歌]\n\n[主歌]\n\n[副歌]\n\n[桥段]\n\n[副歌]\n' : c.page === 'editor'
         ? '在 ' + span(c.start, c.end) + ' 的' + c.trackLabel + '上，'
         : role === 'producer' || c.field === 'style' ? '风格：\n节奏：\n配器：' : '主题：\n情绪：\n风格与配器：';
@@ -690,6 +891,7 @@
           return;
         }
         draft.setRangeText(block, a, b, 'end');
+        keepCopy();
         if (lyrics) {
           const start = a + block.indexOf('[主歌]') + '[主歌]\n'.length;
           draft.setSelectionRange(start, start);
@@ -697,21 +899,27 @@
         if (home) status.textContent = '';
         draft.focus();
       });
-      if (home) {
+      if (home && !composer) {
         draft.style.marginTop = '12px';
         body.append(draft, controls, status);
+      } else if (composer) {
+        const head=el('div',null,'gh-draft-head');
+        head.append(el('h3',label),quick);
+        draft.rows=6;
+        controls.classList.add('gh-draft-actions');
+        body.append(head,draft,controls,status);
       } else body.append(el('h4', label + '草稿'), draft, controls);
       // Lyric drafts stay local even when a provider is available for other roles.
       if (lyrics) {
         draft.focus({preventScroll: true});
         return;
       }
-      view.preview = text => { draft.value = text; draft.focus(); };
+      view.preview = text => { draft.value = text; keepCopy(); draft.focus(); };
     }
 
     const msg = el('textarea');
     msg.rows = 2;
-    msg.placeholder = home ? '写下问题…' : '写下问题，或从上面选择…';
+    msg.placeholder = '写下问题…';
     msg.setAttribute('aria-label', '给桂花的问题');
     msg.maxLength = 2000;
     const reply = el('section', null, 'gh-reply');
@@ -720,14 +928,15 @@
     const notice = el('p', '', 'gh-status');
     notice.setAttribute('role', 'status');
     const questions = {
-      single: c.versions?.length
-        ? ['哪版更适合发整曲？请给出两版的时间点和取舍理由。', '两版结尾有什么差异？']
-        : ['这首歌的结构和听感如何？请标出具体时间点。', '哪里最值得保留？'],
-      short: ['这 15 秒开头够吸引人吗？', '剪短片的切入和收尾怎么调？'],
-      part: ['这段情绪衔接自然吗？请给出可试听的依据。', '这段配器可以怎么改？'],
+      single: c.versions?.length || (role === 'critic' && musicEdit(c.id))
+        ? ['对听两版时重点听什么？', '怎么比较两版的结构？']
+        : ['怎么判断副歌是否有记忆点？', '试听时怎么判断人声和伴奏的平衡？'],
+      short: ['这 15 秒应该重点听什么？', '剪短片的切入和收尾怎么调？'],
+      part: ['怎么听出衔接是否自然？', '这段配器可以怎么改？'],
       producer: ['调整哪一处能让层次更清晰？', '怎样保留原来的情绪？'],
       director: ['怎样让创作想法更具体？', '能给两个不同的编曲方向吗？'],
-      mv: planningOnly ? ['第一句主歌适合什么画面？', '如何安排副歌的镜头节奏？'] : ['镜头动作如何呼应这句歌词？', '怎样让转场更自然？']
+      mv: c.page === 'mv' && view.title?.includes('· 镜头') ? ['这一镜适合怎么运镜？', '怎样接到下一镜？'] :
+        planningOnly ? ['第一句主歌适合什么画面？', '如何安排副歌的镜头节奏？'] : ['镜头动作如何呼应这句歌词？', '怎样让转场更自然？']
     };
     const questionsByGoal = new Map();
     let lastGoal;
@@ -755,7 +964,7 @@
       if (review && !scope) return;
       const fields = [view.title, scope?.label || view.meta];
       if (scope && scope.goal !== 'single') {
-        for (const range of scope.ranges) fields.push((range.version ? range.version + ' 版 ' : '') + span(range.start, range.end));
+        for (const range of scope.ranges) fields.push(range.label + ' ' + span(range.start, range.end));
       }
       const text = fields.filter(Boolean).join(' · ') + '\n' + msg.value.trim();
       try {
@@ -770,14 +979,17 @@
       : role === 'critic' ? '未接入评审模型。可先试听、准备问题或复制，不会生成评语。'
         : '未接入模型，可在本机预备问题。', 'gh-hint');
     actions.append(copy);
-    if (review?.handoff && !connected) {
+    if ((review?.handoff || composer) && !connected) {
       const questions = el('details', null, 'gh-question-draft');
-      questions.append(el('summary', '问题草稿'), prompts, msg, actions, notice);
+      const summary = el('summary', '问题草稿');
+      summary.prepend(glyph('notes'));
+      summary.append(glyph('next'));
+      questions.append(summary, prompts, msg, actions, notice);
       body.append(questions);
     } else {
       body.append(el('h4', home && !connected ? '问题草稿' : '问桂花'), prompts, msg, actions, notice);
     }
-    if (connected || (!home && !review?.handoff)) body.append(hint);
+    if (connected || (!home && !review?.handoff && !composer)) body.append(hint);
     body.append(reply);
     if (!connected) return;
     const request = button('问桂花', async () => {
@@ -837,7 +1049,7 @@
   // A single set of roles powers both the home shortcuts and the workspace switcher.
   const jobs = {
     director: '构思主题与歌词',
-    producer: '设计编曲与混音',
+    producer: '编曲与局部改歌',
     critic: '对听并挑选版本',
     mv: '规划画面与分镜'
   };
@@ -846,6 +1058,11 @@
     producer: 'M3 10v4M7.5 5v14M12 2v20M16.5 7v10M21 10v4',
     critic: 'M3 15v-3a9 9 0 0 1 18 0v3M3 13h4v8H5a2 2 0 0 1-2-2v-6ZM21 13h-4v8h2a2 2 0 0 0 2-2v-6ZM9 12l2 2 4-4',
     mv: 'M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9ZM3 10 2 6l17-4 1 4L3 10ZM6 5l3 3M12 4l3 3M10 13l4 2.5-4 2.5z',
+    play: 'M7 5.5a1 1 0 0 1 1.5-.87l11 6.5a1 1 0 0 1 0 1.74l-11 6.5A1 1 0 0 1 7 18.5z',
+    pause: 'M8 5v14M16 5v14',
+    open: 'M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M11 13l9-9M14 4h6v6',
+    notes: 'M6 3.5h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM8 9h8M8 14h5',
+    dismiss: 'm6 6 12 12M18 6 6 18',
     next: 'm9 5 7 7-7 7',
     back: 'm15 5-7 7 7 7',
     flower: 'M1 17 3 10h3l-2 7ZM5 21 10 4h3L8 21ZM12 18 16 2h3l-4 16ZM19 14l2-8h3l-2 8Z'
@@ -854,6 +1071,7 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const path = document.createElementNS(svg.namespaceURI, 'path');
     svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('stroke-width','1.8');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('class', 'gh-symbol gh-' + key);
     path.setAttribute('d', glyphs[key]);
@@ -879,7 +1097,7 @@
       const node = trigger(roles[role], role, anchor => choose(role, anchor), 'gh-role');
       const task = role === 'director' && !['home','create'].includes(page) ? '回首页构思新歌'
         : role === 'producer' && page === 'editor' ? '试听和修改选区'
-        : role === 'producer' && page === 'detail' ? '写修改方案'
+        : role === 'producer' && page === 'detail' ? '局部改歌'
         : role === 'mv' && page === 'detail' ? '为这首歌写分镜' : jobs[role];
       node.setAttribute('aria-label', roles[role] + '，' + task);
       if (window.OsmanthusEnsemble) {
@@ -897,7 +1115,8 @@
     reset();
     const heading = el('h1', title);
     heading.id = 'gh-heading';
-    const exit = button('×', close, 'gh-close');
+    const exit = button(null, close, 'gh-close');
+    exit.append(glyph('dismiss'));
     exit.setAttribute('aria-label', '关闭侧栏');
     const top = el('header');
     if (role && root) {
@@ -936,11 +1155,14 @@
     if (!context || !window.OsmanthusEnsemble || !rangeOK(0, context.duration, context.duration)) return;
     const {id, title, version, duration} = context;
     close();
-    window.OsmanthusEnsemble.receive({role,id,title,version:version||'',duration,start:0,end:duration,note:''},null);
+    const edit = role === 'mv' ? editSummary(musicEdit(id)) : '';
+    window.OsmanthusEnsemble.receive({role,id,title,version:version||'',duration,start:0,end:duration,note:'',edit},null);
+    return true;
   }
   function pickSong(role) {
     const body = panel(roles[role], role);
     const app = studio();
+    if (!app) return body.append(el('p', '正在读取作品，请稍后重试。'));
     const entries = new Map();
     for (const entry of [...app.library, ...app.batches.flatMap(b => b.candidates)]) {
       if (!entry.id || entries.has(entry.id) || (entry.stage && entry.stage !== 'ready' && !entry.download_ready && !entry.media?.complete && !entry.project_ready)) continue;
@@ -979,8 +1201,7 @@
         const copy = el('span', view.title);
         copy.append(el('small', pair ? view.context.versions.map(v => v.version + ' 版 ' + (v.duration ? time(v.duration) : '准备中')).join('  ·  ')
           : view.context.duration ? time(view.context.duration) : '准备中'));
-        const badge = el('span', pair ? 'A/B' : view.context.version, 'gh-version');
-        row.append(view.context.version ? badge : glyph(role), copy, glyph('next'));
+        row.append(sleeve(id, pair ? 'A/B' : view.context.version), copy, glyph('next'));
         list.append(row);
       }
       if (!list.childElementCount) list.append(el('p', '没有找到匹配的作品。', 'gh-lead'));
@@ -1051,14 +1272,28 @@
   window.OsmanthusBridge = {
     start(role, anchor) {
       if (role === 'director') return open(() => idea('home'), anchor || byId('rs-suno-idea'));
-      if (role === 'mv' || role === 'critic') return pickSong(role);
+      if (role === 'mv' || role === 'critic' || role === 'producer') return pickSong(role);
     },
     lyrics: homeLyrics,
+    describe: id => song(id)?.context,
+    lines: timedLyrics,
+    editSummary,
+    canRevise(id) {
+      const item = studio()?.library.find(s => s.id === id);
+      return !!item?.download_ready && item.origin !== 'video_score';
+    },
+    editSong(id) { return !!workOnSong('producer', song(id)?.context); },
+    reviewSong(id) {
+      if (!song(id)) return false;
+      open(() => song(id), drawer);
+      return true;
+    },
     review(scope) {
       const target = song(scope.id)?.context;
       if (!target || (target.version || '') !== scope.version || target.duration !== scope.duration ||
           target.title !== scope.title) return pickSong('critic');
-      return open(() => song(scope.id), drawer);
+      const compare = scope.reviewId && musicEdit(scope.reviewId)?.source_id === scope.id;
+      return open(() => song(compare ? scope.reviewId : scope.id), drawer);
     },
     canPV(scope) {
       const current = song(scope.id)?.context;
@@ -1124,8 +1359,21 @@
   if (!root) {
     const top = one('#workspace-scroll .workspace-header, body > header.top');
     if (top) {
-      const launcher = trigger(roles.mv, 'mv', anchor => choose('mv', anchor), 'gh-mv-main');
-      const sync = () => { launcher.hidden = !window.osmanthusMVContext?.(); };
+      const launcher = trigger(roles.mv, 'mv', anchor => {
+        const crew = window.osmanthusCrew?.();
+        if (crew) return crew();
+        choose('mv', anchor);
+      }, 'gh-mv-main');
+      window.OsmanthusBridge.askDirector = () => choose('mv', launcher);
+      const sync = () => {
+        launcher.hidden = !window.osmanthusMVContext?.();
+        const crew = !!window.osmanthusCrew?.();
+        const label = crew ? '导演组' : roles.mv;
+        launcher.title = label;
+        launcher.setAttribute('aria-label',label);
+        launcher.setAttribute('aria-controls',crew ? 'director-crew' : drawer.id);
+        launcher.querySelector('span').textContent = label;
+      };
       top.append(launcher);
       window.addEventListener('osmanthus:mv-context', sync);
       sync();

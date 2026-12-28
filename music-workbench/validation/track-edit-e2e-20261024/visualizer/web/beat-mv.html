@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节拍 MV · 桂花音乐</title>
+<link rel="stylesheet" href="./beat-mv.css"><link rel="stylesheet" href="./film-review.css"><link rel="stylesheet" href="./controls.css"><script defer src="./icons.js"></script><script type="module" src="./beat-mv.js"></script></head>
+<body class="beat-editor">
+<header>
+  <a class="back" href="/?view=library" title="返回我的作品" aria-label="返回我的作品"><i data-lucide="arrow-left"></i></a>
+  <h1>节拍 MV</h1>
+  <button id="choose" aria-haspopup="dialog"><i data-lucide="music-2"></i><strong id="name">选择音乐</strong><i data-lucide="chevron-down"></i></button>
+  <button id="history" title="我的成片" aria-label="我的成片"><i data-lucide="history"></i></button>
+  <button class="accent" id="save" disabled><i data-lucide="download"></i>导出<span> MP4</span></button>
+</header>
+<main id="editor" inert>
+  <section class="stage">
+    <div class="stage-top">
+      <div class="info"><i data-lucide="audio-lines"></i><span id="bpm">分析中</span><span id="cutCount"></span></div>
+      <div class="tabs" role="group" id="ratios" aria-label="画幅"><button>16:9</button><button>9:16</button><button>1:1</button></div>
+    </div>
+    <div class="monitor" id="monitor">
+      <canvas id="preview" width="1024" height="576" aria-label="节拍 MV 预览"></canvas>
+      <div id="loading" role="status" aria-busy="true">正在分析歌曲</div>
+    </div>
+    <div class="transport">
+      <output id="clock">0:00.00</output>
+      <div class="buttons">
+        <button aria-label="上个镜头" id="prev"><i data-lucide="skip-back"></i></button>
+        <button id="play" aria-label="播放"><i data-lucide="play"></i></button>
+        <button aria-label="下个镜头" id="next"><i data-lucide="skip-forward"></i></button>
+      </div>
+      <button id="repeat" aria-label="循环播放" title="循环播放"><i data-lucide="repeat"></i></button>
+      <button id="fullscreen" aria-label="全屏预览"><i data-lucide="maximize"></i></button>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2>音乐选段 <button class="plain mini" id="editTime"><i data-lucide="scissors"></i><span>自定义</span></button></h2>
+      <div id="ranges" class="row"></div>
+      <div class="times"><span id="rangeLabel"></span><span id="duration"></span></div>
+    </section>
+    <section>
+      <h2><span id="shotName">画面</span><button id="arrange" class="plain mini"><i data-lucide="sparkles"></i>自动编排</button></h2>
+      <div class="row" id="styles"></div>
+      <div class="row media">
+        <button id="add"><i data-lucide="film"></i>导入视频</button>
+        <button id="reset" disabled><i data-lucide="rotate-ccw"></i>还原</button>
+        <button id="all" class="plain" title="将当前场景用于全部生成镜头">应用全部</button>
+      </div>
+    </section>
+    <section>
+      <h2>切镜节奏 <button id="remix" class="plain mini"><i data-lucide="shuffle"></i>换一组运镜</button></h2>
+      <div class="tabs" role="group" id="paces" aria-label="切镜节奏"><button>舒缓</button><button>律动</button><button>紧凑</button></div>
+    </section>
+    <section>
+      <h2>歌词 <button class="plain mini" id="subs"><i data-lucide="captions"></i>导入字幕</button></h2>
+      <div class="tabs" role="group" id="fonts" aria-label="歌词样式"><button>电影</button><button>回声</button><button>不显示</button></div>
+    </section>
+  </aside>
+  <section class="timeline">
+    <div class="strip-head"><strong>镜头</strong><span id="sourceTime"></span><span id="nowLine"></span>
+      <div class="crew-tools">
+        <button id="filmUndo" hidden title="撤销审片修改" aria-label="撤销审片修改"><i data-lucide="undo-2"></i><span>撤销审片</span></button>
+        <button id="crewUndo" hidden title="撤销导演组调整" aria-label="撤销导演组调整"><i data-lucide="undo-2"></i><span>撤销</span></button>
+        <button id="crewLock" aria-label="锁定镜头"><i data-lucide="lock-open"></i></button>
+        <button id="crewOpen" aria-haspopup="dialog"><i data-lucide="clapperboard"></i>导演组</button>
+      </div>
+    </div>
+    <div id="track">
+      <div id="filmstrip"><div id="thumbnails"></div></div>
+      <canvas id="wave" height="96"></canvas>
+      <div id="playhead"></div>
+      <input type="range" aria-label="拖动试听" min="0" max="1" step="any" id="seek">
+    </div>
+  </section>
+</main>
+<audio id="audio" preload="auto"></audio>
+<input id="videoIn" type="file" multiple hidden accept="video/*">
+<input id="lyricIn" type="file" hidden accept=".lrc,.srt,.vtt,.ass">
+<input id="audioIn" type="file" hidden accept=".wav,.mp3,.m4a,.aac,.flac,.ogg,.opus,.webm">
+<dialog id="crew" aria-labelledby="crewTitle">
+  <h2 id="crewTitle">导演组 <span>本地编排</span><button class="close" aria-label="关闭导演组"><i data-lucide="x"></i></button></h2>
+  <div class="tabs" role="group" id="crewModes" aria-label="编排方向"><button>跟随歌词</button><button>强化节奏</button><button>统一场景</button></div>
+  <div class="crew-select">
+    <button id="crewPrev" aria-label="查看上一镜"><i data-lucide="chevron-left"></i></button>
+    <strong id="crewShot"></strong>
+    <button id="crewNext" aria-label="查看下一镜"><i data-lucide="chevron-right"></i></button>
+    <button id="crewPin"></button>
+  </div>
+  <div class="crew-frames">
+    <figure><canvas id="crewBefore"></canvas><figcaption>原画面</figcaption></figure>
+    <figure><canvas id="crewAfter"></canvas><figcaption id="crewAfterName">提案</figcaption></figure>
+  </div>
+  <div class="crew-player">
+    <button id="crewListen" aria-label="同步试听本镜" title="同步试听本镜"></button>
+    <time id="crewTime"></time>
+    <input id="crewScrub" type="range" min="0" step="0.001" aria-label="镜头对比进度">
+    <time id="crewEnd"></time>
+  </div>
+  <div id="crewQueue" role="group" aria-label="镜头预览"></div>
+  <details id="crewBreakdown"><summary><span id="crewPitch"></span><i data-lucide="chevron-down"></i></summary>
+  <dl id="crewNotes" aria-live="polite">
+    <dt><i data-lucide="headphones"></i>听歌</dt><dd id="crewMusic"></dd>
+    <dt><i data-lucide="palette"></i>美术</dt><dd id="crewArt"></dd>
+    <dt><i data-lucide="scissors"></i>剪辑</dt><dd id="crewCut"></dd>
+    <dt><i data-lucide="scan-eye"></i>审片</dt><dd id="crewCheck"></dd>
+  </dl>
+  </details>
+  <div class="crew-action">
+    <div class="tabs" role="group" id="crewScope" aria-label="应用范围"><button>整段</button><button>仅这镜</button></div>
+    <button class="accent" id="crewApply"><i data-lucide="check"></i><span></span></button>
+  </div>
+</dialog>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <h2><span id="libraryTitle">选择音乐</span><button aria-label="关闭选歌" class="close"><i data-lucide="x"></i></button></h2>
+  <button class="accent wide" id="upload"><i data-lucide="upload"></i>导入音频</button>
+  <div id="songs"></div>
+</dialog>
+<dialog id="exports" aria-labelledby="exportsTitle"><h2><span id="exportsTitle">我的成片</span><button aria-label="关闭成片列表" class="close"><i data-lucide="x"></i></button></h2><div id="exportsList"></div></dialog>
+<dialog id="range" aria-labelledby="rangeTitle">
+  <h2><span id="rangeTitle">自定义选段</span><button class="close" aria-label="取消选段"><i data-lucide="x"></i></button></h2>
+  <form id="custom">
+    <div class="row"><label>开始秒数<input required type="number" step="0.001" min="0" id="start"></label>
+    <label>结束秒数<input required type="number" step="0.001" min="0" id="end"></label></div>
+    <div class="dialog-actions"><button type="button" class="close secondary">取消</button><button class="accent" type="submit"><i data-lucide="check"></i>应用选段</button></div>
+  </form>
+</dialog>
+<dialog id="output" aria-labelledby="outputTitle">
+  <h2><i id="reviewMark" aria-hidden="true"></i><span id="outputTitle">导出 MP4</span><span id="reviewTrack"></span><span id="reviewActions"></span> <button class="close" aria-label="关闭导出"><i data-lucide="x"></i></button></h2>
+  <div id="settings">
+    <div id="sizes" aria-label="分辨率" class="tabs" role="group"><button>720p</button><button>1080p</button></div>
+    <div class="times"><span id="format"></span><span>24 fps</span></div>
+    <div class="dialog-actions"><button type="button" class="close secondary">取消</button><button class="accent" id="render"><i data-lucide="download"></i>开始导出</button></div>
+  </div>
+  <div id="busy" hidden>
+    <div class="times"><span id="step">绘制镜头</span><span id="percent"></span></div>
+    <progress aria-label="导出进度" max="1" value="0"></progress><button class="wide secondary" id="cancel"><i data-lucide="x"></i><span>取消导出</span></button>
+  </div>
+  <div id="done" hidden>
+    <div class="film-view">
+      <div id="screenRoom">
+        <div id="reviewStage">
+          <video controls playsinline id="movie"></video>
+          <canvas id="tryFrame" hidden aria-hidden="true"></canvas>
+          <span id="tryLabel" hidden>试改预览</span>
+        </div>
+        <div id="filmTransport" hidden>
+          <button id="movieToggle" aria-label="播放成片"></button>
+          <time id="movieNow"></time>
+          <div id="movieTrack"><div id="movieTicks" aria-hidden="true"></div><input id="movieSeek" aria-label="成片进度" type="range" min="0" max="1" step="0.01" value="0"></div>
+          <time id="movieLength"></time>
+          <button id="movieMute" aria-label="静音成片"></button>
+          <input id="movieVolume" aria-label="成片音量" type="range" min="0" max="1" step=".01">
+          <button id="movieWide" aria-label="全屏播放"></button>
+        </div>
+      </div>
+      <div id="filmStrip" role="group" aria-label="成片镜头" hidden></div>
+      <div class="film-toolbar">
+        <a id="download" download><i data-lucide="download"></i>下载 MP4</a>
+        <a id="filmParent" target="_blank" rel="noopener" hidden>上一版<i data-lucide="arrow-up-right"></i></a>
+        <button id="filmReview" class="accent" disabled><i data-lucide="scan-eye"></i><span>导演组审片</span></button>
+      </div>
+      <div id="filmState" role="status"></div>
+    </div>
+    <section id="filmPanel" hidden aria-label="成片审片">
+      <div id="filmTabs" role="tablist" aria-label="审片视图"></div>
+      <div id="filmReport" tabindex="0" role="region" aria-label="审片报告"></div>
+      <div class="film-footer">
+        <span id="filmStatus"></span>
+        <a id="filmRestore" class="accent" target="_blank" rel="noopener" hidden>打开对应剪辑<i data-lucide="arrow-up-right"></i></a>
+        <button id="filmApply" class="accent" hidden><i data-lucide="check"></i><span>应用修改</span></button>
+      </div>
+    </section>
+  </div>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmReason">
+  <h2 id="confirmTitle">替换当前镜头？</h2>
+  <p id="confirmReason">已导入的视频会从时间线移除。</p>
+  <form method="dialog" class="dialog-actions">
+    <button class="secondary" value="no" autofocus>取消</button>
+    <button class="accent" value="yes"><i data-lucide="check"></i><span>确认替换</span></button>
+  </form>
+</dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

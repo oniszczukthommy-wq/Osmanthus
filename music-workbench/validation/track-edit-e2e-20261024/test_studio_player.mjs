@@ -69,6 +69,12 @@ await test('Space remains available for modal controls and does not start backgr
  const event={code:'Space',target:{closest:()=>null}};
  assert.equal(isPlaybackSpace(event),true);assert.equal(isPlaybackSpace(event,{modalOpen:true}),false);
 });
+await test('Space on lyrics, sliders and disclosures only activates the focused control',async()=>{
+ for (const role of ['[role="button"]','[role="slider"]','[role="menuitem"]','summary']) {
+  const target={closest:selector=>selector.split(',').includes(role)?{}:null};
+  assert.equal(isPlaybackSpace({code:'Space',target}),false);
+ }
+});
 await test('text spaces in inherited and nonstandard contenteditable fields do not control music',async()=>{
  // Browsers set isContentEditable for inherited editors, including descendants.
  assert.equal(isPlaybackSpace({code:'Space',target:{isContentEditable:true,closest:()=>null}}),false);

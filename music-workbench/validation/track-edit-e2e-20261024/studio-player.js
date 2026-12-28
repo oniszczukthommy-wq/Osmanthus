@@ -8,7 +8,7 @@ const clock=value=>`${Math.floor(seconds(value)/60)}:${String(Math.floor(seconds
 export function isPlaybackSpace(event,{modalOpen=false}={}){
  if(event.code!=='Space'||event.repeat||event.defaultPrevented||event.isComposing||event.ctrlKey||event.metaKey||event.altKey||modalOpen)return false;
  const target=event.target;
- return !target?.isContentEditable&&!target?.closest?.('input,textarea,select,button,a,audio,video,[role="textbox"],[contenteditable]:not([contenteditable="false"])');
+ return !target?.isContentEditable&&!target?.closest?.('input,textarea,select,button,a,audio,video,summary,[role="button"],[role="slider"],[role="menuitem"],[role="textbox"],[contenteditable]:not([contenteditable="false"])');
 }
 
 export function createPlaybackQueue(engine,{onChange=()=>{}}={}){
@@ -114,17 +114,17 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
  <div class="sp-actions">
  <div class="sp-versions" role="group" aria-label="同批版本" hidden><button type="button" aria-label="播放 A 版">A</button><button type="button" aria-label="播放 B 版">B</button></div>
  <button type="button" class="sp-compare" hidden>${icon('headphones')}对听</button>
- <button type="button" data-player="lyrics" aria-label="滚动歌词" title="滚动歌词" aria-pressed="false">词</button>
+ <button type="button" data-player="lyrics" aria-label="滚动歌词" title="滚动歌词" aria-pressed="false">${icon('captions')}</button>
  <button type="button" data-player="queue" aria-label="播放队列" aria-expanded="false" title="播放队列">${icon('list-music')}</button>
  <button type="button" data-player="favorite" aria-label="收藏当前歌曲" aria-pressed="false" title="收藏">${icon('heart')}</button>
  <button type="button" data-player="share" aria-label="分享当前歌曲" title="分享">${icon('share-2')}</button>
- <button type="button" data-player="more" aria-label="歌曲更多操作" aria-haspopup="menu" aria-expanded="false" title="更多">${icon('ellipsis')}</button>
+ <button type="button" data-player="more" aria-label="歌曲更多操作" aria-haspopup="menu" aria-controls="sp-actions-menu" aria-expanded="false" title="更多">${icon('square-menu')}</button>
  <button type="button" data-player="mute" aria-label="播放器静音" aria-pressed="false" title="静音">${icon('volume-2')}</button><input data-player-volume type="range" min="0" max="100" step="1" value="100" aria-label="播放器音量">
  <button type="button" data-player="details-toggle" aria-label="展开歌曲详情" aria-expanded="false" title="展开歌曲详情">${icon('panel-right')}</button></div>
  <span class="sp-status" data-player-status role="status" aria-live="polite" hidden></span>
  <section class="sp-loading-panel" data-player-loading role="status" aria-live="polite" hidden><span class="sp-loading-spinner" aria-hidden="true"></span><div><strong>正在加载歌曲</strong><p data-player-loading-title></p><small>音频准备好后自动播放</small></div><button type="button" data-player="cancel-loading" aria-label="取消歌曲加载">取消</button></section>
 
- <div class="studio-player-menu" role="menu" hidden><button role="menuitem" type="button" data-player="edit">${icon('pencil-line')}编辑歌曲</button><button role="menuitem" type="button" data-player="share">${icon('share-2')}分享歌曲</button><button role="menuitem" type="button" data-player="copy" ${onCopyShare?'':'hidden'}>${icon('link')}复制分享链接</button><button role="menuitem" type="button" data-player="export">${icon('download')}导出歌曲</button></div>`;
+ <div id="sp-actions-menu" class="studio-player-menu" aria-label="歌曲操作" role="menu" hidden><button role="menuitem" tabindex="-1" type="button" data-player="edit">${icon('pencil-line')}编辑歌曲</button><button role="menuitem" tabindex="-1" type="button" data-player="share">${icon('share-2')}分享歌曲</button><button role="menuitem" tabindex="-1" type="button" data-player="copy" ${onCopyShare?'':'hidden'}>${icon('link')}复制分享链接</button><button role="menuitem" tabindex="-1" type="button" data-player="export">${icon('download')}导出歌曲</button></div>`;
  root.append(footer);
  const q=selector=>footer.querySelector(selector),playButton=q('[data-player="play"]'),seek=q('[data-player-seek]'),volume=q('[data-player-volume]'),seekTrack=q('.sp-seek-track'),menu=q('.studio-player-menu');
  const wave=q('[data-player-wave]'), versions=q('.sp-versions'), compare=q('.sp-compare');
@@ -285,7 +285,22 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
   if(!state.id||!state.ready||controller.working)return;await engine.transport.seek(state.id,at);paint(true);
  }
  function changeVolume(value){value=Math.max(0,Math.min(1,Number(value)||0));if(value>0)lastNonzero=value;engine.transport.volume(value);if(preview){preview.muted=false;preview.volume=value;}paint(true);}
- function closeMenu(){menu.hidden=true;q('[data-player="more"]').setAttribute('aria-expanded','false');}
+ const more=q('[data-player="more"]');
+ const menuItems=()=>Array.from(menu.querySelectorAll('button:not([hidden],[disabled])'));
+ function openMenu(index=0){
+  menu.hidden=false;
+  more.setAttribute('aria-expanded','true');
+  menuItems().at(index)?.focus({preventScroll:true});
+ }
+ function closeMenu(returnFocus=menu.contains(document.activeElement)){
+  if(menu.hidden)return;
+  menu.hidden=true;
+  more.setAttribute('aria-expanded','false');
+  if(returnFocus)more.focus({preventScroll:true});
+ }
+ footer.addEventListener('focusout',event=>{
+  if(!menu.hidden && event.relatedTarget && event.relatedTarget!==more && !menu.contains(event.relatedTarget))closeMenu(false);
+ });
  async function edit(){closeMenu();const state=current();if(!state.id)return;cancelPending();await studio.openProject(state.id);}
  async function showDetails(drawer=false){closeMenu();const state=current();if(!state.id)return;if(onDetails)return onDetails(detailFor(state),{drawer});return edit();}
  function emitAction(name,callback){closeMenu();const state=current();if(!state.id)return;const detail=detailFor(state);if(callback)void safe(async()=>{await callback(detail);paint(true);});else root.dispatchEvent(new CustomEvent('osmanthus:'+name,{detail,bubbles:true}));}
@@ -296,7 +311,7 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
   if(action==='share')emitAction('share',onShare);if(action==='queue')emitAction('queue',onQueue);if(action==='favorite')emitAction('favorite',onFavorite);
   if(action==='details'||action==='details-toggle')void safe(()=>showDetails(action==='details-toggle'));if(action==='edit')void safe(edit);
   if(action==='copy'&&onCopyShare)emitAction('copy-share',onCopyShare);
-  if(action==='more'){menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden));}
+  if(action==='more'){if(menu.hidden)openMenu();else closeMenu(true);}
   if(action==='export')emitAction('export',onExport);
  }
  footer.addEventListener('click',onClick);
@@ -305,7 +320,10 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
  seek.addEventListener('pointerdown',()=>{scrubbing=true;scrubProject=current().id;});
  seek.addEventListener('input',()=>{const state=current(),at=Number(seek.value);q('[data-player-position]').textContent=clock(at);paintProgress(at,state.duration);clearTimeout(seekTimer);if(!scrubbing)seekTimer=setTimeout(()=>{if(current().id===state.id)void safe(()=>seekTo(at));},90);});
  seek.addEventListener('change',()=>{const id=scrubProject||current().id;scrubbing=false;scrubProject=null;if(current().id===id)void safe(()=>seekTo(Number(seek.value)));});
- seek.addEventListener('pointercancel',()=>{scrubbing=false;scrubProject=null;paint(true);});
+ function releaseSeek(){scrubbing=false;scrubProject=null;paint(true);}
+ seek.addEventListener('pointercancel',releaseSeek);
+ // A press without movement may not dispatch change. Let a real change commit first.
+ seek.addEventListener('lostpointercapture',()=>{if(scrubbing)requestAnimationFrame(()=>{if(scrubbing&&!seek.matches(':active'))releaseSeek();});});
  function onNativePlay(event){
   const audio=event.target;if(!audio?.dataset?.candidate||audio.paused)return;
   const request=nativeRequests.get(audio);if(request!==undefined&&request!==nativeIntent){audio.pause();return;}
@@ -325,8 +343,24 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
  const previousPausePreviews=window.pauseGenerationPreview;
  const pauseAllPreviews=()=>{previousPausePreviews?.();if(preview)preview.pause();};
  window.pauseGenerationPreview=pauseAllPreviews;
- function onDocumentClick(event){if(!footer.contains(event.target))closeMenu();}
- function onKey(event){if(event.key==='Escape')closeMenu();if(isPlaybackSpace(event,{modalOpen:!!document.querySelector('dialog[open]')})){event.preventDefault();void safe(toggle);}}
+ function onDocumentClick(event){if(!more.contains(event.target)&&!menu.contains(event.target))closeMenu(false);}
+ function onKey(event){
+  if(event.defaultPrevented)return;
+  if(event.target===more && ['ArrowDown','ArrowUp'].includes(event.key)){
+   event.preventDefault();openMenu(event.key==='ArrowUp'?-1:0);return;
+  }
+  if(!menu.hidden){
+   if(event.key==='Escape'){event.preventDefault();closeMenu(true);return;}
+   if(event.key==='Tab')closeMenu(true);
+   if(menu.contains(event.target)&&['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+    const items=menuItems();
+    if(!items.length)return;
+    const from=items.indexOf(document.activeElement);
+    const at=event.key==='Home'?0:event.key==='End'?items.length-1:event.key==='ArrowUp'?(from<1?items.length-1:from-1):(from+1)%items.length;
+    event.preventDefault();items[at].focus();return;
+   }
+  }
+  if(isPlaybackSpace(event,{modalOpen:!!document.querySelector('dialog[open]')})){event.preventDefault();void safe(toggle);}}
  document.addEventListener('click',onDocumentClick);document.addEventListener('keydown',onKey);
  function paint(force=false){
   if(closed)return;const state=current(),song=state.song||{},busy=controller.loading||!!nativeLoading;
@@ -349,11 +383,13 @@ export function initializeStudioPlayer(studio,{getSongs=()=>[],getSong=null,onSh
   const like=q('[data-player="favorite"]'),liked=!!song.favorite;like.setAttribute('aria-pressed',String(liked));like.setAttribute('aria-label',liked?'取消收藏当前歌曲':'收藏当前歌曲');
   for(const key of ['favorite','share','more','details','details-toggle','queue','lyrics'])for(const button of footer.querySelectorAll(`[data-player="${key}"]`))button.disabled=!state.id||!!song.empty;
   if(state.volume>0)lastNonzero=state.volume;
+  like.title=liked?'取消收藏':'收藏';
   const mute=q('[data-player="mute"]');setIcon(mute,state.volume>0?'volume-2':'volume-x');mute.setAttribute('aria-pressed',String(state.volume===0));mute.setAttribute('aria-label',state.volume>0?'播放器静音':'恢复播放器音量');
+  mute.title=state.volume>0?'静音':'恢复音量';
   if(document.activeElement!==volume)volume.value=Math.round(state.volume*100);volume.setAttribute('aria-valuetext',`${Math.round(state.volume*100)}%`);
   seek.disabled=!state.ready||busy||!state.duration;seek.max=state.duration||0;
   if(!scrubbing){seek.value=Math.min(state.duration,state.time)||0;q('[data-player-position]').textContent=clock(state.time);paintProgress(state.time,state.duration);}
-  seek.setAttribute('aria-valuetext',`${clock(state.time)}，共${clock(state.duration)}`);q('[data-player-duration]').textContent=state.kind==='preview'&&!state.duration&&song.media?.stream?'--:--':clock(state.duration);
+  seek.setAttribute('aria-valuetext',`${clock(scrubbing?Number(seek.value):state.time)}，共${clock(state.duration)}`);q('[data-player-duration]').textContent=state.kind==='preview'&&!state.duration&&song.media?.stream?'--:--':clock(state.duration);
   const text=studio.statusIsTransient?.(pendingMessage)?'':pendingMessage;q('[data-player-status]').hidden=!text;if(q('[data-player-status]').textContent!==text)q('[data-player-status]').textContent=text;
   const sk=JSON.stringify([state.id,state.kind,state.playing,busy]);if(sk!==stateKey){stateKey=sk;onStateChange?.({...state,busy});root.dispatchEvent(new CustomEvent('osmanthus:playback',{detail:{id:state.id,kind:state.kind,playing:state.playing,busy},bubbles:true}));}
   const ended=lastId===state.id&&lastPlaying&&!state.playing&&!manualPause&&!busy&&state.duration>0&&state.time>=state.duration-.08&&lastTime<state.duration;

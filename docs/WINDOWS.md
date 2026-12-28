@@ -18,7 +18,8 @@
 4. 双击 **`Verify-Osmanthus.cmd`** 执行离线自检，看到 `OK` 后即可启动。仅使用本地编辑时跳过密钥配置。需要云端功能时再用记事本打开根目录 `.env`，填写对应的自有密钥。
 
    - `DEEPSEEK_API_KEY`：歌词、对话和 MV 规划。
-   - `YINCHAO_API_KEY`：歌曲生成。
+   - 百炼北京的 `BAILIAN_MUSIC_API_KEY` 和 `BAILIAN_MUSIC_WORKSPACE_ID` 用于默认歌曲生成、参考创作及修订。
+   - `YINCHAO_API_KEY` 用于手动切换音潮。
    - `DASHSCOPE_API_KEY`：歌曲封面、MV 图片和视频。
    - 需要付费 MV 生成时，把 `MV_DISABLE_MODELS=1` 改为 `0`，并核对本地图片/视频预算；预算值不替代供应商账户限额。
 

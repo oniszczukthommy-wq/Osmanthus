@@ -24,7 +24,7 @@
         <select id="library" aria-label="选择歌曲">
           <option value="">选择歌曲</option>
         </select>
-        <button id="record">录哼唱</button><button id="import" class="light">导入歌曲</button>
+        <button id="record">录哼唱</button><button id="import" class="light" aria-label="导入歌曲" title="导入歌曲"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>导入歌曲</span></button>
       </div>
     </header>
     <main>
@@ -34,7 +34,7 @@
           <h1 id="name"></h1>
           <span id="current" class="version"></span>
           <div class="space"></div>
-          <a id="refine" class="text-link" href="/refine">编辑歌词与短片 →</a>
+          <a id="refine" class="text-link" href="/refine">歌词与短片<svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
         </div>
         <section class="transport">
           <div id="waveform">
@@ -47,14 +47,14 @@
           </div>
           <div id="times"></div>
           <div class="row playbar">
-            <button id="toggle" class="round" aria-label="播放">▶</button><output id="elapsed"></output
-            ><span id="totalTime"></span> <span id="monitor"></span>
+            <button id="toggle" class="round" aria-label="播放"><svg class="tool-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M7 4v16l13-8Z"/></svg></button><output id="elapsed"></output
+            ><span id="totalTime" title="歌曲时长"></span> <span id="monitor"></span>
             <div class="space"></div>
             <div class="row rangeControls">
               <label>选区 <input id="from" type="number" min="0" step=".01" aria-label="选区开始秒" /></label>
               <span>至</span
               ><label><input id="to" type="number" step=".01" aria-label="选区结束秒" /> 秒</label>
-              <button id="listen">试听选区</button>
+              <button id="listen"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 16v-4a9 9 0 1 1 18 0v4M3 14h4v6H5a2 2 0 0 1-2-2ZM21 14h-4v6h2a2 2 0 0 0 2-2Z"/></svg>试听选区</button>
             </div>
           </div>
         </section>
@@ -67,12 +67,12 @@
       </div>
       <section id="welcome" hidden>
         <div class="rt-start">
-          <div class="rt-copy"><div class="rt-kicker">编曲与歌手</div>
+          <div class="rt-copy">
             <h1>从一段旋律开始</h1>
-            <p aria-live="polite">录下哼唱或导入歌曲，调整音符和节奏。每次改编都能保留一个试听版本。</p>
+            <p aria-live="polite">录下哼唱，调整音符和节奏，试听不同版本。</p>
             <div class="rt-actions">
-              <button type="button" class="light" data-trigger="record">录一段哼唱</button>
-              <button type="button" data-trigger="import">导入歌曲</button>
+              <button type="button" class="light" data-trigger="record"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><span>录一段哼唱</span></button>
+              <button type="button" data-trigger="import"><svg class="tool-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg><span>导入歌曲</span></button>
             </div>
           </div>
           <div class="rt-art rt-albums" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -98,19 +98,19 @@
               <div id="guide">双击网格添加音符，也可以识别选区内的哼唱</div>
             </div>
             <div class="row properties">
-              <button id="plus" title="添加音符">＋ 音符</button>
+              <button id="plus" title="添加音符"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>音符</button>
               <label>音高 <input type="number" id="pitch" min="0" max="127" step="1" /></label>
               <label>起点 <input id="onset" type="number" step=".01" min="0" /></label>
               <label>时长 <input id="lengthSec" type="number" step=".01" min=".01" /></label>
               <label>力度 <input id="velocity" type="number" min="1" max="127" step="1" /></label>
               <button id="deleteNote" class="link">删除</button><span class="space"></span
-              ><button id="undo" title="撤销上次音符修改">撤销</button>
+              ><button id="undo" title="撤销上次音符修改"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 9h10a6 6 0 0 1 0 12H9 M9 4 4 9l5 5"/></svg>撤销</button>
             </div>
             <div class="row scoreInfo">
               <small id="stats"></small>
               <div class="space"></div>
               <button id="solo" class="link">试听单轨</button
-              ><button id="midiOut" class="link">导出 MIDI</button>
+              ><button id="midiOut" class="link"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导出 MIDI</button>
             </div>
             <div id="controlRow" class="row">
               <select id="mode" aria-label="编曲方式">
@@ -136,7 +136,7 @@
                 ></label
               >
               <div class="space"></div>
-              <button id="create" class="light">生成试听版</button>
+              <button id="create" class="light"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-7v4"/></svg>生成试听版</button>
             </div>
             <small id="modeHelp"></small>
           </section>
@@ -149,9 +149,9 @@
             <div id="order"></div>
             <div class="row spread tail">
               <label>器乐过门 <input id="bridge" type="number" value="4" min="1" max="30" /> 秒</label>
-              <button id="addBridge">插入过门</button>
+              <button id="addBridge"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>插入过门</button>
               <div class="space"></div>
-              <output id="newLength"></output><button id="reorder" class="light">生成试听版</button>
+              <output id="newLength"></output><button id="reorder" class="light"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-7v4"/></svg>生成试听版</button>
             </div>
           </section>
         </div>
@@ -161,7 +161,6 @@
             <div class="space"></div>
             <small>保留原版</small>
           </div>
-          <p id="compareTip">先听改动，再将选中的版本写回歌曲。</p>
           <div id="takes"></div>
           <div id="changes" hidden>
             <h3>改动明细</h3>

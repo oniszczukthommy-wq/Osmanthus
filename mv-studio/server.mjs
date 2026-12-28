@@ -12,6 +12,7 @@ import {createWan3Tasks} from './wan3-tasks.mjs';
 import {createMVPlanner} from './ai-mv-planner.mjs';
 import {createAIMVWorkflow} from './ai-mv-workflow.mjs';
 import {createMVDirector} from './mv-director.mjs';
+import {crewConnection} from './mv-crew-provider.mjs';
 import {createAliImage} from './aliyun-image.mjs';
 import {createAliSpeech} from './aliyun-speech.mjs';
 import {createCanvasPrompts} from './canvas-prompts.mjs';
@@ -41,6 +42,7 @@ for(const x of ['uploads','jobs','versions'])fs.mkdirSync(path.join(DATA,x),{rec
 const json=(file,value)=>{fs.writeFileSync(file+'.tmp',JSON.stringify(value,null,2));fs.renameSync(file+'.tmp',file)},read=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file))}catch{return fallback}},uid=()=>crypto.randomUUID(),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const key=process.env.MV_DISABLE_MODELS==='1'?'':process.env.DEEPSEEK_API_KEY||env.DEEPSEEK_API_KEY||'',model=process.env.DEEPSEEK_MODEL||env.DEEPSEEK_MODEL||'deepseek-flash';
 const aliKey=process.env.MV_DISABLE_MODELS==='1'?'':process.env.DASHSCOPE_API_KEY||env.DASHSCOPE_API_KEY||'';
+const crewProvider=crewConnection(process.env,{key,model});
 const textUsage=createTextUsage({data:DATA}),textFetch=textUsage.wrapFetch(globalThis.fetch);
 // Provider watermarks ship on by default. Set MV_MODEL_WATERMARK=0 only when your
 // jurisdiction and provider terms allow an unmarked AI-generated export.
@@ -50,7 +52,7 @@ const aliVideo=createAliVideo({data:DATA,key:aliKey,workspace:process.env.DASHSC
 const aiPlanner=createMVPlanner({data:DATA,key,model,fetchImpl:textFetch});
 const aiMV=createAIMVWorkflow({data:DATA,planner:aiPlanner,video:aliVideo,audioPath,probe,ffmpeg:ff});
 const tasks=new Map();
-function capability(){return{kind:'local-ai-music-video-workspace',mvDirectorAssetExport:true,mvDirectorShotRetry:true,mvDirectorRegenerateShot:true,mvDirectorMultimodel:true,mvDirectorVisualStyle:true,mvDirectorImportShots:true,mvDirectorShotPreviewImport:true,mvDirectorEditScript:true,mvDirectorAssetVersions:true,mvDirectorRelip:true,wan3:wan3?.capabilities()||{available:false,reason:'尚未启用'},freeRender:fs.existsSync(ff)&&fs.existsSync(fp),deepseek:!!key,aliyunVideo:aliVideo.capabilities(),canvas:{image:imageModel.capabilities(),imageVideo:imageVideo.capabilities(),speech:speechModel.capabilities(),vision:canvasVision.capabilities(),asr:canvasAudio.capabilities(),editing:fs.existsSync(ff)&&fs.existsSync(fp),visualAnalysis:!!aliKey},asr:canvasAudio.capabilities().available,platformLinks:false,comfy:{available:false,reason:'当前视频使用阿里万相API。'},sample:fs.existsSync(path.join(PUBLIC,'assets/sample-song.mp3'))};}
+function capability(){return{kind:'local-ai-music-video-workspace',mvDirectorCrew:!!crewProvider,mvCrewModels:crewProvider?.models??null,mvDirectorAssetExport:true,mvDirectorShotRetry:true,mvDirectorRegenerateShot:true,mvDirectorMultimodel:true,mvDirectorVisualStyle:true,mvDirectorImportShots:true,mvDirectorShotPreviewImport:true,mvDirectorEditScript:true,mvDirectorAssetVersions:true,mvDirectorRelip:true,wan3:wan3?.capabilities()||{available:false,reason:'尚未启用'},freeRender:fs.existsSync(ff)&&fs.existsSync(fp),deepseek:!!key,aliyunVideo:aliVideo.capabilities(),canvas:{image:imageModel.capabilities(),imageVideo:imageVideo.capabilities(),speech:speechModel.capabilities(),vision:canvasVision.capabilities(),asr:canvasAudio.capabilities(),editing:fs.existsSync(ff)&&fs.existsSync(fp),visualAnalysis:!!aliKey},asr:canvasAudio.capabilities().available,platformLinks:false,comfy:{available:false,reason:'当前视频使用阿里万相API。'},sample:fs.existsSync(path.join(PUBLIC,'assets/sample-song.mp3'))};}
 function audioPath(source){if(source.id!=='sample'&&!/^[a-f0-9-]{36}\.(mp3|wav|m4a|aac|flac|ogg|opus)$/.test(source.id))throw Error('音频来源无效');const p=source.id==='sample'?path.join(PUBLIC,'assets/sample-song.mp3'):path.join(DATA,'uploads',source.id);let stat;try{stat=fs.lstatSync(p);}catch{throw Error('找不到原音频，请重新上传');}if(!stat.isFile()||stat.isSymbolicLink())throw Error('原音频文件无效，请重新上传');return p;}
 function probe(file){return mediaProcessing.probe(file);}
 function waveform(file){return mediaProcessing.waveform(file);}
@@ -77,7 +79,7 @@ const canvasAudio=createCanvasAudioTools({data:DATA,ffmpeg:ff,probe,resolveAsset
 // verified. Their own budget/idempotency gates remain mandatory after opt-in.
 const seedance25=process.env.MV_DISABLE_MODELS!=='1'&&process.env.MV_ENABLE_SEEDANCE_25==='1'?createSeedance25Video({data:DATA,key:process.env.ARK_API_KEY||'',probe,materialStore:materials,budgetCny:Number(process.env.SEEDANCE_BUDGET_CNY||0),reserveCnyPerSecond:Number(process.env.SEEDANCE_RESERVE_CNY_PER_SECOND||0),allowedOutputHosts:(process.env.SEEDANCE_OUTPUT_HOSTS||'').split(',').map(x=>x.trim()).filter(Boolean)}):null;
 const wan3=process.env.MV_DISABLE_MODELS!=='1'&&process.env.MV_ENABLE_WAN3==='1'?createWan3Tasks({data:DATA,key:aliKey,workspace:process.env.DASHSCOPE_WORKSPACE_ID||'',materials,resolveAudioSource:audioPath,probe,ffmpeg:ff,budgetCny:Number(process.env.WAN3_BUDGET_CNY||20)}):null;
-const mvDirector=createMVDirector({data:DATA,key,model,image:imageModel,video:imageVideo,videoProviders:{seedance25,wan3},materials,audioPath,probe,ffmpeg:ff,fetchImpl:textFetch});
+const mvDirector=createMVDirector({data:DATA,key,model,crewProvider,image:imageModel,video:imageVideo,videoProviders:{seedance25,wan3},materials,audioPath,probe,ffmpeg:ff,fetchImpl:textFetch});
 function resolveCanvasAsset(id){
  if(UUID.test(id||'')){const local=materials.asset(id);if(local)return local;const video=aliVideo.asset(id);if(video)return video;const picture=imageModel.asset(id);if(picture)return picture;const speech=speechModel.asset(id);if(speech)return speech;}
  if(id==='sample')return{file:path.join(PUBLIC,'assets/sample-song.mp3'),kind:'audio'};
@@ -250,6 +252,17 @@ export function createServer({media=mediaProcessing}={}){const {probe,waveform}=
    if(signature!==bundle.manifest.signature)return send(409,{error:'素材清单已变化，请重新检查后下载'});
    res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Osmanthus-MV-assets.zip"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
    try{await streamZip(bundle.entries,res);}catch(error){res.destroy(error);}return;
+  }
+  const directorTiming=route.match(/^\/api\/mv-director\/([a-f0-9-]{36})\/timing$/);
+  if(method==='POST'&&directorTiming)return send(200,await mvDirector.timing(directorTiming[1],JSON.parse(await body(req,8192))));
+  const directorCrew=route.match(/^\/api\/mv-director\/([a-f0-9-]{36})\/crew$/);
+  if(method==='POST'&&directorCrew){
+    const input=JSON.parse(await body(req,24576));
+    if(res.destroyed)return;
+    const abort=new AbortController(),stop=()=>abort.abort();
+    res.once('close',stop);
+    try{return send(200,await mvDirector.crew(directorCrew[1],input,abort.signal));}
+    finally{res.off('close',stop);}
   }
   if(method==='POST'&&route==='/api/mv-director/jobs')return send(202,{job:mvDirector.start(JSON.parse(await body(req)))});
   if(method==='POST'&&route==='/api/mv-director/recover'){const {job_id,confirmed}=JSON.parse(await body(req));return send(202,{job:mvDirector.recover(job_id,{confirmed})});}

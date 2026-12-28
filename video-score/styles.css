@@ -223,3 +223,20 @@ dialog::backdrop { background:#020713ba; backdrop-filter:blur(10px) }
 @media(prefers-reduced-motion:reduce){
   *,*::before { transition:none!important; animation:none!important }
 }
+
+#cut-transport {display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#0f121a;margin:12px 0}
+#cut-transport #cut-play {display:grid;place-items:center;flex:none;min-width:38px;width:38px;min-height:38px;height:38px;background:#f5f7ff;color:#0f131a;border:0;border-radius:50%;padding:0}
+#cut-transport #cut-play:is(:focus-visible,:hover) {background:var(--accent)}
+#cut-rail {flex:1;position:relative;height:40px;display:grid;align-items:center;min-width:0}
+#cut-rail::before {content:"";height:5px;border-radius:10px;background:linear-gradient(to right,var(--accent) var(--played,0%),#475060 var(--played,0%))}
+#cut-marks, #cut-rail #cut-cursor {position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+#cut-marks {pointer-events:none}
+#cut-marks i {position:absolute;height:16px;width:3px;top:12px;border-radius:5px;background:var(--accent)}
+#cut-rail #cut-cursor {appearance:none;background:transparent;cursor:pointer}
+#cut-cursor::-webkit-slider-thumb {appearance:none;width:14px;height:14px;border-radius:50%;background:#f5f7ff;box-shadow:0 1px 3px #0009}
+#cut-cursor::-moz-range-thumb {width:14px;height:14px;border-radius:50%;background:#f5f7ff}
+#cut-now {font-size:14px;min-width:7ch;text-align:right;font-variant-numeric:tabular-nums}
+#volume, #fit-length, #accent-list button {min-height:38px}
+#accent-list button+button {min-width:38px;font-size:17px}
+.panel :is(.source-download,.download,.manual-actions a) {display:inline-flex;align-items:center;min-height:38px;font-size:14px}
+.panel .toggle {min-height:36px;display:inline-flex;align-items:center;gap:6px}

@@ -88,14 +88,14 @@ const progressLabels={
  preparing:'正在准备编辑音轨…',
 };
 
-export function creationProgress(value){
+export function creationProgress(value,{compact=false}={}){
  const batch=value.batch||value,candidates=batch.candidates||[];
  if(value.error||batch.error)return value.error||batch.error;
  if(batch.stage==='preparation_error')return '音轨准备未完成，请重试';
  if(batch.stage==='error')return '本次创作未完成，请重试';
  if(batch.stage==='ready')return '可以继续编辑';
  const complete=candidates.filter(c=>c.media?.complete||c.download_ready).length;
- if(candidates.length&&complete===candidates.length)return '试听并选择喜欢的一版';
+ if(candidates.length&&complete===candidates.length)return compact?'':'试听并选择喜欢的一版';
  if(candidates.some(c=>c.media?.complete||c.media?.preview_complete||c.media?.stream))return '可试听';
  return progressLabels[batch.stage]||'';
 }

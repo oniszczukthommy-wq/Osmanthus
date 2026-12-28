@@ -43,3 +43,121 @@ dialog{box-shadow:0 24px 80px #1c172b35}dialog::backdrop{background:#28232c80}
 .blueprint-references{margin:20px 0;padding:15px;border:1px solid #efedf1;border-radius:12px;background:#faf9fb}.reference-heading{display:flex;justify-content:space-between;gap:10px;font-size:13px}.reference-heading span{color:#948e9a;font-size:12px}.reference-list{display:flex;flex-wrap:wrap;gap:10px}.reference-card{display:flex;flex-direction:column;gap:5px;width:110px;min-width:0;padding:6px;border:1px solid #e9e6ed;border-radius:9px;background:#fff}.reference-card img{width:100%;height:92px;object-fit:cover;border-radius:6px}.reference-card>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#625b69;font-size:11px}.reference-card button{margin-top:auto;padding:5px;font-size:11px}.blueprint-references .buttons{margin-top:10px}.blueprint-references .hint{margin:6px 0 12px}
 @media(max-width:600px){.reference-card{width:86px}.reference-card img{height:74px}}
 .top #export-assets:not([hidden]){margin-left:auto;padding:8px 12px;white-space:nowrap}.top #export-assets:not([hidden])~a:last-child{margin-left:0}.export-list{padding-left:20px;color:#625b69;font-size:13px;line-height:1.8;max-height:180px;overflow:auto}dialog h3{font-size:14px}
+
+/* Keep long edit forms scrollable while the title and decision controls stay visible. */
+html[data-record-mv=workspace] #dialog[open] {
+  overflow:hidden;max-height:min(90dvh,900px);padding:0;
+}
+#dialog form {
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(calc(90dvh - 2px),898px);
+  grid-template-columns:minmax(0,1fr);
+}
+#dialog form #dialog-title {padding:21px 22px 12px;margin:0}
+#dialog form #dialog-body {
+  overflow:auto;padding:2px 22px;overscroll-behavior:contain;scrollbar-width:thin;
+  scroll-padding-block:12px;min-width:0;
+}
+#dialog-body>:first-child {margin-top:0}
+#dialog-body>:last-child {margin-bottom:10px}
+html[data-record-mv] #dialog form footer {margin-top:8px;padding:14px 22px 18px}
+#dialog form footer button[hidden],#dialog-body :is(.error,.hint):empty,.mv-range-status:empty {display:none!important}
+#dialog .edit-shot {border-color:var(--os-line);min-inline-size:0}
+#dialog .edit-shot legend {color:var(--os-ink)}
+#dialog #dialog-body .alert {background:var(--mv-tint);color:var(--os-text);border-color:var(--mv-rule)}
+#dialog .timed-shot-times {grid-template-columns:repeat(2,minmax(0,1fr))}
+#dialog .timed-shot-times input {min-width:0;font-variant-numeric:tabular-nums}
+#dialog .character-choice {
+  padding:6px 10px;gap:7px;min-height:38px;border:1px solid var(--os-line);border-radius:10px;
+  cursor:pointer;background:var(--os-control);font-size:14px;
+}
+#dialog :is(.candidate-option,.character-choice):has(:focus-visible) {outline:2px solid var(--os-accent);outline-offset:1px}
+#dialog .character-choice:has(input:checked) {border-color:var(--mv-rule);color:var(--os-accent);background:var(--mv-tint)}
+#dialog :is(.candidate-option,.character-choice):has(input:disabled) {opacity:.5;cursor:not-allowed}
+#dialog .candidate-option img {width:100%;display:block}
+#dialog .candidate-option span {max-width:100%;overflow-wrap:anywhere}
+#dialog .candidate-option {cursor:pointer}
+#dialog :is(.character-choice,.candidate-option) input {width:16px;height:16px;flex:none;margin:0;accent-color:var(--os-accent)}
+#dialog .buttons {display:flex;gap:9px;flex-wrap:wrap}
+#dialog .buttons button,#dialog .button,.workspace .mv-range-play,#export-assets:not([hidden]) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;font-size:14px;
+}
+.workspace .reference-card>span {color:var(--os-muted);font-size:13px}
+.workspace .reference-card button {min-height:35px;font-size:13px}
+.workspace .mv-range input[type=range] {min-height:30px;accent-color:var(--os-accent)}
+.workspace .mv-range-play[aria-pressed=true] {color:var(--os-accent);border-color:var(--mv-rule)}
+#dialog .shot-ref-list {scroll-snap-type:x proximity}
+#dialog .shot-ref {scroll-snap-align:start}
+@media(max-width:600px) {
+  #dialog form #dialog-title {padding:17px 16px 12px}
+  #dialog form #dialog-body {padding:2px 16px}
+  html[data-record-mv] #dialog form footer {padding:12px 14px 14px}
+  #dialog .buttons button {flex:1;min-height:42px;padding-inline:8px}
+  #dialog form :is(textarea,input:not([type=checkbox],[type=radio]),select) {font-size:16px}
+  #dialog .character-choice,.workspace .mv-range-play {min-height:43px}
+}
+html[data-record-mv=workspace] body>.top :is(a,.gh-mv-main,#export-assets:not([hidden])) {min-height:40px}
+html[data-record-mv=workspace] body>.top a {display:inline-flex;align-items:center}
+@media(max-width:650px) {
+  html[data-record-mv=workspace] body>.top :is(a,.gh-mv-main,#export-assets:not([hidden])) {min-height:44px}
+  html[data-record-mv=workspace] body>.top :is(a:nth-of-type(2),.gh-mv-main,#export-assets:not([hidden])) {font-size:13px}
+  html[data-record-mv=workspace] body>.top #export-assets:not([hidden]) {min-width:0;white-space:nowrap}
+}
+.workspace.mv-edit .shot-toolbar {
+  flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 14px);
+}
+.workspace.mv-edit .shot-toolbar :is(button,.shot-tool) {width:36px;height:36px;border-radius:10px;padding:0}
+@media(hover:none),(max-width:650px){
+  .workspace.mv-edit .shot-toolbar {position:static;opacity:1;max-width:100%;padding:6px 0;justify-content:center}
+  .workspace.mv-edit .shot-media:has(.shot-toolbar) {display:flex;flex-direction:column}
+  .workspace.mv-edit .shot-toolbar :is(button,.shot-tool) {width:44px;height:44px}
+}
+
+html[data-record-mv=workspace] .mv-edit :is(.mode-card,.visual-style-card)[aria-pressed=true] {
+  color:var(--os-accent);border-color:var(--mv-rule);background:var(--mv-tint)
+}
+html[data-record-mv=workspace] .mv-edit :is(.mode-card,.visual-style-card):enabled:hover {border-color:var(--mv-rule)}
+html[data-record-mv=workspace] .mv-edit .mode-card strong {font-size:15px;font-weight:620}
+html[data-record-mv=workspace] .mv-edit .visual-style-card strong {font-size:14px}
+html[data-record-mv=workspace] .mv-edit .mv-range label {font-size:14px;color:#c6cedf}
+html[data-record-mv=workspace] .mv-edit .mv-range-play {font-size:14px;min-height:42px;padding-inline:17px;border-radius:22px}
+html[data-record-mv=workspace] .mv-edit .mv-range-play[aria-pressed=true] {background:var(--mv-tint);color:var(--os-accent)}
+html[data-record-mv=workspace] .mv-edit .buttons :is(button,.button).primary,
+html[data-record-mv=workspace] #dialog footer button.primary {
+  font-size:15px;min-height:45px;font-weight:660;padding-inline:20px
+}
+html[data-record-mv=workspace] :is(.mv-edit,#dialog) button.primary:disabled {
+  opacity:1;background:#303642;color:#aeb8ca;border-color:transparent
+}
+html[data-record-mv=workspace] #dialog :is(.timed-shot-times label,.buttons button) {font-size:14px}
+html[data-record-mv=workspace] #dialog .buttons button:disabled {opacity:.65;cursor:not-allowed}
+html[data-record-mv=workspace] #dialog .buttons [data-segment-remove]:hover:enabled {background:#ffac9115;color:#ffbaad}
+@media(max-width:600px){
+  html[data-record-mv=workspace] .mv-edit .mode-card strong {font-size:14px}
+  html[data-record-mv=workspace] .mv-edit .mv-range-play {min-height:44px}
+  html[data-record-mv=workspace] .mv-edit .buttons button.primary {padding-inline:14px}
+  html[data-record-mv=workspace] #dialog footer button.primary {padding-inline:12px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-record-mv=workspace] :is(.mv-edit,#dialog) :is(button,a,summary),
+  html[data-record-mv=workspace] :is(.mv-edit,#dialog) :is(button,a,summary):active {transform:none!important;transition:none!important}
+}
+
+html[data-record-mv=workspace] {
+  body>.top #export-assets:not([hidden]) {margin-inline:auto 0}
+  body>.top #export-assets:not([hidden])~a[data-library] {margin-left:0}
+  #app .music-facts #music-fact-values {gap:9px 20px}
+  #app .music-facts #music-fact-values span {background:transparent;padding:0;font-size:14px;color:#bdc7db;line-height:1.65;font-variant-numeric:tabular-nums}
+  #app .card#blueprint h1 {font-weight:670;letter-spacing:.005em}
+  #lyrics-range-warning:not([hidden]) {margin:10px 0 0;color:#ffafab;font-size:14px}
+  @media(max-width:650px){
+    body>.top:has(#export-assets:not([hidden])) {display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:8px 12px;min-height:60px}
+    body>.top:has(#export-assets:not([hidden])) #project-title {display:none}
+    body>.top #export-assets:not([hidden]) {order:0;min-width:40px;width:40px;padding:0;gap:0;justify-content:center;font-size:0}
+    body>.top #export-assets:not([hidden]) svg {width:19px;height:19px}
+    body>.top:has(.gh-mv-main) .gh-mv-main {padding-inline:10px}
+  }
+  @media(max-width:365px){
+    body>.top:has(#export-assets:not([hidden])) {gap:6px;padding-inline:8px}
+    body>.top:has(.gh-mv-main) .gh-mv-main {padding-inline:7px;gap:4px}
+  }
+}
