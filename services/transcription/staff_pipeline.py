@@ -9,11 +9,24 @@ import subprocess
 import sys
 import tempfile
 
+# The worker uses its own interpreter. Only the standard-library JSON helper is shared.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'music'))
+from json_compat import replace_json_file
+
 
 def write(path, data):
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, encoding='utf-8', delete=False) as tmp:
-        json.dump(data, tmp, ensure_ascii=False, allow_nan=False)
-    os.replace(tmp.name,path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, encoding='utf-8', delete=False) as tmp:
+            temporary = Path(tmp.name)
+            json.dump(data, tmp, ensure_ascii=False, allow_nan=False)
+        replace_json_file(temporary, path)
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def _voices(events):

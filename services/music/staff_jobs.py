@@ -310,6 +310,7 @@ class StaffJobs:
             raise ValueError('本机谱库目录不可用')
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.lock = threading.Lock()
+        self.state_io = threading.Lock()
         self.worker = None
         self.slots = threading.BoundedSemaphore(2)
         with self._guard():
@@ -322,12 +323,18 @@ class StaffJobs:
             file_lock.flock(guard, file_lock.LOCK_EX)
             yield
 
+    def _save_state(self, folder, state):
+        # Polling a job must release its read handle before a Windows rename.
+        with self.state_io:
+            save_json(folder / 'state.json', state)
+
     def _read(self, identifier):
         if not _valid_id(identifier):
             raise ValueError('转谱任务编号无效')
         try:
             path = _safe(self.directory / identifier / 'state.json')
-            state = json.loads(path.read_text(encoding='utf-8'))
+            with self.state_io:
+                state = json.loads(path.read_text(encoding='utf-8'))
             if (not isinstance(state, dict) or state.get('id') != identifier or
                     state.get('stage') not in ('queued', 'ready', 'error', *ACTIVE)
                     or type(state.get('created_at')) not in (float, int)):
@@ -473,7 +480,7 @@ class StaffJobs:
                          analysis_key=analysis_key)
             self._reuse(folder, state, rows)
             save_json(folder / 'options.json', options)
-            save_json(folder / 'state.json', state)
+            self._save_state(folder, state)
             folder.rename(self.directory / identifier)
             self._kick()
             return self._public(state)
@@ -516,7 +523,7 @@ class StaffJobs:
                     for stale in rows:
                         if stale['stage'] in ACTIVE:
                             stale.update(stage='error', error='上次转谱意外中断，可用原曲重新生成')
-                            save_json(self.directory / stale['id'] / 'state.json', stale)
+                            self._save_state(self.directory / stale['id'], stale)
                     job = min((s for s in rows if s['stage'] == 'queued'),
                               key=lambda s: s['created_at'], default=None)
                     if not job:
@@ -524,7 +531,7 @@ class StaffJobs:
                         return
                     folder = self.directory / job['id']
                     job['stage'] = 'decoding'
-                    save_json(folder / 'state.json', job)
+                    self._save_state(folder, job)
                 self._process(folder, job, rows)
 
     def _process(self, folder, job, rows):
@@ -545,7 +552,7 @@ class StaffJobs:
                 if abs(vocal_duration - duration) > .2:
                     raise ValueError('人声音轨与原曲时长不一致，请核对工程')
             job.update(stage='transcribing', duration=duration)
-            save_json(folder / 'state.json', job)
+            self._save_state(folder, job)
             result = _verify(folder, _pipeline(folder))
             transcription = _transcription(folder)
             if transcription:
@@ -562,4 +569,4 @@ class StaffJobs:
                 (folder / 'analysis.wav').unlink(missing_ok=True)
             except OSError:
                 pass  # Never lose the completed score if a temporary WAV is still locked.
-        save_json(folder / 'state.json', job)
+        self._save_state(folder, job)

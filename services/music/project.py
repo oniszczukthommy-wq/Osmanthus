@@ -1,7 +1,7 @@
 """Canonical project state and sample-accurate, non-destructive segment edits."""
 from __future__ import annotations
 from studio_paths import data_root
-from json_compat import read_json_text
+from json_compat import read_json_text, replace_json_file
 from copy import copy,deepcopy
 import hashlib, json, math, os, re, time, uuid
 from pathlib import Path
@@ -20,7 +20,7 @@ def save_json(path, value):
         with temp.open('x',encoding='utf-8') as output:
             json.dump(value,output,ensure_ascii=False,indent=2)
             output.flush();os.fsync(output.fileno())
-        os.replace(temp,path)
+        replace_json_file(temp, path)
     finally:
         try:temp.unlink(missing_ok=True)
         except OSError:pass

@@ -37,6 +37,48 @@ def cache_bytes(directory):
     return sum(p.stat().st_size for p in directory.iterdir() if '-' in p.name and p.suffix in ('.wav','.json'))
 
 
+class AtomicPublicationTests(unittest.TestCase):
+    @staticmethod
+    def busy(code):
+        error = PermissionError('Windows reader still holds the file')
+        error.winerror = code
+        return error
+
+    def test_brief_windows_reader_retries_only_final_rename(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'state.json'
+            save_json(path, {'stage': 'queued'})
+            real_replace = os.replace
+            errors = iter([self.busy(5), self.busy(32), self.busy(33), None])
+
+            def publish(source, target):
+                self.assertEqual(json.loads(path.read_text()), {'stage': 'queued'})
+                error = next(errors)
+                if error is not None:
+                    raise error
+                real_replace(source, target)
+
+            with patch('json_compat.os.replace', side_effect=publish), patch('json_compat.time.sleep') as sleep:
+                save_json(path, {'stage': 'ready'})
+            self.assertEqual(sleep.call_count, 3)
+            self.assertEqual(json.loads(path.read_text()), {'stage': 'ready'})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_persistent_or_unrelated_errors_keep_state_and_clean_up(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'state.json'
+            save_json(path, {'stage': 'queued'})
+            original = path.read_bytes()
+            for reason, expected in [(self.busy(32), 6), (PermissionError('denied'), 1), (OSError('full'), 1)]:
+                with self.subTest(error=reason), patch('json_compat.os.replace', side_effect=reason) as rename, \
+                        patch('json_compat.time.sleep'):
+                    with self.assertRaises(OSError):
+                        save_json(path, {'stage': 'ready'})
+                    self.assertEqual(rename.call_count, expected)
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertEqual(list(path.parent.iterdir()), [path])
+
+
 class ProjectStorageTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='osmanthus-storage-')
