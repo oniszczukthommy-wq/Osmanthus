@@ -1,5 +1,5 @@
 """Local immutable singer candidates; creation never modifies the live mixer."""
-from studio_paths import CODE
+from studio_paths import CODE, VALIDATION
 from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
@@ -7,7 +7,7 @@ import argparse, hashlib, json, os, shutil, subprocess, threading, time, uuid
 import numpy as np,soundfile as sf
 from project import ROOT,save_json
 from scores import Scores,BASE as SCORE_BASE
-BASE=ROOT.parent/'vocal-resinging-20261025';JOBS=ROOT/'vocal-jobs';PYTHON=venv_python(SCORE_BASE/'.venv');ENGINE='qixuan-score-resinging-1'
+BASE=VALIDATION/'vocal-resinging-20261025';JOBS=ROOT/'vocal-jobs';PYTHON=venv_python(SCORE_BASE/'.venv');ENGINE='qixuan-score-resinging-1'
 PRESETS=[{'id':'qixuan-2.7.0','name':'绮萱 · 清亮女声','enabled':False,'reason':'用户反馈声音机械、不自然，已停用此方案','attribution':'AI 合成；绮萱；DiffSinger；声码器 OpenVPI Team','scope':'仅保留实验记录'}]
 
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()

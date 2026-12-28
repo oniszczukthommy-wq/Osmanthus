@@ -17,8 +17,13 @@ test('new canvas routes preserve real registry/mv/edit/audio origins and import 
  encode(['-f','lavfi','-i','color=c=orange:s=96x80','-frames:v','1',jpg]);
  encode(['-f','lavfi','-i','color=c=0x263e4f:s=96x80:r=24','-f','lavfi','-i','sine=frequency=440:sample_rate=16000','-t','2','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',video]);
  
- const previous={MV_DATA_DIR:process.env.MV_DATA_DIR,MV_DISABLE_MODELS:process.env.MV_DISABLE_MODELS},nativeFetch=globalThis.fetch;process.env.MV_DATA_DIR=data;process.env.MV_DISABLE_MODELS='1';let referenceDownloads=0,cdnDownloads=0;const externalRequests=[];
- globalThis.fetch=async(input,options)=>{const url=new URL(typeof input==='string'||input instanceof URL?input:input.url);if(['127.0.0.1','localhost'].includes(url.hostname))return nativeFetch(input,options);externalRequests.push(url.href);assert.ok(true,'local requests only');assert.equal(options?.method||'GET','GET');assert.equal(new Headers(options?.headers).has('authorization'),false);if(url.hostname==='res.example.invalid'){assert.equal(options?.redirect,'manual');cdnDownloads++;return new Response(fs.readFileSync(jpg),{headers:{'Content-Type':'image/jpeg'}});}assert.equal(url.pathname,'/res/read_file');referenceDownloads++;if(redirects.has(url.href))return new Response(null,{status:302,headers:{Location:redirects.get(url.href)}});return new Response(fs.readFileSync(jpg),{headers:{'Content-Type':'image/jpeg'}});};
+ const previous={MV_DATA_DIR:process.env.MV_DATA_DIR,MV_DISABLE_MODELS:process.env.MV_DISABLE_MODELS},nativeFetch=globalThis.fetch;process.env.MV_DATA_DIR=data;process.env.MV_DISABLE_MODELS='1';const externalRequests=[];
+ globalThis.fetch=async(input,options)=>{
+  const url=new URL(typeof input==='string'||input instanceof URL?input:input.url);
+  if(['127.0.0.1','localhost'].includes(url.hostname))return nativeFetch(input,options);
+  externalRequests.push(url.origin);
+  throw new Error('Canvas tools must stay offline during this test');
+ };
  const {createServer}=await import('../server.mjs');const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base=`http://127.0.0.1:${server.address().port}`;
  const project={...makeProject(),id:id(),studio:{ratio:'16:9',canvas:createCanvasDocument()}};
  const sourceId=id()+'.wav';
@@ -56,9 +61,8 @@ test('new canvas routes preserve real registry/mv/edit/audio origins and import 
    ]){const material=await upload('protected.jpg',jpg),file=path.join(data,folder,name);write(file,record(material));assert.equal((await request('/api/materials/'+material.id,undefined,'DELETE')).status,409,folder);fs.unlinkSync(file);assert.equal((await request('/api/materials/'+material.id,undefined,'DELETE')).status,200,folder);}
   });
   await t.test('tampered MV cannot become an unverified audio source and invalid video parameters fail before any model call',async()=>{
-   const downloadsBefore=referenceDownloads;
    fs.appendFileSync(path.join(mvDir,'mv.mp4'),'changed');const response=await tool('extract-audio',{request_id:id(),asset_id:'mv:'+mv,start:0,end:.5});assert.notEqual(response.status,200);assert.equal((await fetch(base+`/files/jobs/${mv}/mv.mp4`)).status,404);
-   const invalid=await tool('generation',{request_id:id(),kind:'video',prompt:'长文本'.repeat(1000),ratio:'3:2',duration:14});assert.equal(invalid.status,400);assert.match(invalid.data.error,/画幅/);assert.equal(referenceDownloads,downloadsBefore);
+   const invalid=await tool('generation',{request_id:id(),kind:'video',prompt:'长文本'.repeat(1000),ratio:'3:2',duration:14});assert.equal(invalid.status,400);assert.match(invalid.data.error,/画幅/);assert.deepEqual(externalRequests,[]);
    assert.equal((await request('/api/canvas/generation?project_id=invalid',undefined,'GET')).status,400);
   });
  }finally{await new Promise(resolve=>server.close(resolve));globalThis.fetch=nativeFetch;for(const[key,value]of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}fs.rmSync(root,{recursive:true,force:true});}

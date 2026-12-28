@@ -78,6 +78,26 @@ def verify_copy(temporary, checks):
     value = child(code, root=fixture)
     checks['server_preserves_explicit_root'] = value == {'parent': str(fixture), 'child': str(fixture)}
 
+    library = temporary / '独立 作品库' / 'new'
+    value = child("""
+import json, workflow, scores, svc, vocals
+print(json.dumps({
+    'stream': str(workflow.STREAM.__file__),
+    'score': str(scores.BASE),
+    'singing': str(vocals.BASE),
+    'conversion': str(svc.BASE),
+    'runs': str(workflow.RUNS),
+    'jobs': [str(m.JOBS) for m in (scores, vocals, svc)],
+}))
+""", root=library)
+    checks['engines_stay_in_installation'] = (
+        value['stream'] == str(VALIDATION / 'yinchao-streaming-20261024/server.py')
+        and value['score'] == str(VALIDATION / 'vocal-score-20261024')
+        and value['singing'] == value['conversion'] == str(VALIDATION / 'vocal-resinging-20261025'))
+    checks['jobs_stay_in_new_library'] = (
+        value['runs'] == str(library / 'workflow/runs') and (library / 'workflow/runs').is_dir()
+        and value['jobs'] == [str(library / name) for name in ('score-jobs', 'vocal-jobs', 'svc-jobs')])
+
     with tempfile.TemporaryDirectory(prefix='music-root-check-') as temporary:
         workbench = (Path(temporary) / 'isolated-workbench').resolve()
         identifier = str(uuid.uuid4())

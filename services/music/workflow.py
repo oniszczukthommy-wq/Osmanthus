@@ -1,6 +1,6 @@
 """Resumable song creation -> streaming -> separation -> canonical project."""
 from __future__ import annotations
-from studio_paths import CODE
+from studio_paths import CODE, VALIDATION
 from json_compat import read_json_text
 import hashlib, importlib.util, json, os, re, shutil, subprocess, sys, threading, time, uuid
 import urllib.error, urllib.request
@@ -12,9 +12,9 @@ import native_lyrics
 import music_providers as music
 from provider_errors import lyrics_curl_failure, split_curl_response
 
-spec=importlib.util.spec_from_file_location('workbench_song_stream',ROOT.parent/'yinchao-streaming-20261024/server.py')
+spec=importlib.util.spec_from_file_location('workbench_song_stream',VALIDATION/'yinchao-streaming-20261024/server.py')
 STREAM=importlib.util.module_from_spec(spec);spec.loader.exec_module(STREAM)
-STREAM.ROOT=ROOT/'workflow';STREAM.ROOT.mkdir(exist_ok=True)
+STREAM.ROOT=ROOT/'workflow';STREAM.ROOT.mkdir(parents=True, exist_ok=True)
 RUNS=STREAM.ROOT/'runs';RUNS.mkdir(exist_ok=True)
 PROJECTS=ROOT/'projects';PROJECTS.mkdir(exist_ok=True)
 TERMINAL=('ready','error','awaiting_selection')

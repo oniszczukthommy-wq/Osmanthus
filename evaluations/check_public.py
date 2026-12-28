@@ -33,8 +33,12 @@ class DemoSources(HTMLParser):
 
 def check_docs():
     docs = list(ROOT.glob('*.md')) + list((ROOT / 'docs').rglob('*.md'))
-    for folder in ('agents', 'examples', 'evaluations', 'music-workbench', 'mv-studio'):
+    for folder in ('agents', 'examples', 'evaluations', 'music-workbench', 'mv-studio', 'video-score'):
         docs.append(ROOT / folder / 'README.md')
+    for pattern in ('music-workbench/tools/*.md', 'music-workbench/validation/*/README.md',
+                    'mv-studio/GUIDED-MV.md', 'mv-studio/docs/*.md',
+                    'services/music/resources/*/README.md', 'apps/music-studio/assets/*/CREDITS.md'):
+        docs.extend(ROOT.glob(pattern))
     for source in docs:
         text = source.read_text(encoding='utf-8')
         prose = re.sub(r'```.*?```', '', text, flags=re.S)

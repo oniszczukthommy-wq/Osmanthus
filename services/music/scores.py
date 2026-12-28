@@ -1,12 +1,12 @@
 """Durable, read-only lead-vocal score jobs, independent of mixer state."""
-from studio_paths import CODE
+from studio_paths import CODE, VALIDATION
 from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
 import argparse, hashlib, json, math, os, re, shutil, subprocess, threading, time, uuid
 from project import ROOT,save_json
 from vocal_sources import lead_vocal_source
-BASE=ROOT.parent/'vocal-score-20261024';PYTHON=venv_python(BASE/'.venv');JOBS=ROOT/'score-jobs';ENGINE='singing-score-review-2'
+BASE=VALIDATION/'vocal-score-20261024';PYTHON=venv_python(BASE/'.venv');JOBS=ROOT/'score-jobs';ENGINE='singing-score-review-2'
 
 def valid_id(value):
  try:return str(uuid.UUID(value))==value

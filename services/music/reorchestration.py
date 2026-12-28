@@ -1,11 +1,12 @@
 """Revoice a known authored piano harmony as playable, strummed guitar.
 
 This does not transcribe separated audio. Source harmony remains a hypothesis
-from runtime_support import file_lock as fcntl
 from the original piano job. MIDI/string constraints are measured separately
 from the human listening verdict.
 """
 from copy import deepcopy
+from runtime_support import file_lock as fcntl, media_tool
+from studio_paths import VALIDATION
 from pathlib import Path
 import hashlib, itertools, json, os, subprocess, tempfile, time
 import numpy as np
@@ -90,8 +91,8 @@ def synthesize(notes,tempo,output,name,string_channels=False):
     for tick,on,pitch,velocity,channel in sorted(events,key=lambda e:(e[0],e[1])):
         track.append(mido.Message('note_on' if on else 'note_off',channel=channel,note=pitch,velocity=velocity if on else 0,time=tick-previous));previous=tick
     midi.save(output/(name+'.mid'))
-    result=subprocess.run([str(media_tool(ROOT.parent/'audio-runtime/env/bin/fluidsynth')),'-ni','-g','0.6','-o','synth.reverb.active=0','-o','synth.chorus.active=0',
-        '-F',str(output/(name+'.wav')),'-r','44100',str(ROOT.parent/'instrument-generaluser/GeneralUser-GS.sf2'),str(output/(name+'.mid'))],capture_output=True,timeout=60)
+    result=subprocess.run([str(media_tool(VALIDATION/'audio-runtime/env/bin/fluidsynth')),'-ni','-g','0.6','-o','synth.reverb.active=0','-o','synth.chorus.active=0',
+        '-F',str(output/(name+'.wav')),'-r','44100',str(VALIDATION/'instrument-generaluser/GeneralUser-GS.sf2'),str(output/(name+'.mid'))],capture_output=True,timeout=60)
     if result.returncode:raise ValueError('吉他音源渲染失败')
     return sf.read(output/(name+'.wav'),dtype='float32',always_2d=True)
 

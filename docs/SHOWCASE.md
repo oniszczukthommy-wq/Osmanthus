@@ -1,6 +1,6 @@
 # 从两句歌词到一个镜头
 
-[返回首页](../README.md)　/　[打开示例说明](../examples/README.md)　/　[有声 MP4](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)
+[返回首页](../README.md)　/　[打开示例说明](../examples/README.md)　/　[下载有声 MP4](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)
 
 这里有两个可以分别复现的练习。先听四小节编曲，再用一首公开样曲对听、剪片。截图来自实际工作台，整条路线不需要模型密钥。
 
@@ -44,6 +44,6 @@
 
 [![应用第 3 镜修改后导出的节拍 MV 片段](../examples/media/preview.gif)](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)
 
-[播放有声版本](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)　·　[查看编排与审片的实现](../agents/README.md)　·　[核对验证范围](../evaluations/README.md)
+[下载有声版本](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)　·　[查看编排与审片的实现](../agents/README.md)　·　[核对验证范围](../evaluations/README.md)
 
 视频由本地节拍 MV 导出，发布版压缩了分辨率与码率。这次没有调用云端生成或审片。音乐为 Adeline Yeo (HP) 的 [《心跳的声音》](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，经节选、淡入淡出、调音、配画与重新编码。
