@@ -2,6 +2,7 @@
 from __future__ import annotations
 from json_compat import read_json_text
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
+from importlib.util import find_spec
 from pathlib import Path
 from media_paths import media_file
 from prepared_cache import prepared_assets_valid
@@ -13,6 +14,12 @@ MAX_BYTES = 150 * 1024 * 1024
 MAX_SECONDS = 600
 EXTENSIONS = {'.mp3', '.wav', '.flac', '.m4a'}
 LABELS = {'vocals':'人声', 'drums':'鼓组', 'bass':'贝斯', 'other':'其他伴奏'}
+
+def dependency_problem():
+    # The worker runs with this interpreter. Check availability without importing Torch.
+    if any(find_spec(name) is None for name in ('numpy', 'soundfile', 'torch', 'torchaudio', 'demucs')):
+        return '本机缺少分轨组件，请安装音频工具后重启桂花。'
+    return None
 
 def valid_id(value):
     try: return str(uuid.UUID(value)) == value
@@ -121,8 +128,9 @@ class StemSplit:
             return {'project_id':identifier}
 
     def capabilities(self):
-        problem=fine_problem(self.root)
-        return {'standard':True,'fine':problem is None,'fine_error':problem}
+        missing=dependency_problem()
+        problem=missing or fine_problem(self.root)
+        return {'standard':not missing,'standard_error':missing,'fine':problem is None,'fine_error':problem}
 
     def start(self, stream, length, filename, quality='standard'):
         if quality not in ('standard','fine'): raise ValueError('分轨模式无效')
@@ -133,6 +141,7 @@ class StemSplit:
         if extension not in EXTENSIONS: raise ValueError('请上传 MP3、WAV、FLAC 或 M4A 格式的音频')
         stem=''.join(c for c in filename[:-len(extension)] if c.isprintable()).strip()
         filename=(stem[:180-len(extension)] or 'audio')+filename[-len(extension):]
+        if (problem:=dependency_problem()): raise ValueError(problem)
         with self.lock:
             for f in self.directory.glob('*/state.json'):
                 try:

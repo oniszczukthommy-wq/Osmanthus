@@ -30,7 +30,7 @@ body:has(#lyric-pv[open]) { overflow:hidden }
   & .pv-options [data-pv=aspect] {margin-left:10px}
   & [data-pv=export],& [data-pv=ok] {background:var(--lime);color:#0b1101;padding:0 16px;font-weight:640;margin-left:7px}
   & [data-pv=export]:hover:enabled,& [data-pv=ok]:hover:enabled {background:#e2ff8c;color:#111506}
-  & .pv-body {display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,27vw,450px);min-height:0}
+  & .pv-body {display:grid;grid-template-columns:minmax(0,1fr) clamp(352px,29vw,460px);min-height:0}
   & .pv-main {display:grid;grid-template-rows:minmax(0,1fr) 70px auto;min-height:0;padding:24px 30px 21px}
   & .pv-stage {display:grid;place-items:center;min-height:0;position:relative;background:#08090c;border-radius:11px;overflow:hidden;cursor:pointer}
   & iframe {border:0;width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
@@ -67,6 +67,7 @@ body:has(#lyric-pv[open]) { overflow:hidden }
   & [data-row] {display:grid;grid-template-columns:1fr auto;align-items:center;min-height:56px;border-radius:10px}
   & [data-row]:hover {background:#ffffff06}
   & [data-pv=line] {display:grid;grid-template-columns:39px 1fr;justify-content:start;gap:10px;width:100%;height:auto;min-height:56px;white-space:normal;word-break:break-word;padding:11px 4px 11px 12px;text-align:left;font-size:15px;color:#b4bbcb;line-height:1.65}
+  & [data-pv=line] span {text-wrap:balance}
   & [data-pv=line]:hover {background:none}
   & [data-pv=line] i {font-style:normal;color:#565e70;font-size:13px;margin:0 4px}
   & [data-pv=line] time {font-size:12px;color:#777e90}
@@ -81,7 +82,7 @@ body:has(#lyric-pv[open]) { overflow:hidden }
   & .pv-range {gap:12px;color:var(--muted)}
   & .pv-range select {flex:1;color:#e0e5f0;text-overflow:ellipsis;font-size:13px}
   & .pv-meta {margin-top:7px;color:var(--muted)}
-  & .pv-meta a {font-size:11px;font-weight:550;letter-spacing:.12em;text-decoration:none;color:inherit}
+  & .pv-meta a {display:inline-flex;align-items:center;min-height:36px;font-size:12px;font-weight:550;letter-spacing:.12em;text-decoration:none;color:inherit}
   & .pv-meta a:hover {color:white}
   & [data-pv=project] {font-size:13px}
   & .pv-split {grid-column:1/-1;display:grid;gap:6px;padding:3px 9px 9px}
@@ -102,7 +103,7 @@ body:has(#lyric-pv[open]) { overflow:hidden }
   &.is-cinema .pv-main {padding:0;grid-template-rows:1fr 60px}
   &.is-cinema .pv-transport {padding-inline:18px}
 }
-@media(hover:hover) {
+@media(hover:hover) and (min-width:806px) {
   #lyric-pv [data-row]:not(:hover,:focus-within,[aria-current=true],.is-editing) .pv-actions button:not([aria-pressed=true]) {opacity:0}
 }
 @media(max-width:940px) {
@@ -163,4 +164,12 @@ body:has(#lyric-pv[open]) { overflow:hidden }
   #lyric-pv .pv-options {gap:2px}
   #lyric-pv .pv-options button:not([data-pv=export]) {padding:0 2px}
   #lyric-pv .pv-options select {padding:0 2px;font-size:12px;flex-shrink:0}
+}
+#lyric-pv .pv-top button[data-pv=close],
+#lyric-pv :is(.pv-transport,.pv-heading,.pv-actions,.pv-split) button {min-width:36px;min-height:36px}
+#lyric-pv .pv-options :is(button,select) {min-height:36px;min-width:36px}
+@media(max-width:365px) {
+  #lyric-pv .pv-options :is(select,button) {font-size:12px;padding-inline:3px}
+  #lyric-pv .pv-top button[data-pv=export] {font-size:0;min-width:36px;gap:0;padding-inline:6px}
+  #lyric-pv .pv-top button[data-pv=export] svg {display:block}
 }

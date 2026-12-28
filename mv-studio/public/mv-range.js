@@ -1,3 +1,4 @@
+import {icon} from './icons.js';
 // Local audio selection for the real MV workspace. No audio is uploaded.
 const MAX_WAVE_BYTES=16_000_000, MAX_WAVE_SECONDS=240;
 const waveCache=new Map();
@@ -52,11 +53,16 @@ async function readPeaks(url){
 export function mountMvRange({host,audio,startInput,endInput,duration,disabled=false}={}){
   if(!host||!audio||!startInput||!endInput)throw Error('选段组件缺少必要控件');
   let disposed=false,values=null,total=Number(duration);
-  host.innerHTML='<div class="mv-range"><canvas width="700" height="88" role="img" aria-label="音乐波形，选中片段会高亮"></canvas><p class="mv-range-status" role="status">正在本机读取波形…</p><label>开始位置<input type="range" class="mv-range-start" aria-label="拖动选择开始时间" min="0" step="0.1"></label><label>结束位置<input type="range" class="mv-range-end" aria-label="拖动选择结束时间" min="0" step="0.1"></label><button type="button" class="mv-range-play">试听选中片段</button><p class="hint">波形仅在本机读取；拖动滑杆或输入秒数选段。</p></div>';
+  host.innerHTML='<div class="mv-range"><canvas width="700" height="88" role="img" aria-label="音乐波形，选中片段会高亮"></canvas><p class="mv-range-status" role="status">正在本机读取波形…</p><label>开始位置<input type="range" class="mv-range-start" aria-label="拖动选择开始时间" min="0" step="0.1"></label><label>结束位置<input type="range" class="mv-range-end" aria-label="拖动选择结束时间" min="0" step="0.1"></label><button type="button" class="mv-range-play" aria-pressed="false"></button></div>';
   const canvas=host.querySelector('canvas'),status=host.querySelector('.mv-range-status'),startSlider=host.querySelector('.mv-range-start'),endSlider=host.querySelector('.mv-range-end'),button=host.querySelector('.mv-range-play');
   startSlider.disabled=endSlider.disabled=button.disabled=!!disabled;
   function range(){const a=startInput.value.trim(),b=endInput.value.trim();return a&&b?audioRange(Number(a),Number(b),total):null;}
-  const player=createRangePlayer(audio,range,text=>{if(!disposed){if(text)status.textContent=text;button.textContent=player.isActive()?'停止试听':'试听选中片段';}});
+  function playback(active){
+    button.setAttribute('aria-pressed',String(active));
+    button.innerHTML=active?icon('stop')+'停止试听':icon('play')+'试听选段';
+  }
+  playback(false);
+  const player=createRangePlayer(audio,range,text=>{if(!disposed){if(text)status.textContent=text;playback(player.isActive());}});
   function paint(){const ctx=canvas.getContext('2d');if(!ctx)return;const {width:w,height:h}=canvas;ctx.clearRect(0,0,w,h);const accent=getComputedStyle(host).getPropertyValue('--os-accent').trim()||'#d4ff59';ctx.fillStyle='#10131a';ctx.fillRect(0,0,w,h);const r=range();if(r){ctx.fillStyle='#242d37';ctx.fillRect(w*r.start/total,0,w*(r.end-r.start)/total,h);}ctx.fillStyle='#677285';(values||[]).forEach((v,i)=>{const t=i*total/values.length;ctx.fillStyle=r&&t>=r.start&&t<=r.end?accent:'#677285';const height=Math.max(2,v*(h-8));ctx.fillRect(i*w/values.length,(h-height)/2,Math.max(1,w/values.length-1),height);});}
   function sync(){if(!Number.isFinite(total)||total<=0){status.textContent='歌曲时长不可用，请重新选择音乐';startSlider.disabled=endSlider.disabled=button.disabled=true;return;}startSlider.max=endSlider.max=String(total);startSlider.value=startInput.value||'0';endSlider.value=endInput.value||String(total);paint();}
   const update=(which,value)=>{if(!Number.isFinite(total)||total<=0)return;let n=Math.max(0,Math.min(total,Number(value)));if(!Number.isFinite(n))return;const other=which==='start'?Number(endInput.value):Number(startInput.value);if(which==='start'&&Number.isFinite(other))n=Math.min(n,Math.max(0,other-.1));if(which==='end'&&Number.isFinite(other))n=Math.max(n,Math.min(total,other+.1));const field=which==='start'?startInput:endInput;field.value=String(Math.round(n*1000)/1000);field.dispatchEvent(new Event('input',{bubbles:true}));player.stop();sync();};
@@ -65,7 +71,7 @@ export function mountMvRange({host,audio,startInput,endInput,duration,disabled=f
   const src=localAudioUrl(audio.currentSrc||audio.src,location.href);
   if(!src)status.textContent='音频地址不可用，请重新选择音乐';
   else if(total>MAX_WAVE_SECONDS)status.textContent='歌曲较长，暂不绘制波形，仍可输入时间试听';
-  else readPeaks(src).then(peaks=>{if(disposed)return;values=peaks;status.textContent='波形已在本机生成';paint();}).catch(error=>{if(!disposed)status.textContent=String(error.message||'无法绘制波形，仍可输入时间试听');});
+  else readPeaks(src).then(peaks=>{if(disposed)return;values=peaks;status.textContent='';paint();}).catch(error=>{if(!disposed)status.textContent=String(error.message||'无法绘制波形，仍可输入时间试听');});
   function dispose(){if(disposed)return;disposed=true;player.dispose();startSlider.removeEventListener('input',startDrag);endSlider.removeEventListener('input',endDrag);startInput.removeEventListener('input',onInput);endInput.removeEventListener('input',onInput);button.removeEventListener('click',onClick);audio.removeEventListener('loadedmetadata',onMeta);}
   return {dispose};
 }

@@ -202,7 +202,7 @@ html,body,#os-mix-28 {background:var(--os-bg);color:var(--os-ink)}
 #os-mix-28 .stem-page .stem-drop-icon {background:var(--os-accent);color:var(--os-on-accent);border-radius:50%}
 #os-mix-28 .stem-page .stem-eyebrow {color:var(--os-soft)}
 #scene-browser[open] {background:var(--os-panel);color:var(--os-ink);border-radius:22px}
-#scene-browser[open] button:is([aria-pressed=true],[data-apply]),
+#scene-browser[open] button[aria-pressed=true],
 #gh-assistant[open] .gh-body .gh-apply {color:var(--os-on-accent);background:var(--os-accent)}
 #gh-assistant[open] {--accent:var(--os-accent);background:var(--os-panel);color:var(--os-ink)}
 #gh-assistant[open] .gh-card {background:var(--os-bg);border-color:var(--os-line)}
@@ -418,4 +418,31 @@ html,body,#os-mix-28 {background:var(--os-bg);color:var(--os-ink)}
  #os-mix-28.is-home .style-library .style-library-use{padding:6px 8px}
  #os-mix-28.is-home .style-library .style-library-use span:last-child{display:none}
  #os-mix-28.is-home .style-library .style-library-credit summary{width:22px}
+}
+
+#os-mix-28.is-home .style-library {
+  .style-library-heading .os-preview-status:empty {display:none}
+  .style-library-credit summary {width:36px;height:36px;border-radius:50%}
+  .style-library-credit summary:is(:hover,:focus-visible),.style-library-credit[open] summary {background:var(--os-tint);color:var(--os-accent)}
+  .style-library-card .os-save {min-width:36px;min-height:36px}
+}
+
+#os-mix-28.is-home .style-library {
+  .style-library-card-body {position:relative}
+  .style-library-card:has(details[open]) {z-index:5;position:relative}
+  .style-library-credit summary {width:36px;height:36px}
+  .creditSheet {position:absolute;left:0;bottom:46px;z-index:5;width:max(100%,202px);max-width:calc(100vw - 24px);border-radius:16px;background:#101522f2;backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px #ffffff1c,0 15px 42px #0007;padding:15px 16px;display:grid;gap:7px;text-align:left}
+  .creditSheet strong {font-size:16px;font-weight:620;color:white}
+  .style-library-credit .creditSheet p {font-size:13px;color:#c4cde0;line-height:1.5;margin:0}
+  .creditSheet a {display:inline-block;padding-block:4px;color:#d5e8b0;text-underline-offset:3px}
+  .creditSheet .style-library-description {overflow:visible;display:block}
+  .style-library-credit:not([open]) .creditSheet{display:none}
+}
+#os-mix-28 .os-deck .os-volume input.os-level {height:38px;cursor:pointer;background:transparent;appearance:none}
+#os-mix-28 .os-deck .os-level::-webkit-slider-runnable-track{height:4px;border-radius:8px;background:linear-gradient(90deg,var(--os-accent) var(--level,65%),#ffffff42 var(--level,65%))}
+#os-mix-28 .os-deck .os-level::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--os-accent);margin-top:-5px}
+#os-mix-28 .os-deck .os-level::-moz-range-track{height:4px;background:#ffffff50}
+@media(prefers-reduced-motion:no-preference){
+ #os-mix-28 .style-library-credit[open] .creditSheet {animation:creditIn .17s ease-out}
+ @keyframes creditIn {from{opacity:0;translate:0 5px}}
 }

@@ -254,7 +254,7 @@
     movie.playbackRate = 1;
     mix.pause();
     listen.pause();
-    $('play').textContent = '▶';
+    $('play').querySelector('path').setAttribute('d','M7 4v16l13-8Z');
     $('play').setAttribute('aria-label', '播放');
   }
   function seek(t) {
@@ -304,7 +304,7 @@
       await mix.play();
       if (token !== playToken) return;
       audioStarted = true;
-      $('play').textContent = 'Ⅱ';
+      $('play').querySelector('path').setAttribute('d','M7 5h3v14H7zM15 5h3v14h-3z');
       $('play').setAttribute('aria-label', '暂停');
       tick();
     } catch (err) {
@@ -360,13 +360,13 @@
   };
   document.addEventListener('keydown', (e) => {
     if (
-      e.code === 'Space' &&
+      e.code === 'Space' && !e.defaultPrevented && !document.querySelector('dialog[open]') &&
       project &&
       !busy &&
       !e.target.closest('input,button,a,select,summary,textarea')
     ) {
       e.preventDefault();
-      play();
+      if (!e.repeat) play();
     }
   });
   const accents = () => draft.style === 'import' ? project.tracks.music?.accents || [] : [];
@@ -544,7 +544,7 @@
           pos.max = at(project.duration);
           pos.step = 0.001;
           pos.value = e.time.toFixed(3);
-          pos.setAttribute('aria-label', '音效起点，单位秒');
+          pos.setAttribute('aria-label', '音效起点，单位秒，第 ' + (index+1) + ' 条');
           pos.onchange = () =>
             move(e.id, Number.isFinite(pos.valueAsNumber) ? at(pos.valueAsNumber) : e.time);
           const label = document.createElement('label');
@@ -555,7 +555,7 @@
           range.min = 0;
           range.max = 1.5;
           range.value = e.gain;
-          range.setAttribute('aria-label', '单条音效音量');
+          range.setAttribute('aria-label', '单条音效音量，第 ' + (index+1) + ' 条');
           const out = document.createElement('output');
           out.value = pct(e.gain);
           range.oninput = () => (out.value = pct(range.value));
@@ -563,6 +563,7 @@
           const mute = button(e.mute ? '取消静音' : '静音', () => {
             edit(() => (e.mute = !e.mute));
             mute.textContent = e.mute ? '取消静音' : '静音';
+            mute.setAttribute('aria-label', mute.textContent + '第 ' + (index+1) + ' 条音效');
             pressed(mute, e.mute);
             renderPoints();
           });
@@ -582,6 +583,9 @@
               info();
             })
           );
+          for(const control of row.querySelectorAll('button:not(.n)')){
+            control.setAttribute('aria-label',control.textContent+'第 '+(index+1)+' 条音效');
+          }
           return row;
         })
     );
@@ -637,6 +641,7 @@
         });
         function refresh() {
           mute.textContent = draft[k] ? (max === 1 ? '关闭' : '静音') : '恢复';
+          mute.setAttribute('aria-label', mute.textContent + tag.textContent);
           pressed(mute, !draft[k]);
           input.value = draft[k];
           out.value = pct(draft[k]);
@@ -720,13 +725,13 @@
     $('transcribe').disabled = cloudPending || !caps.asr || !project.meta.has_audio;
     $('cueProvider').disabled = cloudPending;
     $('speechHint').textContent = project.meta.has_audio
-      ? '仅发送视频原声。返回文本和时间戳，可逐句检查后导出。'
+      ? '仅发送视频原声，返回带时间戳的字幕。'
       : '原视频没有音轨，无需转写。';
     $('assistCost').textContent =
       project.render_only ? '成片在本机编辑。使用云端辅助需另行导入视频素材。'
       : !caps.ali && !caps.ark
         ? '本机未启用云端辅助。已有的分析结果仍可查看。'
-        : '新分析可能按量计费，发送前会再次确认。相同请求优先从本机读取。';
+        : '新分析可能按量计费，提交前会再次确认。优先读取本机记录。';
   }
   function cloudParams(task) {
     return {
@@ -888,6 +893,9 @@
     (task === 'cue' ? showCue : showSpeech)(res);
     return true;
   }
+  $('submitCloud').addEventListener('keydown', e => {
+    if (e.repeat && ['Enter',' '].includes(e.key)) e.preventDefault();
+  });
   function confirmCloud(task, statement) {
     const dialog = $('submitCloud');
     dialog.returnValue = 'cancel';

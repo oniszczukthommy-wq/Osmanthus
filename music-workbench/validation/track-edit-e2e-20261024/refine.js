@@ -14,6 +14,19 @@ const unique=()=>crypto.randomUUID();
 let state,rows=[],peaks=[],dirty=false,locked=false,selection=[0,0],anchor=-1,heard,stopAt,drag;
 let ops=0,playingLine=-1,chosen=new Set(),sessions=[],recommendations=[],tapRows=[],marks=[],toastTimer,pollTimer;
 let pinId=null;
+const removed=[];
+function clearRemoved(){
+  removed.length=0;
+  $('restoreLine').hidden=true;
+}
+$('restoreLine').onclick=()=>{
+  const old=removed.pop();
+  if(!old)return;
+  rows.splice(old.index,0,old.line);
+  anchor=-1;setDirty(old.dirty);renderRows();
+  $('restoreLine').hidden=!removed.length;
+  $('lines').children[old.index]?.querySelector('[data-line]')?.focus();
+};
 function say(message,error=false,delay=4200){
   clearTimeout(toastTimer);
   $('toast').hidden=!message;
@@ -28,6 +41,7 @@ function problem(e){
 async function busy(fn,label=''){
   if(locked)return;
   locked=true;
+  const origin=document.activeElement;
   document.body.classList.add('pending');
   const controls=[$('workspace'),$('empty'),document.querySelector('header')];
   for(const el of controls)el.inert=true;
@@ -38,6 +52,7 @@ async function busy(fn,label=''){
     locked=false;
     for(const el of controls)el.inert=false;
     document.body.classList.remove('pending');
+    if(document.activeElement===document.body&&origin?.isConnected)origin.focus({preventScroll:true});
   }
 }
 async function api(path,data,headers={}){
@@ -53,9 +68,11 @@ const fileUrl=(type,name)=>apiRoot+route(type+'/'+enc(name));
 const post=(action,params={})=>api(route(action),{revision:state.revision,...params});
 const titleOf=id=>id==='original'?'原版':state.versions.find(v=>v.id===id)?.label||'候选';
 function clean(){if(dirty)throw new Error('请先保存时间轴，再进行这项操作。');}
-function canLeave(){return !dirty||confirm('时间轴尚未保存，确定放弃这些改动吗？');}
+const ask=window.confirmMusicAction;
+function canLeave(){return !dirty||ask({title:'放弃时间轴改动？',message:'当前修改尚未保存，切换歌曲后将丢失。',accept:'放弃改动',cancel:'继续编辑',danger:true});}
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 function setDirty(value){
+  if(!value)clearRemoved();
   dirty=value;
   $('saveState').textContent=dirty?'有未保存的修改':'已保存在本机';
   $('save').disabled=!dirty;
@@ -72,7 +89,7 @@ async function library(){
   $('recent').innerHTML=local.songs.slice(0,4).map(item=>`<button data-open="${esc(item.id)}">${esc(item.title)}<span>${clock(item.duration)}</span></button>`).join('');
 }
 async function open(id){
-  if(!id||!canLeave()){$('library').value=state?.id||'';return;}
+  if(!id||!(await canLeave())){$('library').value=state?.id||'';return;}
   const result=id.startsWith('song:')?await api('/open',{origin:id.slice(5)}):await api('/'+enc(id));
   await init(result);
 }
@@ -88,12 +105,12 @@ async function init(result){
   $('speed').value='';$('speed').placeholder='自动';$('suggestions').replaceChildren();
   $('sessions').replaceChildren();
   history.replaceState(null,'','/refine?id='+enc(state.id));
-  selection=[0,Math.min(15,state.duration)];
+  selection=[0,Math.min(15,state.duration)];$('parts').scrollLeft=0;
   setDirty(false);renderRows();select(...selection);setAudio(state.active,0,false);
   renderVersions();renderAssets();renderJobs();tab('takes');await library();
 }
 async function importSong(file){
-  if(!file||!canLeave())return;
+  if(!file||!(await canLeave()))return;
   checkSize(file,150);
   await init(await api('/import',file,{'X-File-Name':enc(file.name)}));
 }
@@ -151,7 +168,11 @@ function select(a,b,update=true){
   a=round(Math.max(0,a));b=round(Math.min(state.duration,b));
   if(!Number.isFinite(a+b)||a>=b){[$('start').value,$('end').value]=selection;return false;}
   selection=[a,b];$('start').value=a;$('end').value=b;
-  updatePinNote();
+  updatePinNote();markSection();
+  all('#suggestions [data-choice]').forEach(btn=>{
+    const range=recommendations[Number(btn.dataset.choice)]?.range;
+    btn.setAttribute('aria-pressed',String(!!range&&round(range[0])===a&&round(range[1])===b));
+  });
   $('length').textContent=round(b-a)+' 秒';
   all('#lines .lyric').forEach((el,i)=>el.classList.toggle('sel',includes(rows[i],a,b)));
   if(update)$('words').value=rows.filter(r=>includes(r,a,b)).map(r=>r.text).join('\n');
@@ -181,7 +202,12 @@ wave.onpointerup=e=>{
   drag=null;
 };
 wave.onpointercancel=()=>{drag=null;select(...selection);};
-wave.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();audio.currentTime=Math.max(0,Math.min(state.duration,audio.currentTime+(e.key==='ArrowLeft'?-1:1)));}};
+wave.onkeydown=e=>{
+  if(!state||locked||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  const next=e.key==='Home'?0:e.key==='End'?state.duration:audio.currentTime+(e.key==='ArrowLeft'?-1:1);
+  audio.currentTime=Math.max(0,Math.min(state.duration,next));
+};
 function tick(){
   if(!state)return;
   if(stopAt!=null&&audio.currentTime>=stopAt){audio.pause();audio.currentTime=stopAt;stopAt=null;}
@@ -195,15 +221,16 @@ function tick(){
 }
 let frame;
 function loop(){tick();if(!audio.paused)frame=requestAnimationFrame(loop);}
-audio.onplay=()=>{cancelAnimationFrame(frame);loop();$('play').innerHTML='<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';};
-audio.onpause=()=>{cancelAnimationFrame(frame);$('play').innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';};
+audio.onplay=()=>{cancelAnimationFrame(frame);loop();$('play').querySelector('path').setAttribute('d','M7 5h3v14H7zM15 5h3v14h-3z');$('play').setAttribute('aria-label','暂停');};
+audio.onpause=()=>{cancelAnimationFrame(frame);$('play').querySelector('path').setAttribute('d','M7 4v16l13-8Z');$('play').setAttribute('aria-label','播放');};
 audio.onseeked=tick;audio.onended=()=>{stopAt=null;tick();};
 audio.onerror=()=>say('无法播放这个版本，请检查音频是否还在本机。',true);
 function toggle(){stopAt=null;if(audio.paused)audio.play().catch(problem);else audio.pause();}
 function listen(pad=0){stopAt=Math.min(state.duration,selection[1]+pad);audio.currentTime=Math.max(0,selection[0]-pad);audio.play().catch(problem);}
 $('play').onclick=toggle;$('audition').onclick=()=>listen();$('context').onclick=()=>listen(2);
 document.addEventListener('keydown',e=>{
-  if(!state||locked||e.target.closest('button, input, select, textarea, a, video'))return;
+  if(!state||locked||e.defaultPrevented||e.isComposing||e.target.closest('button, input, select, textarea, a, video'))return;
+  if(e.repeat&&['Space','Enter'].includes(e.code)){e.preventDefault();return;}
   if($('lyricsDialog').open&&!$('tap').hidden&&e.key==='Enter'){e.preventDefault();mark();return;}
   if(!document.querySelector('dialog[open]')&&e.code==='Space'){e.preventDefault();toggle();}
 });
@@ -217,35 +244,81 @@ function sections(){
     count[r.section]=(count[r.section]||0)+1;
     parts.push({...r,num:count[r.section]});
   }
-  $('parts').innerHTML=parts.filter(p=>Number.isFinite(p.end+p.start)&&p.end>p.start).map(p=>{
+  const valid=parts.filter(p=>Number.isFinite(p.end+p.start)&&p.end>p.start);
+  const scroll=$('parts').scrollLeft;
+  $('parts').innerHTML=valid.map(p=>{
     const name=p.section+(count[p.section]>1?' '+p.num:'');
-    return `<button data-from="${p.start}" data-to="${p.end}" title="${esc(name)} · ${rangeText(p.start,p.end)}" class="${p.section==='副歌'?'chorus':''}" style="left:${100*p.start/state.duration}%;width:${100*(p.end-p.start)/state.duration}%">${esc(name)}</button>`;
+    const label=esc(name)+'　'+rangeText(p.start,p.end);
+    return `<button type="button" data-from="${p.start}" data-to="${p.end}" title="${label}" aria-label="${label}" class="${p.section==='副歌'?'chorus':''}">${esc(name)}</button>`;
   }).join('');
+  $('parts').scrollLeft=scroll;
+  $('partRail').innerHTML=valid.map(p=>
+    `<i class="${p.section==='副歌'?'chorus':''}" style="left:${100*p.start/state.duration}%;width:${100*(p.end-p.start)/state.duration}%"></i>`
+  ).join('');
+  markSection();
+}
+function markSection(){
+  const [start,end]=selection, rail=$('partRail').children;
+  all('#parts button').forEach((part,i)=>{
+    const active=round(+part.dataset.from)===start&&round(+part.dataset.to)===end;
+    if(part.getAttribute('aria-pressed')===String(active))return;
+    part.setAttribute('aria-pressed',String(active));
+    rail[i].classList.toggle('selected',active);
+  });
 }
 function renderRows(){
   const scroll=$('lines').scrollTop;
   $('lyricEmpty').hidden=!!rows.length;$('lineHeader').hidden=!rows.length;
   $('shift').disabled=$('lrc').disabled=$('suggest').disabled=!rows.length;
-  $('timingNote').hidden=!rows.length;
-  $('timingNote').textContent='此处编辑字幕。要改变演唱，请在「局部改歌」中替换片段或重唱。';
+  $('timingNote').hidden=true;
+  $('timingNote').textContent='';
   $('lines').innerHTML=rows.map((r,i)=>`<div class="lyric" data-i="${i}">
-    <button data-line="${i}" title="选择并定位到第 ${i+1} 句">${pad(i+1)}</button>
+    <button type="button" data-line="${i}" aria-label="选择并定位到第 ${i+1} 句" title="定位到第 ${i+1} 句，按住 Shift 连选">${pad(i+1)}</button>
     <input data-field="start" type="number" min="0" step=".01" value="${r.start}" aria-label="第 ${i+1} 句起点">
     <input data-field="end" type="number" min="0" step=".01" value="${r.end}" aria-label="第 ${i+1} 句终点">
     <select data-field="section" aria-label="第 ${i+1} 句段落">${tags.map(t=>'<option'+(r.section===t?' selected':'')+'>'+t+'</option>').join('')}</select>
     <input data-field="text" value="${esc(r.text)}" maxlength="300" aria-label="第 ${i+1} 句歌词" placeholder="输入歌词">
-    <button data-remove="${i}" aria-label="移除第 ${i+1} 句" title="移除">×</button></div>`).join('');
+    <button type="button" data-remove="${i}" aria-label="移除第 ${i+1} 句" title="移除"><svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></div>`).join('');
   $('lines').scrollTop=scroll;
   $('count').textContent=rows.length+' 句';playingLine=-1;sections();tick();select(...selection);
 }
 function seek(a,b){
-  if(select(a,b)){stopAt=null;audio.currentTime=a;}
+  if(!select(a,b))return;
+  stopAt=null;audio.currentTime=a;
+  const list=$('lines'), selected=list.querySelectorAll('.lyric.sel');
+  if(!selected.length)return;
+  const box=list.getBoundingClientRect();
+  const first=selected[0].getBoundingClientRect().top;
+  const last=selected[selected.length-1].getBoundingClientRect().bottom;
+  if(first<box.top||last>box.bottom){
+    const margin=Math.max(0,(box.height-(last-first))/2);
+    list.scrollTop+=first-box.top-margin;
+  }
 }
-$('parts').onclick=e=>{if(e.target.dataset.from)seek(+e.target.dataset.from,+e.target.dataset.to);};
+$('parts').onclick=e=>{
+  const part=e.target.closest('button[data-from]');
+  if(!part)return;
+  seek(+part.dataset.from,+part.dataset.to);
+  part.scrollIntoView({block:'nearest',inline:'nearest'});
+};
+$('parts').onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  const items=all('#parts button'),i=items.indexOf(e.target);
+  if(i===-1)return;
+  e.preventDefault();
+  const next=e.key==='Home'?0:e.key==='End'?items.length-1:i+(e.key==='ArrowLeft'?-1:1);
+  items[next]?.focus();
+};
 $('lines').onclick=e=>{
-  const el=e.target;
+  const el=e.target.closest('button');
+  if(!el)return;
   if(el.hasAttribute('data-remove')){
-    rows.splice(+el.dataset.remove,1);anchor=-1;setDirty(true);renderRows();return;
+    const index=+el.dataset.remove;
+    removed.push({index,line:rows[index],dirty});
+    $('restoreLine').hidden=false;
+    rows.splice(index,1);anchor=-1;setDirty(true);renderRows();
+    ($('lines').children[Math.min(index,rows.length-1)]?.querySelector('[data-line]')||$('add')).focus();
+    return;
   }
   if(el.hasAttribute('data-line')){
     const i=+el.dataset.line;if(!e.shiftKey||anchor<0)anchor=i;
@@ -255,9 +328,11 @@ $('lines').onclick=e=>{
 $('lines').oninput=e=>{
   const el=e.target,k=el.dataset.field;if(!k)return;
   const i=+el.closest('.lyric').dataset.i;
+  clearRemoved();
   rows[i][k]=el.type==='number'?el.valueAsNumber:el.value;
-  setDirty(true);sections();
+  setDirty(true);if(k!=='text')sections();
   if(el.type==='number'){
+    $('timingNote').hidden=false;
     $('timingNote').textContent='已改动第 '+(i+1)+' 句的时间。请检查后续字幕和对应口型，需要一起移动时可用「平移后续」。';
   }
 };
@@ -266,8 +341,11 @@ let shiftFrom=0;
 $('shift').onclick=()=>{
   shiftFrom=rows.findIndex(r=>r.end>selection[0]);
   if(shiftFrom<0)return say('选区及其后没有歌词，请先选择一句。',true);
-  $('shiftCount').textContent='从第 '+(shiftFrom+1)+' 句开始，共移动 '+(rows.length-shiftFrom)+' 句。保存后可在 MV 联动中核对受影响的镜头。';
-  $('shiftError').textContent='';$('shiftDialog').showModal();
+  $('shiftCount').textContent='从第 '+(shiftFrom+1)+' 句开始，共 '+(rows.length-shiftFrom)+' 句。';
+  $('shiftError').textContent='';$('shiftDialog').showModal();$('offset').select();
+};
+$('offset').onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!e.repeat)$('applyShift').click();}
 };
 $('applyShift').onclick=()=>{
   const n=$('offset').valueAsNumber;
@@ -276,19 +354,19 @@ $('applyShift').onclick=()=>{
   if(next.some((r,i)=>r.start<0||r.start>=r.end||(i&&next[i-1].end>r.start))){
     $('shiftError').textContent='移动后会重叠或超出歌曲范围，请减小偏移。';return;
   }
-  rows=next;setDirty(true);renderRows();seek(rows[shiftFrom].start,rows[shiftFrom].end);$('shiftDialog').close();
+  clearRemoved();rows=next;setDirty(true);renderRows();seek(rows[shiftFrom].start,rows[shiftFrom].end);$('shiftDialog').close();
 };
 $('add').onclick=()=>{
   const start=Math.max(0,round(audio.currentTime)),next=rows.find(r=>r.start>start);
   const end=Math.min(start+3,next?.start??state.duration);
   if(start>=end||rows.some(r=>includes(r,start,end)))return say('播放头下已有歌词，请先在波形上点选一处空白。',true);
   const idx=next?rows.indexOf(next):rows.length;
-  rows.splice(idx,0,{start,end:round(end),section:'未分段',text:''});anchor=-1;setDirty(true);renderRows();
+  clearRemoved();rows.splice(idx,0,{start,end:round(end),section:'未分段',text:''});anchor=-1;setDirty(true);renderRows();
   $('lines').children[idx].querySelector('[data-field=text]').focus();
 };
-function useRows(newRows){
-  if(rows.length&&!confirm('用载入的歌词替换当前时间轴？保存后生效。'))return false;
-  rows=newRows;anchor=-1;setDirty(true);renderRows();return true;
+async function useRows(newRows){
+  if(rows.length&&!(await ask({title:'替换当前时间轴？',message:'将载入新歌词，保存后生效。',accept:'替换歌词',danger:true})))return false;
+  clearRemoved();rows=newRows;anchor=-1;setDirty(true);renderRows();return true;
 }
 $('save').onclick=()=>busy(async()=>{
   state=await post('save',{lines:rows});rows=structuredClone(state.lines);setDirty(false);renderRows();
@@ -298,7 +376,7 @@ $('save').onclick=()=>busy(async()=>{
 $('suggest').onclick=()=>busy(async()=>{
   const result=await post('parse',{lines:rows});
   const n=result.lines.filter((v,i)=>v.section!==rows[i].section).length;
-  if(n){rows=result.lines;setDirty(true);renderRows();}
+  if(n){clearRemoved();rows=result.lines;setDirty(true);renderRows();}
   say(n?'根据重复歌词标注了 '+n+' 句，请核对后保存。':'没有足够的重复歌词可供判断，原来的段落已保留。');
 });
 $('lrc').onclick=()=>{
@@ -328,7 +406,8 @@ $('parse').onclick=()=>busy(async()=>{
   if(!text)throw new Error('请先填入歌词。');
   const parsed=await post('parse',{text});
   if(parsed.lines.length){
-    if(useRows(parsed.lines))$('lyricsDialog').close();return;
+    if(await useRows(parsed.lines))$('lyricsDialog').close();
+    return;
   }
   let section='未分段';tapRows=[];marks=[];
   for(const raw of text.split(/\r?\n/)){
@@ -347,16 +426,18 @@ function cue(){
   $('mark').textContent=n<tapRows.length?'标记句首':'标记结束';
   $('undo').disabled=!marks.length;
 }
-function mark(){
+async function mark(){
   const now=round(Math.min(state.duration,audio.currentTime));
   if(marks.length&&now<=marks.at(-1)){$('dialogError').textContent='请在下一个时间点标记。';return;}
   $('dialogError').textContent='';
   if(marks.length===tapRows.length){
-    if(useRows(tapRows.map((r,i)=>({...r,start:marks[i],end:marks[i+1]??now}))))$('lyricsDialog').close();
+    audio.pause();
+    if(await useRows(tapRows.map((r,i)=>({...r,start:marks[i],end:marks[i+1]??now}))))$('lyricsDialog').close();
     return;
   }
   marks.push(now);cue();if(audio.paused)audio.play().catch(problem);
 }
+$('mark').onkeydown=e=>{if(e.repeat&&['Enter',' '].includes(e.key))e.preventDefault();};
 $('tapPlay').onclick=()=>{toggle();$('mark').focus();};
 $('mark').onclick=mark;$('undo').onclick=()=>{if(marks.length){audio.currentTime=marks.pop();cue();$('mark').focus();}};
 
@@ -426,7 +507,7 @@ async function take(file){
     if(!lyrics)throw new Error('请填入重唱歌词。');
     const cap=state.capabilities;
     const cost=cap.region==='cn'?'国内站标价每首 ¥0.95':'国际站标价每首 $0.10';
-    if(!confirm(`将整首音频和新歌词上传到 Mureka ${cap.region_label}，重唱 ${rangeText(start,end)}。\n本次提交占 1 次云端改词额度，剩余 ${cap.limit-cap.used} 次。${cost}，按返回的歌曲数量计费，实际金额以服务商账单为准。\n确认拥有使用权并付费提交？`))return;
+    if(!(await ask({title:'确认云端重唱',accept:'授权并付费提交',message:`将整首音频和新歌词上传到 Mureka ${cap.region_label}，重唱 ${rangeText(start,end)}。\n本次提交占 1 次云端改词额度，剩余 ${cap.limit-cap.used} 次。${cost}，按返回的歌曲数量计费，实际金额以服务商账单为准。\n请确认拥有音频和歌词的使用权。`})))return;
     state=await post('take',{...body,confirmed:true,region:cap.region});
   }
   renderVersions();select(...selection,false);
@@ -464,8 +545,7 @@ async function find(){
   const result=await post('analyze',{duration:+$('span').value,bpm:bpm()});
   $('speed').placeholder=String(result.bpm);
   recommendations=result.highlights.map(x=>({...x,range:alignClip(x.start,Math.min(x.end,state.duration))}));
-  $('suggestions').innerHTML=recommendations.map((h,i)=>`<button data-choice="${i}">${rangeText(...h.range)}<small>${esc(h.reason)}</small></button>`).join('')+
-    `<p>按完整歌词调整首尾。可拖动波形改选区，或手填起止秒数。</p>`;
+  $('suggestions').innerHTML=recommendations.map((h,i)=>`<button data-choice="${i}">${rangeText(...h.range)}<small>${esc(h.reason)}</small></button>`).join('');
   if(recommendations.length)seek(...recommendations[0].range);
 }
 $('find').onclick=()=>busy(find,'正在识别副歌与拍点…');
@@ -478,16 +558,16 @@ function renderAssets(){
     return `<div class="asset"><label><input type="checkbox" value="${esc(m.id)}" ${selected?'checked':''}>
       <span class="ordinal">${fixed?'—':i>=0?pad(i+1):''}</span><span title="${esc(m.name)}">${esc(m.name)}</span></label>
       ${selected?`<button class="link" data-pin="${esc(m.id)}" aria-pressed="${fixed}" aria-label="固定镜头 ${esc(m.name)}">${fixed?'已固定':'固定'}</button>`:''}
-      <a class="link" target="_blank" rel="noopener" href="${fileUrl('media',m.id)}">查看</a></div>`;
+      <button class="link" data-preview="${esc(m.id)}" aria-label="预览 ${esc(m.name)}">预览</button></div>`;
   }).join('');
   $('pinRange').hidden=!pinId;
   if(pinId){
     $('pinName').textContent='两版固定 · '+state.media.find(m=>m.id===pinId).name;
     updatePinNote();
   }
-  $('mediaHint').textContent=!chosen.size?'未选画面时使用动态音乐背景。可添加图片、视频，或从 MV 联动复用已有镜头。':
+  $('mediaHint').textContent=!chosen.size?'使用动态音乐背景':
     pinId?(chosen.size>1?'固定时段外，其他画面按勾选顺序轮播。':'只选了一项素材，两版全程使用该画面。'):
-    '按勾选顺序轮播，快剪每 2 拍切换，慢剪每 4 拍切换。取消再勾选可排到最后。';
+    '快剪每 2 拍切换，慢剪每 4 拍切换。';
 }
 function updatePinNote(){
   if(!pinId)return;
@@ -515,7 +595,11 @@ function togglePin(id){
   if(pinId)$('pinStart').focus();
   else all('[data-pin]').find(el=>el.dataset.pin===id)?.focus();
 }
-$('media').onclick=e=>{if(e.target.dataset.pin)togglePin(e.target.dataset.pin);};
+$('media').onclick=e=>{
+  if(e.target.dataset.pin)togglePin(e.target.dataset.pin);
+  const m=state.media.find(item=>item.id===e.target.dataset.preview);
+  if(m)preview(fileUrl('media',m.id),m.name,/\.(png|jpe?g|webp)$/i.test(m.id));
+};
 $('unpin').onclick=()=>togglePin(pinId);
 async function addMedia(f,name){
   checkSize(f,100);
@@ -531,7 +615,7 @@ async function render(full){
   const [start,end]=full?[0,state.duration]:selection;
   if(full&&!rows.length)throw new Error('全曲歌词视频需要先导入歌词并完成校时。');
   if(!full&&rows.some(x=>(x.start<start&&x.end>start)||(x.start<end&&x.end>end))){
-    if(!confirm('当前边界会截断一句歌词。仍按手选范围导出吗？'))return;
+    if(!(await ask({title:'歌词未完整收录',message:'当前选区会截断一句歌词。',accept:'按选区导出',cancel:'调整选区'})))return;
   }
   const media=full?[]:[...chosen];
   const pin=!full&&pinId?{index:media.indexOf(pinId),start:$('pinStart').valueAsNumber,end:$('pinEnd').valueAsNumber}:null;
@@ -571,9 +655,24 @@ function renderJobs(){
 }
 $('jobs').onclick=e=>{
   const url=e.target.dataset.movie;if(!url)return;
-  audio.pause();const v=$('preview').querySelector('video');v.src=url;$('preview').showModal();v.play().catch(problem);
+  preview(url,'成片预览',false);
 };
-$('preview').onclose=()=>{const v=$('preview').querySelector('video');v.pause();v.removeAttribute('src');v.load();};
+function preview(url,name,isImage){
+  audio.pause();
+  const dialog=$('preview'),image=$('previewImage'),video=dialog.querySelector('video');
+  $('previewTitle').textContent=name;
+  $('previewError').hidden=true;
+  video.hidden=isImage;image.hidden=!isImage;
+  const media=isImage?image:video;
+  media.onerror=()=>{if(dialog.open){$('previewError').textContent='当前浏览器无法预览，请检查素材格式。';$('previewError').hidden=false;}};
+  media.src=url;dialog.showModal();
+  if(!isImage)video.play().catch(()=>{});
+}
+$('preview').onclose=()=>{
+  const v=$('preview').querySelector('video'),image=$('previewImage');
+  v.onerror=image.onerror=null;image.removeAttribute('src');
+  v.pause();v.removeAttribute('src');v.load();
+};
 let mvSeq=0;
 async function loadMV(){
   const id=state.id,seq=++mvSeq;

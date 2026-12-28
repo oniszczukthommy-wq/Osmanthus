@@ -1,0 +1,78 @@
+/* Shared interaction states. Theme colors come from each host editor. */
+body { --control-focus:var(--rt-spot,var(--green)); --control-dim:#b5bfd1; --control-bg:#272c38; --control-ink:#f5f7ff }
+body:has(> dialog[open]) { overflow:hidden }
+svg[viewBox="0 0 24 24"] { stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; pointer-events:none }
+:is(button,a,summary) { -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:background-color .15s,color .15s,box-shadow .15s,border-color .15s,transform .13s }
+:is(button,a,summary,input,textarea,select,video,[tabindex]):focus-visible {
+  outline:2px solid var(--control-focus); outline-offset:2px
+}
+button:disabled { cursor:not-allowed }
+button[aria-busy=true] { cursor:progress; pointer-events:none }
+button[aria-busy=true]>svg { display:none }
+button[aria-busy=true]::before,.beat-editor :is(#songs,#exportsList)[aria-busy=true]::before,
+#loading[aria-busy=true]::before {
+  content:""; display:inline-block; width:15px; height:15px; box-sizing:border-box; flex:none; vertical-align:middle;
+  border:1.8px solid currentColor; border-right-color:transparent; border-radius:50%; animation:control-spin .82s linear infinite
+}
+@keyframes control-spin { to { transform:rotate(360deg) } }
+body>dialog { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#444d5f transparent }
+body>dialog[open] { animation:control-enter .17s ease-out }
+@keyframes control-enter { from { opacity:0; transform:translateY(5px) } }
+body>dialog::backdrop { background:#02040abf; backdrop-filter:blur(9px) }
+body>dialog :is(.modalHeader,h2) { gap:14px }
+body>dialog :is(.modalHeader button,h2 .close) {
+  width:36px; height:36px; flex:none; padding:0; background:transparent; color:var(--control-dim); border-radius:50%
+}
+body>dialog :is(.modalHeader button,h2 .close) svg { width:20px; height:20px }
+body>dialog :is(.modalHeader button,h2 .close):is(:hover,:focus-visible):enabled { background:#ffffff12; color:white }
+body>dialog :is(.modalHeader button,h2 .close):active:enabled { background:#ffffff20 }
+body>dialog :is(.modalHeader button,h2 .close):disabled { visibility:hidden }
+body>dialog progress {
+  display:block; appearance:none; height:7px; border:0; background:#ffffff17;
+  width:100%; color:var(--control-focus); border-radius:20px; overflow:hidden
+}
+body>dialog progress::-webkit-progress-bar { background:transparent }
+body>dialog progress::-webkit-progress-value { background:var(--control-focus); border-radius:20px; transition:width .15s }
+body>dialog progress::-moz-progress-bar { background:var(--control-focus); border-radius:20px }
+body>dialog .secondary,.beat-editor :is(#cancel,#confirm button[value=no]) {
+  color:#e0e5f0; min-height:40px; padding:0 18px; font-size:14px; font-weight:550;
+  background:var(--control-bg); border:1px solid #ffffff18; border-radius:40px
+}
+body>dialog .secondary:enabled:hover,.beat-editor :is(#cancel,#confirm button[value=no]):enabled:hover { background:#343b4a }
+body>dialog :is(.modalActions,.dialog-actions,.film-actions) {
+  display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px
+}
+body>dialog .dialog-actions { margin-top:24px }
+body>dialog :is(.modalActions,.dialog-actions,.film-actions)>* { flex:none; min-width:92px; min-height:42px; font-size:14px }
+body :is(.accent,.primary,.white,.secondary) { white-space:nowrap; line-height:1.25 }
+body :is(.accent,.primary) { font-weight:650; box-shadow:inset 0 1px 0 #ffffff33,0 2px 5px #0508102b }
+body :is(.accent,.primary,.secondary,.white):not(:disabled):active { transform:scale(.97); box-shadow:inset 0 2px 4px #0002 }
+body :is(.accent,.primary):disabled { background:#303642; color:#a7b1c3; opacity:1; box-shadow:none }
+body :is(.accent,.primary,.secondary,.white) svg { width:17px; height:17px }
+body>dialog input:not([type=range]):focus-visible,body>dialog select:focus-visible { border-color:var(--control-focus) }
+@media (max-width:480px) {
+  body>dialog :is(.modalActions,.dialog-actions,.film-actions) { gap:8px }
+  body>dialog :is(.modalActions,.dialog-actions,.film-actions)>* { min-height:44px; padding-inline:14px }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+  :is(.primary,.accent,.white,.secondary):active { transform:none!important }
+}
+
+body :is(.mobileNav a,.viz-search #template-search) {min-height:36px}
+#filters button {min-width:40px}
+.art button.star {min-width:36px;min-height:36px}
+
+body:has(.theater){overflow:hidden}
+#surface.theater,.stage:is(.theater,:fullscreen){
+ position:fixed;inset:0;width:100vw!important;height:100dvh!important;
+ max-width:none;max-height:none;margin:0;z-index:999;display:grid;
+ border-radius:0;background:#06080d
+}
+#surface.theater {place-items:center}
+#editor .stage:is(.theater,:fullscreen) {
+ padding:0;grid-template-rows:minmax(0,1fr) 56px;gap:0;
+ .stage-top{display:none}
+ .monitor{border-radius:0}
+ .transport{padding-inline:clamp(8px,2vw,22px)}
+}

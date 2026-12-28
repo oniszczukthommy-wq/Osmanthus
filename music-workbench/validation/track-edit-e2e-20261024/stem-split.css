@@ -9,14 +9,14 @@
 #os-mix-28 .stem-drop:hover,#os-mix-28 .stem-drop.is-dragging,#os-mix-28 .stem-drop:focus-visible{border-color:#dec594;background:#222124;outline:none}
 #os-mix-28 .stem-drop.is-disabled{cursor:default;opacity:.65}
 #os-mix-28 .stem-drop-icon{width:52px;height:52px;border-radius:16px;background:#303034;display:grid;place-items:center;color:#eee}
-#os-mix-28 .stem-drop h2{font-size:18px;margin:18px 0 7px;font-weight:550}
-#os-mix-28 .stem-drop p{font-size:13px;color:#96969e;margin:0 0 20px}
+#os-mix-28 .stem-drop h2{font-size:20px;margin:16px 0 7px;font-weight:640;letter-spacing:-.01em}
+#os-mix-28 .stem-drop p{font-size:13px;color:#b0bbce;line-height:1.55;margin:0 0 18px;text-wrap:balance}
 #os-mix-28 .stem-selected{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:18px 4px 8px}
 #os-mix-28 .stem-selected div{min-width:0;display:flex;flex-direction:column;gap:5px}
 #os-mix-28 .stem-filename{overflow-wrap:anywhere;font-size:14px}
-#os-mix-28 .stem-size{font-size:12px;color:#92929a}
+#os-mix-28 .stem-size{font-size:13px;color:#aab6cc;font-variant-numeric:tabular-nums}
 #os-mix-28 .stem-actions{display:flex;align-items:center;gap:16px;padding:18px 4px 2px;flex-wrap:wrap}
-#os-mix-28 .stem-actions span{font-size:12px;color:#919198}
+#os-mix-28 .stem-actions span{font-size:13px;color:#aab6cc}
 #os-mix-28 .stem-progress,#os-mix-28 .stem-results{margin-top:22px;border:1px solid #303036;background:#151517;border-radius:18px;padding:22px}
 #os-mix-28 .stem-progress strong{font-size:15px}
 #os-mix-28 .stem-progress p{color:#a5a5ac;margin:8px 0 16px;font-size:13px}
@@ -46,5 +46,49 @@
 #os-mix-28 .stem-quality input{accent-color:#d6bb8c;margin:3px 0 0}
 #os-mix-28 .stem-quality span{display:flex;flex-direction:column;gap:5px}
 #os-mix-28 .stem-quality strong{font-size:14px}
-#os-mix-28 .stem-quality small,#os-mix-28 .stem-quality-note{font-size:12px;color:#aaaab2}
+#os-mix-28 .stem-quality small,#os-mix-28 .stem-quality-note{font-size:13px;color:#aab6cc}
 #os-mix-28 .stem-quality-note{flex-basis:100%;margin:0;line-height:1.5}
+
+#os-mix-28 .stem-page {
+  & .stem-drop:focus-within,& .stem-drop.is-dragging {border-color:var(--os-accent);background:var(--os-tint)}
+  & .stem-quality label {align-items:center;gap:10px;min-height:44px;color:#e0e6f3;background:#10141e;border-color:#ffffff1a}
+  & .stem-quality label:has(input:enabled):hover {border-color:#ffffff47}
+  & .stem-quality label:has(input:checked) {color:var(--os-accent);border-color:#d4ff5980}
+  & .stem-quality strong {font-size:15px;font-weight:570}
+  & .stem-quality label:has(input:disabled) {opacity:.66}
+  & .stem-drop:not(.is-disabled):hover {border-color:var(--os-accent)}
+  & button:not(.primary) {min-height:40px;background:#252c3b;color:#e5ecfd;border:1px solid #ffffff1c;border-radius:11px;font-weight:560;box-shadow:inset 0 1px #ffffff0a}
+  & button:not(.primary):hover:enabled {background:#30394a;border-color:#ffffff3d}
+  & button.primary {min-height:44px;padding-inline:20px;font-size:15px;font-weight:640;border-radius:24px}
+  & button.primary:disabled {background:#2a303e;color:#9ba6ba;opacity:1;border-color:transparent;box-shadow:none;cursor:not-allowed}
+  & :is(.stem-results,.stem-row,.stem-progress) {background:#171c28;border-color:#ffffff16}
+  & .stem-row {background:#10141e}
+  & .stem-row strong {font-size:15px;font-weight:600}
+  & :is(a[href],button:enabled,.stem-quality label:has(input:enabled)):active {filter:brightness(.86)}
+  & .stem-quality input {margin:0}
+  & .stem-open b {font:inherit}
+  & .stem-results a {display:inline-flex;gap:7px;align-items:center;min-height:40px;padding:0 11px;color:var(--os-accent);border-radius:10px;font-size:14px}
+  & .stem-results a:hover {background:var(--os-tint);text-decoration:none}
+  & .stem-results a svg {height:17px;width:17px}
+  & .stem-progress progress {accent-color:var(--os-accent)}
+  & .stem-results-header p {overflow-wrap:anywhere}
+  & :is(a,button):focus-visible {outline:2px solid var(--os-accent);outline-offset:3px}
+}
+@media(max-width:490px) {
+  #os-mix-28 .stem-page {
+    & .stem-quality label {min-width:0;flex:1;padding-inline:9px;gap:7px;justify-content:center}
+    & .stem-drop {padding:18px 10px}
+    & :is(.stem-card,.stem-results,.stem-progress) {padding:13px}
+    & .stem-actions button {flex:1}
+    & .stem-selected {flex-wrap:wrap}
+    & .stem-selected div {flex:1 1 120px}
+    & .stem-import .stem-source {margin-left:0}
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #os-mix-28 .stem-page :is(button,a,.stem-quality label) {transition:background-color .15s,border-color .15s,color .15s,filter .15s,scale .15s}
+  #os-mix-28 .stem-page :is(a[href],button:enabled,.stem-quality label:has(input:enabled)):active {scale:.97;transition-duration:65ms}
+}
+@media(prefers-reduced-motion:reduce) {
+  #os-mix-28 .stem-page :is(button,a,.stem-drop) {transition:none}
+}

@@ -27,6 +27,11 @@ class ComposerUI(unittest.TestCase):
         data['/api/generation/jobs'] = dict(jobs=songs)
         data['/api/generation/batches'] = dict(batches=[dict(id='pair',title='海风',candidates=songs)])
         data['/api/generation/drafts'] = dict(drafts=[])
+        data['/api/music/capabilities'] = {
+            'default_provider': 'bailian',
+            'providers': {'bailian': {'configured': True, 'model': 'happyshrimp-2.0'},
+                          'yinchao': {'configured': True, 'model': 'v4.5'}},
+        }
         calls, errors = [], []
 
         def route(r):
@@ -43,10 +48,13 @@ class ComposerUI(unittest.TestCase):
                         return r.fulfill(status=422, json={'error':'测试请求已停止'})
                     draft = dict(id='sample', version=1, stage='ready', can_confirm=True,
                                  title='最后一趟地铁', lyrics=req.post_data_json['lyrics'],
+                                 provider=req.post_data_json['provider'],
                                  reference=req.post_data_json['reference'])
                     data['/api/generation/drafts'] = dict(drafts=[draft])
                     return r.fulfill(status=202, json=draft)
                 if url.path == '/api/creation/reference':
+                    if url.query == 'provider=bailian':
+                        return r.fulfill(json={'id':str(len(calls)), 'name':'sample.wav'})
                     return r.fulfill(json={'id':'sample', 'name':'preview.wav'})
                 errors.append(url.path)
                 return r.abort()
@@ -126,9 +134,55 @@ class ComposerUI(unittest.TestCase):
             act('simple')
             act('voice')
             act('sing-4')
+            expect(p.locator('[data-act=ref]')).to_be_enabled()
+            model = p.locator('#aec [data-music-model]')
+            options = p.locator('#music-options')
+            approval = p.locator('#music-confirm')
+            model.click()
+            expect(options.locator('[data-provider=bailian]')).to_have_attribute('aria-pressed','true')
+            options.locator('#music-seconds').fill('9')
+            options.locator('[data-confirm]').click()
+            expect(options).to_be_visible()
+            options.locator('[data-seconds="60"]').click()
+            options.locator('[data-confirm]').click()
+            act('make')
+            expect(approval).to_contain_text('HappyShrimp 2.0')
+            expect(approval).to_contain_text('1 分钟')
+            expect(approval).to_contain_text('¥0.40')
+            p.keyboard.press('Escape')
+            self.assertEqual(calls, [])
+            act('ref')
+            clip = io.BytesIO()
+            with wave.open(clip, 'wb') as audio:
+                audio.setparams((1,2,16000,0,'NONE',''))
+                audio.writeframes(bytes(12 * 32000))
+            p.locator('#refMount input[type=file]').set_input_files([
+                dict(name=name,mimeType='audio/wav',buffer=clip.getvalue()) for name in ('a.wav','b.wav')])
+            expect(p.locator('#refMount select')).to_have_count(2)
+            expect(p.locator('#refMount option[value=vocal]')).to_have_count(0)
+            p.locator('#refMount select').last.select_option('arrange')
+            p.locator('#refMount input[type=checkbox]').check()
+            act('close')
+            act('make')
+            expect(approval).to_contain_text('完整改编')
+            expect(approval).to_contain_text('¥0.80')
+            p.keyboard.press('Escape')
+            self.assertEqual(calls,[('POST','/api/creation/reference')]*2)
+            calls.clear()
+            model.click()
+            options.locator('[data-provider=yinchao]').click()
+            expect(options.locator('[data-confirm]')).to_be_disabled()
+            p.keyboard.press('Escape')
+            act('ref')
+            p.locator('#refMount [data-remove]').click()
+            act('close')
+            model.click()
+            options.locator('[data-provider=yinchao]').click()
+            expect(options.locator('#music-seconds')).to_be_hidden()
+            options.locator('[data-confirm]').click()
             expect(p.locator('[data-act=ref]')).to_be_disabled()
             act('make')
-            expect(p.locator('#aec-popup')).to_contain_text('确认生成')
+            expect(approval).to_contain_text('音潮')
             p.keyboard.press('Escape')
             act('voice')
             act('sing-1')
@@ -149,6 +203,8 @@ class ComposerUI(unittest.TestCase):
                 act('make')
             self.assertEqual(calls[:2],[('POST','/api/creation/reference'),('POST','/api/generation/drafts')])
             payload=calls[2]
+            self.assertEqual(payload['provider'],'yinchao')
+            self.assertNotIn('duration_seconds',payload)
             self.assertEqual(payload['mode'],'advanced')
             self.assertEqual(payload['style'],'流行摇滚，木吉他，200 BPM')
             self.assertEqual(payload['voice'],'男声')

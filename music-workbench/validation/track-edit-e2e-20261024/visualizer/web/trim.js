@@ -1,3 +1,4 @@
+import {icon} from './controls.js';
 import {highlight} from './captions.js';
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
@@ -57,7 +58,7 @@ export async function trimSong(song, spectrum, range = {}) {
   const audio = new Audio(song.audio);
   const status = document.createElement('small');
   status.setAttribute('role', 'status');
-  status.style.cssText = 'max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  status.className = 'trim-status';
   find('#fullTime').before(status);
 
   // Keep input, dragging and preset arithmetic in hundredths of a second.
@@ -81,8 +82,7 @@ export async function trimSong(song, spectrum, range = {}) {
   function playbackIcon(playing) {
     play.title = playing ? '暂停试听' : '试听选区';
     play.setAttribute('aria-label', play.title);
-    play.innerHTML = playing ? '<i data-lucide="pause">Ⅱ</i>' : '<i data-lucide="play">▶</i>';
-    window.lucide?.createIcons();
+    play.replaceChildren(icon(playing ? 'Pause' : 'Play'));
   }
 
   function stop() {
@@ -151,7 +151,7 @@ export async function trimSong(song, spectrum, range = {}) {
     start=clamp(Math.round(best.start*100),0,total-ticks);
     end=start+ticks;
     refresh();
-    status.textContent='按实际能量和重复歌词推荐 · 可拖动微调';
+    status.textContent='已推荐选段';
   },{signal});
   for (const preset of presets) {
     preset.addEventListener('click', () => {
@@ -170,7 +170,7 @@ export async function trimSong(song, spectrum, range = {}) {
         stop();
         next.disabled = play.disabled = true;
         status.textContent = '请填写有效起止时间，至少保留 ' + min / 100 + ' 秒';
-        status.style.color = '#bf384d';
+        status.style.color = '#ff9b9b';
         return;
       }
       start = left;

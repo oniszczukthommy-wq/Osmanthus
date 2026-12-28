@@ -19,15 +19,20 @@ import uuid
 import numpy as np
 
 if __package__:
-    from . import library
+    from . import beatmap, library, film_review
     from .pv_assets import JIZURA_CSP, PV_ASSETS
     from .transcribe import transcribe
 else:
+    import beatmap
+    import film_review
     import library
     from pv_assets import JIZURA_CSP, PV_ASSETS
     from transcribe import transcribe
 
 ROOT = Path(__file__).resolve().parent
+if not __package__ and (library.ROOT / "native_lyrics.py").is_file():
+    # Standalone CLI also needs the workbench's timing and handoff adapters.
+    sys.path.append(str(library.ROOT))
 WEB = ROOT / "web"
 DATA = ROOT / "data"
 UPLOADS = DATA / "uploads"
@@ -77,7 +82,27 @@ def records(directory):
 @lru_cache(maxsize=1)
 def library_snapshot(interval):
     # Cover and range requests share the local catalogue's media digest checks.
-    return library.songs()
+    songs = library.songs()
+    # Keep verified alignments first. Generated originals may already have
+    # line timings even when the user has never opened the lyrics editor.
+    try:
+        import native_lyrics
+    except ImportError:  # optional in the standalone visualizer
+        return songs
+    by_file = {s['audio']: s for s in songs}
+    for folder, state in library._states('workflow/runs'):
+        song = by_file.get(str(folder / 'complete.mp3'))
+        if not song or (state.get("provider") != "bailian" and state.get("model") != "happyshrimp-2.0"):
+            continue
+        usage = state.get('music_usage')
+        if isinstance(usage, dict):
+            song['music_duration'] = usage.get('output_audio_duration')
+        if not song['lyrics'] and not song['instrumental']:
+            result = native_lyrics.result(state)
+            if result:
+                song['lyrics'] = [{k: line[k] for k in ('start','end','text','section','estimated')}
+                                  for line in result['job']['lines']]
+    return songs
 
 
 def all_songs():
@@ -93,10 +118,20 @@ def find_song(key):
         media=store.audio(identifier)
         base=next((s for s in all_songs() if s['id']==meta['project_id'].replace('-','')[:12]),{})
         instrumental = meta.get("instrumental", base.get("instrumental", False))
+        lines = meta.get('timed_lyrics') or base.get('lyrics', [])
+        if meta.get('timed_lyrics') and base.get('lyrics'):
+            # Handoffs can omit section markers. Transfer only on exact
+            # timing and text matches, never overwrite revised lyrics.
+            def cue(row):
+                return row.get('start'), row.get('end'), row.get('text')
+            tags = {cue(row): {k:row[k] for k in ('section','estimated') if k in row}
+                    for row in base['lyrics']}
+            lines = [{**tags.get(cue(row), {}), **row} for row in lines]
         return dict(id=key, title=meta['title'], artist="Studio · 混音 v"+str(meta.get('revision',0)),
                     duration=meta["duration"],audio=str(media),cover=base.get("cover",""),
                     instrumental=instrumental,
-                    lyrics=[] if instrumental else meta.get('timed_lyrics') or base.get('lyrics',[]))
+                    music_duration=base.get('music_duration') if meta.get('source_kind')=='generated_original' else None,
+                    lyrics=[] if instrumental else lines)
     for song in all_songs():
         if song["id"] == key:
             return song
@@ -109,6 +144,14 @@ def public_song(song):
     for field in ("audio", "cover"):
         public[field] = "/media?" + urlencode({"id": song["id"], "type": field}) if song.get(field) else ""
     return public
+
+
+@lru_cache(maxsize=16)
+def music_cues(source, mtime, size, duration, lyrics, music_duration):
+    raw = media_tool(["ffmpeg", "-protocol_whitelist", "file", "-i", source,
+                      "-map", "0:a:0", "-ac", "1", "-ar", str(beatmap.RATE),
+                      "-t", "1200", "-f", "f32le", "pipe:1"], 120)
+    return beatmap.analyze(np.frombuffer(raw, dtype="<f4"), duration, json.loads(lyrics), music_duration)
 
 
 @lru_cache(maxsize=8)
@@ -284,6 +327,8 @@ class Handler(BaseHTTPRequestHandler):
                     remaining -= len(chunk)
 
     def get(self, path, params):
+        if path == "/api/film":
+            return self.send_data(film_review.info(EXPORTS,params.get('id')))
         if path in PV_ASSETS:
             return self.send_file(library.ROOT / path[1:])
         if re.fullmatch(r"/[a-z0-9-]+\.webp", path):
@@ -299,6 +344,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data([public_song(s) for s in all_songs()])
         if path == "/api/exports":
             return self.send_data(list(records(EXPORTS)))
+        if path == "/api/beatmap":
+            song = find_song(params.get("id"))
+            audio = Path(song["audio"])
+            stat = audio.stat()
+            lyrics = [] if song.get("instrumental") else song.get("lyrics", [])
+            music_duration = song.get("music_duration")
+            with ENCODERS:
+                result = music_cues(str(audio), stat.st_mtime_ns, stat.st_size, song["duration"],
+                                    json.dumps(lyrics, ensure_ascii=False),
+                                    music_duration if type(music_duration) in (int,float) else None)
+            return self.send_data(result)
         if path == "/api/spectrum":
             audio = Path(find_song(params.get("id"))["audio"])
             with ENCODERS:
@@ -317,6 +373,13 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_file(asset)
 
     def post(self, path, params):
+        if path in ("/api/film","/api/film-review"):
+            limit = 512*1024 if path == "/api/film" else 128
+            size = int(self.headers.get("Content-Length","0"))
+            if self.headers.get_content_type() != "application/json" or not 0 < size <= limit:
+                raise ValueError("请检查审片请求格式")
+            action = film_review.attach if path=="/api/film" else film_review.review_film
+            return self.send_data(action(EXPORTS,params.get('id'),json.loads(self.rfile.read(size))))
         if path == "/api/transcribe":
             song = find_song(params.get("id"))
             start = float(params.get("start", 0))

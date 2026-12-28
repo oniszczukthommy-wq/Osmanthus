@@ -8,6 +8,16 @@
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
+  const marks = {
+    fresh: 'M20 10a8 8 0 1 0-1.5 7M20 4v6h-6',
+    vocal: 'M9 6a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0zM5 11a7 7 0 1 0 14 0M12 18v3M9 21h6',
+    melody: 'M9 17V6l11-3v12M9 10l11-3M9 17a3 3 0 1 0-6 0 3 3 0 0 0 6 0M20 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
+    create: 'M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4',
+    link: 'M10 14l4-4M8 10l-2 2a4.2 4.2 0 0 0 6 6l2-2M16 14l2-2a4.2 4.2 0 0 0-6-6l-2 2',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+    open: 'M14 4h6v6m0-6-9 9M10 5H4v15h15v-6',
+  };
+  const icon = key => `<svg class="tool-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="${marks[key]}"/></svg>`;
   const names = { clone: '创建音色', vocal: '指定歌手', melody: '按旋律演唱' };
   const drafts = new Map();
   let sequence = 0;
@@ -32,15 +42,15 @@
       <h3>${names[job.mode]} <small>${esc(new Date(job.created * 1000).toLocaleString('zh-CN'))}</small></h3>
       <p>${esc(job.message)}${job.watermarked ? ' · 末尾包含服务商水印' : ''}</p>
       ${job.task ? `<small>任务号 ${esc(job.task)}</small>` : ''}
-      ${job.status === 'pending' ? `<button data-vc="poll" data-id="${esc(job.id)}">查询原任务</button>` : ''}
+      ${job.status === 'pending' ? `<button data-vc="poll" data-id="${esc(job.id)}">${icon('fresh')}查询原任务</button>` : ''}
       ${
         job.status === 'ready'
           ? `<audio controls preload="none" src="${esc(file)}" aria-label="试听已生成的歌曲"></audio>
-      <div class="vc-actions"><a class="button" href="${esc(file)}" download="${esc(job.title)}-演唱.wav">下载 WAV</a>
+      <div class="vc-actions"><a class="button" href="${esc(file)}" download="${esc(job.title)}-演唱.wav">${icon('download')}下载 WAV</a>
       ${
         job.opened
-          ? `<a class="button" href="/refine?id=${esc(job.opened)}">打开精修歌曲</a>`
-          : `<button data-vc="open" data-id="${esc(job.id)}">另存为精修歌曲</button>`
+          ? `<a class="button" href="/refine?id=${esc(job.opened)}">${icon('open')}打开精修歌曲</a>`
+          : `<button data-vc="open" data-id="${esc(job.id)}">${icon('open')}另存为精修歌曲</button>`
       }</div>`
           : ''
       }
@@ -61,7 +71,7 @@
       title +
       `<div class="vc-link"><label>已有国内站 Vocal ID
         <input name="existing" maxlength="160" spellcheck="false" autocomplete="off" placeholder="输入已获授权的音色编号"></label>
-        <button data-vc="link">关联到歌手</button></div>
+        <button data-vc="link">${icon('link')}关联到歌手</button></div>
         <p>仅在本机记录关联。其他歌曲选用这位歌手后可以复用，撤回后停止使用。</p>
         <details><summary>用已授权人声创建音色</summary>
         <p>${
@@ -72,7 +82,7 @@
               ' 秒到 Mureka 国内站创建可复用的音色。此操作单独计次，可能收费。'
         }</p>
         <p>本机撤回会阻止继续调用，已传到国内站的音色需要在该站另行管理。</p>
-        <button data-vc="clone" ${enabled && singer.duration >= 15 ? '' : 'disabled'}>核对并创建音色</button></details>`
+        <button data-vc="clone" ${enabled && singer.duration >= 15 ? '' : 'disabled'}>${icon('create')}核对并创建音色</button></details>`
     );
   }
 
@@ -109,11 +119,11 @@
     const pending = jobs.some((j) => ['unknown', 'pending'].includes(j.status));
     el.innerHTML = `<div class="vc-head"><div><h2>云端演唱</h2>
       <p>Mureka 国内站 · 本机已用 ${cap.used} / ${cap.limit} 次</p></div>
-      <button data-vc="refresh">刷新记录</button></div>
+      <button data-vc="refresh">${icon('fresh')}刷新记录</button></div>
       <div class="vc-layout">
         <div class="vc-compose">
-          <div class="vc-actions" aria-label="演唱方式">
-            <button data-mode="vocal">指定歌手</button><button data-mode="melody">按旋律演唱</button>
+          <div class="vc-actions" role="group" aria-label="演唱方式">
+            <button data-mode="vocal">${icon('vocal')}指定歌手</button><button data-mode="melody">${icon('melody')}按旋律演唱</button>
           </div>
           <div class="vc-sub" data-view="vocal">${singerPanel(singer, cap.enabled)}</div>
           <div class="vc-sub" data-view="melody">
@@ -127,14 +137,14 @@
           <label>演唱歌词<textarea rows="7" name="lyrics" maxlength="5000" placeholder="输入想让歌手唱出的歌词"></textarea></label>
           <p class="vc-note">${esc(cap.reason || '每次生成一首新歌，保留原工程。创建音色和生成歌曲各计一次，实际费用以国内站为准。')}</p>
           <label class="vc-consent"><input type="checkbox" name="authorized"><span>我有权使用所选素材和歌词，同意本次操作及所列内容的上传。</span></label>
-          <button class="vc-primary" data-vc="submit">核对并生成一首</button>
+          <button class="vc-primary" data-vc="submit">${icon('create')}核对并生成一首</button>
           <div role="status" aria-live="polite">${esc(feedback)}</div>
         </div>
         <div class="vc-history"><h3>本曲任务</h3>
           ${
             jobs.length
               ? jobs.map((job) => receipt(job, song)).join('')
-              : '<p>提交后可在这里查询原任务、试听和下载。</p>'
+              : '<p>暂无任务</p>'
           }</div>
       </div>`;
     const field = (name) => el.querySelector('[name="' + name + '"]');
@@ -158,6 +168,7 @@
         update();
       };
     }
+    if (field('existing')) field('existing').oninput = () => { field('authorized').checked = false; };
     update();
     let busy = false;
     el.onclick = async (event) => {
@@ -178,6 +189,7 @@
         if (vc === 'open' || vc === 'poll') body.id = id;
         else {
           const authorized = field('authorized').checked;
+          if (!authorized) field('authorized').focus();
           if (!authorized) throw Error('请先确认素材授权和本次上传范围。');
           body.authorized = true;
           if (vc === 'link') {
@@ -185,9 +197,9 @@
             body.vocal_id = field('existing').value.trim();
             if (!/^[A-Za-z0-9_-]{1,160}$/.test(body.vocal_id)) throw Error('请填写有效的国内站 Vocal ID。');
             if (
-              !confirm(
-                `确认有权使用此 Vocal ID 并将它关联到「${singer.name}」？此次仅保存在本机，不会上传或收费。`,
-              )
+              !await window.confirmMusicAction({
+                title:`关联到「${singer.name}」？`, message:'请确认你有权使用此 Vocal ID。仅保存到本机，不上传或收费。', accept:'授权并关联'
+              })
             )
               return;
           } else {
@@ -208,10 +220,11 @@
                   : `提交「${singer.name}」的 Vocal ID、歌词和所填风格，生成一首歌`;
             const warning = pending ? '本曲还有未完成或待核实的任务，继续会新建另一次请求。\n' : '';
             if (
-              !confirm(
-                warning +
-                  `确认向 Mureka 国内站${detail}？此操作占用 1 次本机额度，可能产生费用，提交后无法撤销。`,
-              )
+              !await window.confirmMusicAction({
+                title:'提交到 Mureka 国内站？',
+                message:warning+detail+'。占用 1 次本机额度，可能产生费用，提交后无法撤销。',
+                accept:'确认提交'
+              })
             )
               return;
             body.request_id = crypto.randomUUID();
@@ -220,6 +233,7 @@
         }
         busy = true;
         el.querySelector('.vc-layout').inert = true;
+        el.querySelector('[data-vc=refresh]').disabled = true;
         status.textContent = vc === 'poll' ? '正在查询原任务…' : '正在处理，请勿重复提交…';
         const saved = await request('/' + route, body);
         if (ticket !== sequence) return;
@@ -237,7 +251,10 @@
         if (busy && route === 'submit') field('authorized').checked = false;
       } finally {
         busy = false;
-        if (ticket === sequence) el.querySelector('.vc-layout').inert = false;
+        if (ticket === sequence) {
+          el.querySelector('.vc-layout').inert = false;
+          el.querySelector('[data-vc=refresh]').disabled = false;
+        }
       }
     };
   }

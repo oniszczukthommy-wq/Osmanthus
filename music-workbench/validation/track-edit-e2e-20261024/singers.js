@@ -5,6 +5,17 @@
   const root = () => document.getElementById('singers');
   const esc = value => String(value).replace(/[&<>"']/g, c =>
     ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const marks = {
+    fresh: 'M20 10a8 8 0 1 0-1.5 7M20 4v6h-6',
+    save: 'm5 12 5 5L20 7',
+    link: 'M10 14l4-4M8 10l-2 2a4.2 4.2 0 0 0 6 6l2-2M16 14l2-2a4.2 4.2 0 0 0-6-6l-2 2',
+    unlink: 'M3 3l18 18M8 10l-2 2a4.2 4.2 0 0 0 6 6l2-2m2-2 2-2a4.2 4.2 0 0 0-6-6l-2 2',
+    export: 'M12 15V3m-5 5 5-5 5 5M4 14v5h16v-5',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+    mv: 'M3 10h18v10H3zM3 10 2 6l18-4 1 4-18 4M7 5l3 3m3-4 3 3m-6 6v4l4-2z',
+    revoke: 'M12 3 4 6v6c0 4 5 8 8 9 3-1 8-5 8-9V6zM9 12h6',
+  };
+  const icon = key => `<svg class="tool-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="${marks[key]}"/></svg>`;
   const labels = {voice: '人声', portrait: '角色图'};
   const local = {mode: 'same-origin', redirect: 'error', cache: 'no-store'};
   let state, serial = 0;
@@ -66,7 +77,7 @@
       </div>
       <label class="sg-consent"><input type="checkbox" required name="authorized">
         <span>我有权保存、试听和复用所选人声与角色图，并同意将它们保存在本机。</span></label>
-      <button class="sg-primary" type="submit">保存到歌手库</button>
+      <button class="sg-primary" type="submit">${icon('save')}保存到歌手库</button>
     </form>`;
   }
 
@@ -79,17 +90,17 @@
         `<span class="sg-art sg-letter" aria-hidden="true">${esc(Array.from(name)[0])}</span>`}
       <div class="sg-info">
         <h3>${esc(name)}${selected ? '<span>当前歌曲已绑定</span>' : ''}</h3>
-        <small>${source === 'own' ? '本人素材' : '权利人授权'} · ${date} · 人声 ${Math.round(duration * 10) / 10} 秒 · <span>已绑定 ${uses} 首</span></small>
+        <small class="sg-meta"><span>${source === 'own' ? '本人素材' : '权利人授权'}</span><span>${date}</span><span>人声 ${Math.round(duration * 10) / 10} 秒</span><span>已绑定 ${uses} 首</span></small>
         <audio controls preload="${selected ? 'metadata' : 'none'}" aria-label="试听${esc(name)}，${duration} 秒" src="${esc(voice)}"></audio>
       </div>
-      <div class="sg-actions">
-        ${state.song ? `<button data-sg="bind" class="${selected ? '' : 'sg-primary'}">${selected ? '解除绑定' : '绑定当前歌曲'}</button>` : ''}
-        <details><summary>导出素材</summary><div class="sg-exports">
+      <div class="sg-actions" role="group" aria-label="${esc(name)}">
+        ${state.song ? `<button data-sg="bind" class="${selected ? '' : 'sg-primary'}">${icon(selected ? 'unlink' : 'link')}${selected ? '解除绑定' : '绑定当前歌曲'}</button>` : ''}
+        <details><summary>${icon('export')}导出素材</summary><div class="sg-exports">
           ${['voice', 'portrait'].filter(kind => singer[kind]).map(kind =>
-            `<button data-sg="download" data-kind="${kind}">下载${labels[kind]}</button>
-             <button data-sg="mv" data-kind="${kind}">${labels[kind]}存入 MV 素材库</button>`).join('')}
+            `<button data-sg="download" data-kind="${kind}">${icon('download')}下载${labels[kind]}</button>
+             <button data-sg="mv" data-kind="${kind}">${icon('mv')}${labels[kind]}存入 MV 素材库</button>`).join('')}
         </div></details>
-        <button class="sg-revoke" data-sg="revoke">撤回授权</button>
+        <button class="sg-revoke" data-sg="revoke">${icon('revoke')}撤回授权</button>
       </div>
     </article>`;
   }
@@ -102,7 +113,7 @@
       : '选一首歌后，就能绑定已保存的歌手';
     root().innerHTML = `<div class="sg-head"><div>
         <h2>歌手库</h2><p>${subtitle}。绑定只关联参考素材，不会替换原唱。</p>
-      </div><button data-sg="refresh">刷新</button></div>
+      </div><button data-sg="refresh">${icon('fresh')}刷新</button></div>
       <div role="status" aria-live="polite"></div>
       <details class="sg-new" ${active.length ? '' : 'open'}><summary>添加歌手</summary>${draft()}</details>
       <div class="sg-list">${active.map(row).join('')}</div>
@@ -205,7 +216,7 @@
   async function exportToMV(id, kind = 'portrait') {
     const singer = state?.singers.find(s => s.id === id);
     if (!singer?.[kind] || !Object.hasOwn(labels, kind)) throw Error('请选择已授权的歌手素材');
-    if (!confirm(`把「${singer.name}」的${labels[kind]}复制到本机 MV 素材库？撤回歌手授权后，已导出的副本仍需在 MV 素材库单独删除。`)) return null;
+    if (!await window.confirmMusicAction({title:`复制${singer.name}的${labels[kind]}？`,message:'副本将存入本机 MV 素材库。撤回授权后需单独删除副本。',accept:'复制到素材库'})) return null;
     const {name, blob} = await asset(singer, kind);
     const response = await fetch('/mv/api/materials', {...local, method: 'POST',
       headers: {'X-Filename': encodeURIComponent(name)}, body: blob});
@@ -217,14 +228,14 @@
     return material;
   }
 
-  function onClick(event, song) {
+  async function onClick(event, song) {
     const button = event.target.closest('button[data-sg]');
     if (!button) return;
     const {sg, kind} = button.dataset;
     if (sg === 'refresh') {
       const fields = root().querySelector('form')?.elements;
       if (fields && (fields.singer.value || fields.voice.files.length || fields.portrait.files.length)
-          && !confirm('刷新会清空尚未保存的歌手资料，继续刷新？')) return;
+          && !await window.confirmMusicAction({title:'刷新歌手库？',message:'未保存的歌手资料将丢失。',accept:'放弃并刷新',danger:true})) return;
       return mount(song);
     }
     const singer = state.singers.find(s => s.id === button.closest('[data-singer]')?.dataset.singer);
@@ -234,12 +245,12 @@
       if (sg === 'bind') {
         const selected = state.selected;
         const next = selected === id ? null : id;
-        if (selected && next && !confirm(`将《${state.title}》的歌手改为「${name}」？其他歌曲保持不变。`)) return;
+        if (selected && next && !await window.confirmMusicAction({title:'更换歌手？',message:`将《${state.title}》的歌手改为「${name}」。`,accept:'更换歌手'})) return;
         return change('/bind', {id: next, expected: selected, song: state.song},
           next ? '已将参考素材绑定到当前歌曲' : '已解除当前歌曲的绑定');
       }
       if (sg === 'revoke') {
-        if (!confirm(`撤回「${name}」的授权？将解除所有歌曲绑定，删除歌手库的人声和角色图，并停止新采样。已生成的版本和已导出副本仍会保留。`)) return;
+        if (!await window.confirmMusicAction({title:`撤回「${name}」的授权？`,message:'所有歌曲将解除绑定，人声和角色图将从歌手库删除，并停止新采样。保留已生成版本和导出副本。',accept:'撤回授权',danger:true})) return;
         return change('/revoke', {id}, '授权已撤回，所有歌曲均已解除与这位歌手的绑定');
       }
       if (sg === 'mv') {

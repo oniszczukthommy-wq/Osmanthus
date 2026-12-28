@@ -1,13 +1,11 @@
-"""Durable direct instrumental creation and recovery of earlier requests.
-
-New vocal songs go through GenerationDrafts and explicit lyric approval at the
-HTTP boundary. Instrumental songs need neither lyrics nor approval; both paths
-reuse the pair engine and provider submission/recovery safeguards.
+"""Direct instrumentals and confirmed prompt-to-song requests share durable A/B recovery.
+Custom lyrics use GenerationDrafts and explicit approval at the HTTP boundary.
 """
 from __future__ import annotations
 import copy,json,os,re,time
 from pathlib import Path
 import workflow as w
+import music_providers as music
 from generation_pairs import digest,prompts,request_fields
 
 POLICY='direct-creation-v1'
@@ -54,7 +52,7 @@ def fields(body):
     if instrumental and lyrics:raise ValueError('纯音乐不接受歌词，请关闭纯音乐后使用自填歌词')
     if not brief:brief='按照用户指定的风格和配器创作完整纯音乐' if instrumental else '按照用户填写的歌词、风格与人声要求创作完整原创歌曲'
     payload={'request_id':body.get('request_id'),'brief':brief,'style':style,'voice':voice}
-    if 'reference' in body:payload['reference']=body['reference']
+    payload.update(music.options(body))
     if instrumental:payload['instrumental']=True
     if lyrics:payload['lyrics']=lyrics
     if title:payload['title']=title
@@ -153,8 +151,8 @@ class CreationFlow:
             if identifier in self.pairs.batches or identifier in self.workflow.jobs or identifier in self.drafts.drafts:
                 raise RuntimeError('request_id 已用于其他创作任务')
             if self.workflow.creation_busy() or self.pairs.drafting:raise RuntimeError('已有生成或分轨任务，请等待完成')
-            if not os.environ.get('YINCHAO_API_KEY') or (mode=='simple' and not payload.get('instrumental') and not os.environ.get('DEEPSEEK_API_KEY')):
-                raise ValueError('本机生成服务尚未配置')
+            music.require(payload)
+            music.check_files(w.STREAM.ROOT,payload)
             state={'id':identifier,'mode':mode,'payload':payload,'request_fingerprint':fingerprint,
                    'created_at':time.time(),'policy':POLICY,'state':'authorized','error':None}
             self.save(state);self.requests[identifier]=state

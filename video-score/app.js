@@ -30,7 +30,7 @@ function controls() {
   el("import").disabled = state.busy || !state.videoId;
   el("scenes").disabled = el("import").disabled;
   el("smart-panel").hidden = !state.audio;
-  for (const control of el("smart-panel").querySelectorAll("button,select")) control.disabled = state.busy;
+  for (const control of el("smart-panel").querySelectorAll("button,select,input")) control.disabled = state.busy;
   el("clear-accents").disabled = state.busy || !state.accents?.length;
   el("example-score").disabled = state.busy || !state.sample;
   el("original").disabled = state.busy || !state.hasOriginal;
@@ -424,7 +424,40 @@ function checkAccent(t) {
   return "";
 }
 
+function syncCutTransport() {
+  const cursor=el("cut-cursor"), playing=!video.paused && !video.ended;
+  const now=Math.min(fitSeconds(),video.currentTime||0);
+  const label=timeLabel(now);
+  cursor.value=now;
+  cursor.setAttribute("aria-valuetext",label);
+  el("cut-now").value=label;
+  el("cut-rail").style.setProperty("--played", 100*now/(fitSeconds()||1)+"%");
+  const button=el("cut-play");
+  button.setAttribute("aria-label",playing?"暂停卡点预览":"播放卡点预览");
+  button.querySelector("path").setAttribute("d",playing?"M6 4h4v16H6zM14 4h4v16h-4z":"M7 4v16l13-8z");
+}
+el("cut-cursor").oninput=e=>{
+  video.currentTime=Number(e.target.value);
+  syncCutTransport();
+};
+el("cut-play").onclick=()=>{
+  if(!video.paused){video.pause();return;}
+  if(video.currentTime>=fitSeconds()-.01)video.currentTime=0;
+  video.play().catch(()=>message("请点击视频开始播放",true));
+};
+for(const event of ["timeupdate","play","pause","seeked"])video.addEventListener(event,()=>{
+  if(!state.duration||!el("smart-panel").open)return;
+  syncCutTransport();
+});
+el("smart-panel").addEventListener("toggle",syncCutTransport);
 function showAccents() {
+  el("cut-cursor").max=fitSeconds();
+  el("cut-marks").replaceChildren(...state.accents.map(mark=>{
+    const pin=document.createElement("i");
+    pin.style.left=100*mark/(fitSeconds()||1)+"%";
+    return pin;
+  }));
+  syncCutTransport();
   const list = el("accent-list");
   list.replaceChildren();
   const report = state.active?.smart;
@@ -447,7 +480,7 @@ function showAccents() {
   el("clear-accents").disabled = state.busy || !state.accents.length;
   el("fit-note").textContent = fitSeconds() < state.duration
     ? "另存前 " + fitSeconds() + " 秒的画面与新配乐。原片和旧版配乐将保留。"
-    : "当前片长 " + state.duration + " 秒。可截取不超过原片的时长，短音乐将循环，长音乐尽量保留尾段。";
+    : "原片 " + state.duration + " 秒，短配乐自动循环。";
 }
 
 function autoAccents() {

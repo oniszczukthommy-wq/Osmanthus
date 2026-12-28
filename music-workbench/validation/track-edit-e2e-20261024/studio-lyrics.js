@@ -396,7 +396,19 @@ export function createLyricDisplay() {
   };
   for (const type of ['wheel','touchmove']) document.addEventListener(type,browse,{passive:true});
   document.addEventListener('keydown',event=>{
-    if (screen && event.key==='Tab' && !q('dialog[open]')) {
+    if (event.defaultPrevented || q('dialog[open]')) return;
+    if (['Escape','Tab'].includes(event.key) && q('#studio-player .studio-player-menu:not([hidden])')) return;
+    const option=event.target.closest?.('[data-verse-set]');
+    if (option && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+      const options=[...option.parentElement.querySelectorAll('button:enabled')];
+      const index=options.indexOf(option),n=options.length;
+      const at=event.key==='Home'?0:event.key==='End'?n-1:(index+(event.key==='ArrowRight'?1:-1)+n)%n;
+      event.preventDefault();
+      options[at].focus({preventScroll:true});
+      options[at].click();
+      return;
+    }
+    if (screen && event.key==='Tab') {
       const controls=[screen,picker,q('#studio-player')].filter(Boolean).flatMap(section=>
         [...section.querySelectorAll('button:enabled,input:enabled,[tabindex="0"]')]
           .filter(item=>item.tabIndex>=0 && item.getClientRects().length));
@@ -408,8 +420,9 @@ export function createLyricDisplay() {
       return;
     }
     if (event.key==='Escape') {
+      if (picker || screen) event.preventDefault();
       if (picker) closePicker(true);
-      else if (screen && !q('dialog[open]')) closeScreen();
+      else if (screen) closeScreen();
       return;
     }
     if (['ArrowDown','ArrowUp','PageDown','PageUp','Home','End'].includes(event.key)) browse(event);

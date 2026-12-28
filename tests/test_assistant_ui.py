@@ -113,7 +113,7 @@ class AssistantUI(unittest.TestCase):
             expect(panel).to_be_hidden()
 
             def team(action):
-                page.locator('#aec [data-team="'+action+'"]:visible').click()
+                page.locator('#os-mix-28 :is(#aec,#aec-session-host) [data-team="'+action+'"]:visible').click()
 
             # Director edits lyrics; the producer changes only confirmed instruments and BPM.
             team('open')

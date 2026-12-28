@@ -173,9 +173,7 @@ dialog footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;marg
 .playback-controls .music-toggle{background:var(--os-accent);color:#111;width:30px;height:30px;min-height:30px;padding:6px}
 .music-toggle:hover:not(:disabled){background:#fff}
 .music-toggle svg{width:18px;height:18px}
-.music-toggle svg path{fill:currentColor;stroke-width:1.3}
-.music-toggle[aria-label="暂停歌曲"] svg path{fill:none;stroke-width:3}
-.playback-controls #music-restart{color:#8d8d96;width:26px;height:26px;min-height:26px;padding:5px}
+.playback-controls #music-restart{color:#b4bfd5;width:36px;height:36px;min-height:36px;padding:8px}
 .playback-controls #music-restart:hover{color:#fff}
 .playback-controls #music-loading{position:absolute;left:calc(50% + 30px);width:13px;height:13px}
 .song-progress{display:flex;align-items:center;gap:10px;height:23px}
@@ -324,3 +322,85 @@ dialog{padding:22px}
 .director-lyric{color:#d2b78a}
 .director-finish .hint{margin-top:14px}
 @media(max-width:650px){.director-flow{padding-left:14px}.director-flow::before{left:0}.director-stage{padding:18px}.director-stage::before{left:-19px}.director-stage-heading{flex-wrap:wrap}.director-stage-heading h2{font-size:19px}.director-stage-badge{white-space:normal}.director-intro h1{font-size:28px}.director-card-heading{flex-wrap:wrap}}
+
+#rhythm-preview{margin-top:19px;border-top:1px solid #ffffff1a;padding-top:18px}
+#rhythm-preview .pulse-row,#rhythm-preview .pulse-takes{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#rhythm-preview .pulse-row span{font-size:12px;color:#adb5c7}
+#rhythm-preview .pulse-row a{margin-left:auto;color:#d6fb64;text-decoration:none;font-weight:550;font-size:13px}
+#rhythm-preview .pulse-takes{max-height:220px;overflow:auto;gap:5px;margin-top:16px;scrollbar-width:thin}
+#rhythm-preview .pulse-takes button{position:relative;display:grid;gap:2px;min-width:64px;min-height:58px;padding:6px 12px 11px;justify-items:start;background:#ffffff08;border:1px solid #ffffff13;border-radius:9px;overflow:hidden}
+#rhythm-preview .pulse-takes button:hover,#rhythm-preview .pulse-takes .is-playing{background:#d6fb6418;border-color:#d6fb6477}
+#rhythm-preview small{color:#a8aec2;font-weight:450}
+#rhythm-preview i{width:2px;position:absolute;bottom:0;height:8px;background:#dafc75}
+
+#pulse-ranges:not(:empty){display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+#pulse-ranges button{font-size:12px;padding:6px 12px;min-height:30px;color:#d5fb68;background:#d4ff5510;border:1px solid #d4ff5522;border-radius:9px}
+#pulse-ranges button:hover{background:#d4ff5522}
+
+#mv-workbench #workspace-scroll .workspace-header button.gh-mv-main,
+#mv-workbench #pulse-ranges button,#mv-workbench #rhythm-preview .pulse-row :is(button,a) {
+  min-height:40px;font-size:13px;
+}
+#mv-workbench #open-rehearsal {padding:0 10px;border-radius:10px}
+#mv-workbench #open-rehearsal:hover {background:var(--mv-tint)}
+#mv-workbench .references button {min-height:36px;width:100%;display:grid;place-items:center}
+#mv-workbench :is([data-listen],[data-action=listen-range])[aria-pressed=true] {
+  color:var(--os-accent);border-color:var(--mv-rule);background:var(--mv-tint);
+}
+#mv-workbench .reference-trigger {min-height:40px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+#mv-workbench .reference-trigger svg {flex:none}
+@media(max-width:650px) {
+  #mv-workbench #workspace-scroll .workspace-header button.gh-mv-main,
+  #mv-workbench #pulse-ranges button,#mv-workbench #rhythm-preview .pulse-row :is(button,a),
+  #mv-workbench .reference-trigger,#mv-workbench .references button {min-height:44px}
+  #mv-workbench #pulse-ranges button {padding-inline:10px;flex:1 0 auto}
+}
+#mv-workbench .range-fields .reference-picker {
+  display:grid;gap:9px;color:var(--os-muted);font-size:13px;flex:1;min-width:110px
+}
+#mv-workbench #reference-upload[hidden] {display:none}
+
+#mv-workbench .sidebar-top #sidebar-toggle {min-width:32px;min-height:32px}
+#mv-workbench .mv-collection-tools :is(input[type=search],button) {min-height:36px}
+@media(max-width:760px){
+  #mv-workbench :is(#music-home,#music-back,.music-home,.music-back) {min-width:36px;min-height:38px}
+  #mv-workbench :is(#music-restart,#music-toggle) {min-width:38px;min-height:38px}
+}
+
+
+#mv-workbench #app .choices {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;gap:3px;
+  border-radius:14px;background:var(--mv-field);margin-bottom:17px
+}
+#mv-workbench #app .choices button {
+  font-size:14px;color:#c2cbdb;background:transparent;padding-inline:4px;
+  border:1px solid transparent;border-radius:11px;font-weight:560;min-height:42px;white-space:nowrap
+}
+#mv-workbench #app .choices button:hover:enabled {background:var(--os-control-hover);color:var(--os-ink)}
+#mv-workbench #app .choices button[aria-pressed=true] {background:#2c333d;color:var(--os-accent);border-color:var(--mv-rule)}
+#mv-workbench #app .idea-presets>span,#mv-workbench #app .range-fields :is(label,.reference-picker) {font-size:14px;color:#c1cada}
+#mv-workbench #app .idea-presets button,#mv-workbench #pulse-ranges button {
+  background:var(--os-control);border-color:var(--os-line);color:#e0e7f2;font-size:14px;min-height:40px;
+  font-weight:540;gap:6px
+}
+#mv-workbench #app .idea-presets button:enabled:hover,#mv-workbench #pulse-ranges button:hover {background:var(--os-control-hover);border-color:#ffffff39}
+#mv-workbench #app .idea-presets button[aria-pressed=true],#mv-workbench #app #pulse-ranges button[aria-pressed=true] {
+  color:var(--os-accent);border-color:var(--mv-rule);background:var(--mv-tint)
+}
+#mv-workbench #pulse-ranges button svg {width:16px;height:16px}
+#mv-workbench #app #range-summary {font-size:14px;font-variant-numeric:tabular-nums;color:#c6cfdf}
+#mv-workbench #app .actions :is(button.primary,.button-link.primary),
+#mv-workbench :is(#confirm,#edit,#share-dialog) footer button.primary {
+  font-size:15px;min-height:45px;font-weight:650;padding-inline:21px
+}
+#mv-workbench #app .actions button.primary:disabled {background:#303642;color:#aeb8ca;opacity:1}
+#mv-workbench #rhythm-preview .pulse-takes button:is([aria-pressed=true],.is-playing) {color:var(--os-accent);border-color:var(--mv-rule)}
+@media(max-width:650px) {
+  #mv-workbench #app :is(.choices,.idea-presets,#pulse-ranges) button {min-height:44px}
+  #mv-workbench #app .idea-presets button {padding-inline:11px}
+  #mv-workbench #app .range-fields :is(select,input[type=number]) {font-size:16px;min-height:44px}
+  #mv-workbench #app .actions button[data-action=prepare] {width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  #mv-workbench :is(#app,#confirm,#edit,#director-crew,#share-dialog) :is(button,a,summary) {transform:none!important;transition:none!important}
+}

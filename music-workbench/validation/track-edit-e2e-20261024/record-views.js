@@ -117,6 +117,41 @@
         }
       };
       simple?.addEventListener('input',count);
+      const clear=byId('studio-clear-create');
+      if(clear){
+        const confirm=node('dialog','rv-clear');
+        confirm.setAttribute('aria-labelledby','rv-clear-heading');
+        const heading=node('h2','','清空创作内容？');
+        heading.id='rv-clear-heading';
+        const actions=node('div','rv-clear-actions');
+        const cancel=button('继续编辑','rv-keep',()=>confirm.close());
+        let confirmed=false;
+        const erase=button('清空','rv-erase',()=>{
+          if(clear.disabled)return confirm.close();
+          confirm.close();
+          confirmed=true;
+          try{clear.click()}finally{confirmed=false}
+          count();
+          const guide=find('.studio-beginner-guide',create);
+          if(guide){
+            guide.open=false;
+            const status=find('.studio-beginner-status',guide);
+            if(status)status.textContent='';
+          }
+          const focus=[simple,byId('studio-custom-lyrics'),byId('studio-custom-style')].find(el=>el?.offsetHeight);
+          if(focus){focus.focus({preventScroll:true});focus.scrollIntoView({block:'nearest'});}
+        });
+        cancel.autofocus=true;
+        actions.append(cancel,erase);
+        confirm.append(heading,actions);root.append(confirm);
+        clear.addEventListener('click',event=>{
+          if(confirmed)return;
+          const populated=['studio-simple-prompt','studio-custom-lyrics','studio-custom-style','studio-custom-voice','studio-custom-title','studio-lyric-instruction'].some(id=>byId(id)?.value);
+          if(!populated&&!find('.reference-track [data-tracks] > *',root))return;
+          event.preventDefault();event.stopPropagation();
+          if(!confirm.open)confirm.showModal();
+        });
+      }
       create.addEventListener('click', event => {
         if (event.target.closest('#studio-clear-create,[data-beginner-hint]')) queueMicrotask(count);
       });
@@ -124,7 +159,14 @@
       count();
       const composer = find('.studio-composer-tab', create);
       if (composer) composer.textContent = '创作音乐';
-      if (header) header.append(button('作品库 ↗', 'rv-link', () => navigate('library')));
+      if (header) {
+        const link = button('作品库', 'rv-link', () => navigate('library'));
+        const arrow = node('i','');
+        arrow.dataset.lucide = 'arrow-up-right';
+        link.append(arrow);
+        header.append(link);
+        window.lucide?.createIcons({root:header,attrs:{width:16,height:16,'stroke-width':1.8}});
+      }
       const empty = find('[data-create-results-empty]', create);
       if (empty) {
         empty.prepend(illustration(false));
@@ -183,7 +225,14 @@
         toggle.append(tab);
       }
       toolbar.append(toggle);
-      header.append(button('＋ 创作音乐', 'rv-primary', () => navigate('create')));
+      const make=button('创作音乐','rv-primary',()=>navigate('create'));
+      make.insertAdjacentHTML('afterbegin','<i data-lucide="plus" aria-hidden="true"></i>');
+      header.append(make);
+      for(const tab of toggle.children){
+        const symbol=tab.dataset.viewMode==='list'?'rows-3':'grid-2x2';
+        tab.insertAdjacentHTML('afterbegin',`<i data-lucide="${symbol}" aria-hidden="true"></i>`);
+      }
+      window.lucide?.createIcons({attrs:{'stroke-width':1.8}});
       let layout;
       try { layout = localStorage.getItem('osmanthus:library-layout:v1'); } catch { /* Private window. */ }
       set(layout === 'covers' ? 'covers' : 'list');
@@ -222,7 +271,12 @@
         sleeves(body);
         const eyebrow = find('.studio-detail-eyebrow', body);
         if (eyebrow) {
-          eyebrow.replaceChildren(button('← 作品库', 'rv-link', () => navigate('library')));
+          const back = button('作品库', 'rv-link', () => navigate('library'));
+          const arrow = node('i','');
+          arrow.dataset.lucide = 'arrow-left';
+          back.prepend(arrow);
+          eyebrow.replaceChildren(back);
+          window.lucide?.createIcons({root:eyebrow,attrs:{width:17,height:17,'stroke-width':1.8}});
           versionSelector(eyebrow, find('[data-record-song]',body)?.dataset.recordSong);
         }
       };
@@ -271,6 +325,10 @@
       const banner = find('.studio-menu-song', menu);
       if (banner) sleeve(banner,find('[data-song-detail]',menu)?.dataset.songDetail);
     });
+    const layers=byId('studio-dialog');
+    watch(layers,()=>{
+      layers.querySelectorAll('[data-for-song]').forEach(art=>sleeve(art,art.dataset.forSong));
+    },{childList:true,subtree:true});
     byId('studio-dialog')?.setAttribute('aria-labelledby','studio-dialog-title');
     document.addEventListener('keydown',event => {
       if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey ||
@@ -291,6 +349,29 @@
       }
     });
 
+    // Keep icons in sync with buttons whose labels change as a job runs.
+    const marks={
+      'studio-clips-open':'Scissors','remove-track':'Trash2','segment-preview':'Headphones',
+      'play-selection':'Play','undo':'Undo2','redo':'Redo2','lyric-retry':'RefreshCw',
+      'create-vocal-score':'FileMusic','prepare-instruments':'Split','add-piano':'Piano','add-guitar':'Guitar',
+      'add-piano-part':'Piano','generate-piano-range':'AudioLines','generate-piano-full':'Piano',
+      'reorchestrate-guitar':'Guitar','add-arrangement-candidate':'Plus','choose-voice-reference':'MicVocal',
+      'svc-create':'AudioWaveform','svc-apply':'Check','svc-restore':'Undo2',
+      'export-wav':'Download','export-mp3':'Download','studio-export-extra':'FileDown',
+      'create-vocal-candidate':'MicVocal','apply-vocal-candidate':'Check','restore-vocal-original':'Undo2'
+    };
+    for(const [id,symbol] of Object.entries(marks)){
+      const btn=byId(id),shape=window.lucide?.icons?.[symbol];
+      if(!btn||!shape||!window.lucide.createElement)continue;
+      btn.classList.add('rv-command');
+      const syncIcon=()=>{
+        if(!btn.textContent.trim()||btn.querySelector('svg,i[data-lucide]'))return;
+        const svg=window.lucide.createElement(shape,{'aria-hidden':'true','stroke-width':1.8,width:17,height:17});
+        btn.prepend(svg);
+      };
+      syncIcon();
+      watch(btn,syncIcon);
+    }
     if (editor) {
       const panel = find('.ux-work',editor);
       const trigger = find('.sc-timeline-top [data-studio-sidebar]',editor);

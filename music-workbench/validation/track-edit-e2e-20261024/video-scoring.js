@@ -42,6 +42,7 @@ function controls() {
   el('replace').disabled = locked;
   el('analyze').disabled = locked || !project.material || project.material.duration > 60 || project.material.duration < .1;
   el('direction').disabled = locked;
+  el('music-provider').disabled = locked;
   el('prompt').disabled = locked || !project.material;
   el('generate').disabled = locked || !project.material || el('prompt').disabled || el('prompt').value.trim().length < 3;
   el('check').hidden = !['uncertain','offline'].includes(project.job?.state);
@@ -72,7 +73,7 @@ const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'
 const upload = (blob, name) => request('/mv/api/materials',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(name)},body:blob});
 function drawMaterial() {
   const material = project.material;
-  el('local-score').textContent=material?'用当前视频编辑音效与分轨动效 →':'本地分轨与音效 →';
+  el('local-score').querySelector('span').textContent = material ? '用当前视频编辑分轨与音效' : '本地分轨与音效';
   el('choose').hidden = !!material;
   el('replace').hidden = !material;
   media.hidden = !material;
@@ -83,6 +84,7 @@ function drawMaterial() {
   el('direction').value = project.direction;
   el('prompt').value = project.prompt;
   el('gain').value = project.gain;
+  updateGain();
   el('original').checked = project.original;
   el('timeline').hidden = !project.cues.length;
   el('cues').replaceChildren(...project.cues.map(cue => {
@@ -133,6 +135,11 @@ async function choose(file) {
   if (!/\.(mp4|mov|webm)$/i.test(file.name) || !file.size || file.size > 80_000_000) {
     message('请选择不超过 80 MB 的 MP4、MOV 或 WebM 视频。'); return;
   }
+  if (project.material && (project.prompt || project.direction || project.job) &&
+      !await window.confirmMusicAction({title:'更换视频？', message:'当前配乐方案和试听版本会从本页移除。', accept:'更换视频', danger:true})) {
+    el('file').value = '';
+    return;
+  }
   busy = 'upload'; controls(); message('正在上传视频…');
   try {
     const {material} = await upload(file,file.name);
@@ -166,6 +173,9 @@ el('prompt').oninput = () => {
 };
 el('analyze').onclick = async () => {
   if (busy || !project.material || pending() || rendering) return;
+  if (project.prompt.trim() && !await window.confirmMusicAction({
+    title:'重新分析视频？', message:'分析成功后会替换当前提示词和时间线。', accept:'重新分析'
+  })) return;
   busy = 'analyze'; controls(); message('正在分析画面与节奏变化…');
   try {
     const result = await post('/mv/api/video-scoring/analyze',{materialId:project.material.id,direction:project.direction});
@@ -185,7 +195,7 @@ function handleJob(job) {
     showPreview();
   } else if (job.stage === 'error' || job.status === 'fail' || job.status === 'cancelled') {
     project.job.state = job.submission_uncertain ? 'uncertain' : job.can_resume ? 'recoverable' : 'failed';
-    message(job.submission_uncertain ? '音潮未返回任务编号，无法确认是否已生成。请查询原任务，避免重复提交。' : job.pipeline_error || job.error || '配乐任务未能完成。');
+    message(job.submission_uncertain ? '服务未返回任务编号，无法确认是否已生成。请查询原任务，避免重复提交。' : job.pipeline_error || job.error || '配乐任务未能完成。');
   } else {
     project.job.state = 'waiting';
     message('配乐生成中，可以保留此页等待结果。');
@@ -213,7 +223,7 @@ async function submitMusic(reuse = false) {
       const prompt = el('prompt').value.trim();
       if (prompt.length < 3 || prompt.length > 3000) throw Error('配乐提示词需为 3 至 3000 字。');
       const previous = project.job;
-      project.job = {id:crypto.randomUUID(),prompt,state:'submitting'};
+      project.job = {id:crypto.randomUUID(),prompt,provider:el('music-provider').value,state:'submitting'};
       if (!save()) {
         project.job = previous;
         message('浏览器无法保存任务编号，请启用站点存储后再生成。');
@@ -223,7 +233,7 @@ async function submitMusic(reuse = false) {
       save(); clearPreview();
     }
     originalRequestMissing = false; controls(); message('正在提交纯音乐创作…');
-    const job = await post('/api/video-score/music',{request_id:project.job.id,prompt:project.job.prompt});
+    const job = await post('/api/video-score/music',{request_id:project.job.id,prompt:project.job.prompt,provider:project.job.provider||'yinchao'});
     handleJob(job);
   } catch (error) {
     if (project.job) {
@@ -234,7 +244,14 @@ async function submitMusic(reuse = false) {
     } else { message(error.message); }
   } finally { busy = ''; controls(); }
 }
-el('generate').onclick = () => void submitMusic();
+el('generate').onclick = async () => {
+  if (busy || pending() || rendering || !project.material) return;
+  const provider = el('music-provider').selectedOptions[0].textContent;
+  const replacing = project.job?.state === 'ready' ? '\n新任务会替换本页试听版本，请先下载要保留的配乐。' : '';
+  if (await window.confirmMusicAction({
+    title:'生成纯音乐？', message:provider + '\n将提交配乐提示词，按服务商实际用量计费。' + replacing, accept:'确认生成'
+  })) await submitMusic();
+};
 el('check').onclick = () => void checkJob();
 el('resubmit').onclick = () => { if (originalRequestMissing) void submitMusic(true); };
 el('recover').onclick = async () => {
@@ -244,8 +261,14 @@ el('recover').onclick = async () => {
   catch (error) { message(error.message); }
   finally { busy = ''; controls(); }
 };
+function updateGain() {
+  const value = Math.round(Number(el('gain').value) * 100) + '%';
+  el('gain-value').value = value;
+  el('gain').setAttribute('aria-valuetext', value);
+}
 function mixChanged() {
   project.gain = Number(el('gain').value);
+  updateGain();
   project.original = el('original').checked;
   score.volume = project.gain;
   media.muted = !project.original;
@@ -310,7 +333,7 @@ el('render').onclick = async () => {
 };
 window.addEventListener('pagehide',() => { clearTimeout(timer); score.pause(); media.pause(); });
 window.addEventListener('pageshow',event => { if (event.persisted && pending()) void checkJob(); });
-drawMaterial(); controls(); window.lucide?.createIcons();
+drawMaterial(); controls(); window.lucide?.createIcons({attrs:{'stroke-width':1.8,'aria-hidden':'true'}});
 if (project.job?.state === 'ready') {showPreview(); message('配乐已完成。播放视频即可试听。');}
 else if (project.job?.state === 'failed') message('上次配乐任务未能完成。');
 else if (pending()) void checkJob();

@@ -10,7 +10,7 @@ from media_paths import media_file
 from preview_cache import open_media
 from local_access import local_request_allowed
 from paid_usage import paid_call, PaidUsageError
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 import numpy as np
 import soundfile as sf
 from runtime_support import load_env
@@ -22,6 +22,10 @@ from workflow import Workflow, STREAM, PROJECTS, valid_id
 from generation_pairs import GenerationPairs
 from generation_drafts import GenerationDrafts
 import reference_audio
+import music_edits
+import music_measure
+import music_providers
+import native_lyrics
 from create_flow import CreationFlow, fields as creation_fields
 from video_score_music import start_video_score_music
 from mv_bridge import MVHandoffs, proxy_mv, attach_metadata_fingerprint
@@ -32,6 +36,7 @@ from share import ShareManager
 from instruments import Instruments
 from arrangements import Arrangements
 from scores import Scores
+from staff_jobs import StaffJobs
 from vocals import Vocals,PRESETS
 from voice_library import VoiceLibrary
 from lyrics import Lyrics
@@ -77,6 +82,7 @@ STEM_SPLIT=StemSplit()
 INSTRUMENTS=Instruments()
 ARRANGEMENTS=Arrangements()
 SCORES=Scores()
+STAFF=StaffJobs()
 VOCALS=Vocals()
 VOICE_LIBRARY=VoiceLibrary()
 LYRICS=Lyrics()
@@ -130,7 +136,13 @@ def song_lyrics(identifier,start=False):
     if job.get('instrumental'):return {'lyrics':'','job':None,'instrumental':True,'can_align':False}
     try:directory=project_directory(identifier)
     except ValueError:directory=None
-    if directory:return LYRICS.start(directory) if start else {**LYRICS.latest(directory),'can_align':True}
+    native=native_lyrics.result(job) if job.get('download_ready') else None
+    if directory:
+        latest=LYRICS.latest(directory)
+        if native and not latest.get('job') and latest.get('lyrics','').strip()==job.get('lyrics','').strip():
+            return native
+        return LYRICS.start(directory) if start else {**latest,'can_align':True}
+    if native:return native
     audio=STREAM.ROOT/'runs'/identifier/'complete.mp3'
     if not job.get('download_ready') or not audio.is_file():
         if start:raise ValueError('完整音频就绪后才能同步歌词')
@@ -207,9 +219,9 @@ def mv_source(identifier,expected=None,freeze=False):
             if freeze:info['audio_file']=STREAM.ROOT/'runs'/identifier/'complete.mp3'
         info['lyrics']=reference.get('lyrics','');info['style']=reference.get('style','中文流行');info['timed_lyrics']=[]
         art=ARTWORK.latest(identifier);info['cover_url']=art.get('cover_url') if art and art.get('stage')=='ready' else None
-        if directory:
+        if directory or music_providers.is_bailian(job):
             try:
-                timing=LYRICS.latest(directory).get('job')
+                timing=song_lyrics(identifier).get('job')
                 if timing and timing.get('stage')=='ready':
                     for line in timing.get('lines',[]):
                         start=line.get('start_seconds',line.get('start'));end=line.get('end_seconds',line.get('end'))
@@ -444,7 +456,13 @@ class Handler(VisualizerHandler):
             self.send_header('Content-Length',str(end-start+1));self.send_header('Accept-Ranges','bytes')
             self.send_header('Cache-Control','no-cache')
             if status==206:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
-            if path.parent.name=='exports' or (path.parent.parent.name=='score-jobs' and path.suffix in ('.pdf','.mid','.musicxml')):self.send_header('Content-Disposition',f'attachment; filename="{path.name}"')
+            if path.parent.parent.name=='staff-jobs' and path.suffix in ('.pdf','.mid','.musicxml'):
+                name=STAFF.read(path.parent.name)['title']
+                clean=re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', name).strip('. ') or 'score'
+                encoded=quote(clean[:64]+path.suffix, safe='')
+                self.send_header('Content-Disposition', f"""attachment; filename="{path.name}"; filename*=UTF-8''{encoded}""")
+            elif path.parent.name=='exports' or (path.parent.parent.name=='score-jobs' and path.suffix in ('.pdf','.mid','.musicxml')):
+                self.send_header('Content-Disposition',f'attachment; filename="{path.name}"')
             self.end_headers()
             f.seek(start);remaining=end-start+1
             while remaining:
@@ -493,6 +511,15 @@ class Handler(VisualizerHandler):
             try:return self.serve(MV_HANDOFFS.audio(match[1])) if match[2] else self.json(200,MV_HANDOFFS.public(MV_HANDOFFS.read(match[1])))
             except ValueError as exc:return self.json(404,{'error':str(exc)})
             except RuntimeError as exc:return self.json(409,{'error':str(exc)})
+        if path in ('/staff-studio.js','/staff-studio.css'):
+            return self.serve(ROOT/path[1:])
+        if path=='/api/staff/jobs':return self.json(200,{'jobs':STAFF.list()})
+        match=re.fullmatch(r'/api/staff/jobs/([a-f0-9-]+)(?:/files/([A-Za-z0-9.-]+))?',path)
+        if match:
+            try:
+                if match[2]:return self.serve(STAFF.asset(match[1],match[2]))
+                return self.json(200,{'job':STAFF.read(match[1])})
+            except (ValueError,OSError):return self.json(404,{'error':'乐谱或文件不存在'})
         if path=='/api/stem-split/capabilities':return self.json(200,STEM_SPLIT.capabilities())
         match=re.fullmatch(r'/api/stem-split/jobs/([a-f0-9-]+)/source',path)
         if match:
@@ -502,6 +529,15 @@ class Handler(VisualizerHandler):
         if match:
             try:return self.serve(STEM_SPLIT.asset(match[1],match[2])) if match[2] else self.json(200,STEM_SPLIT.public(STEM_SPLIT.read(match[1])))
             except (ValueError,RuntimeError) as exc:return self.json(404,{'error':str(exc)})
+        if path=='/api/music/capabilities':return self.json(200,music_providers.capabilities())
+        match=re.fullmatch(r'/api/music/edits/([a-f0-9-]+)',path)
+        if match:
+            try:identifier=music_edits.canonical(match[1])
+            except ValueError:return self.json(400,{'error':'修改编号无效'})
+            job=WORKFLOW.jobs.get(identifier)
+            if identifier in WORKFLOW.recovery_issues:return self.json(409,{'error':'本地记录异常，请先核对原任务'})
+            if not job or not job.get('music_edit'):return self.json(404,{'error':'暂未查到修改任务'})
+            return self.json(200,{'job':WORKFLOW.public(job)})
         if path=='/api/creation/jobs':return self.json(200,{'requests':CREATE_FLOW.list()})
         match=re.fullmatch(r'/api/creation/jobs/([a-f0-9-]+)',path)
         if match:
@@ -559,7 +595,11 @@ class Handler(VisualizerHandler):
             except ValueError as exc:return self.json(404,{'error':str(exc)})
         match=re.fullmatch(r'/api/lyrics/project/([a-f0-9-]+)',path)
         if match:
-            try:return self.json(200,LYRICS.latest(project_directory(match[1])))
+            try:
+                directory=project_directory(match[1])
+                job=WORKFLOW.jobs.get(match[1],{})
+                if music_providers.is_bailian(job):return self.json(200,song_lyrics(match[1]))
+                return self.json(200,LYRICS.latest(directory))
             except ValueError as exc:return self.json(404,{'error':str(exc)})
         if path=='/api/project':
             with LOCK:return self.json(200,PROJECT.view())
@@ -614,10 +654,15 @@ class Handler(VisualizerHandler):
         match=re.fullmatch(r'/api/generation/jobs/([a-f0-9-]+)',path)
         if match:
             job=WORKFLOW.jobs.get(match[1]);return self.json(200 if job else 404,WORKFLOW.public(job) if job else {'error':'找不到该任务'})
-        match=re.fullmatch(r'/api/generation/media/([a-f0-9-]+)/(stream|complete|preview-complete)',path)
+        match=re.fullmatch(r'/api/generation/media/([a-f0-9-]+)/(stream|complete|preview-complete|wav)',path)
         if match:
             job=WORKFLOW.jobs.get(match[1])
             if not job:return self.json(404,{'error':'找不到该任务'})
+            if match[2]=='wav':
+                file=STREAM.ROOT/'runs'/match[1]/'original.wav'
+                if not music_providers.is_bailian(job) or not job.get('download_ready') or file.is_symlink() or file.parent.is_symlink():
+                    return self.json(404,{'error':'原始 WAV 尚未就绪'})
+                return self.serve(file)
             return STREAM.Handler.send_stream(self,job,kind='preview_complete') if match[2]=='preview-complete' else STREAM.Handler.send_stream(self,job) if match[2]=='stream' else STREAM.Handler.send_complete(self,job)
         if path in ('/guihua-assistant.js','/guihua-assistant.css'):
             # The portable launcher starts at the install root, then changes cwd to this editor.
@@ -637,7 +682,7 @@ class Handler(VisualizerHandler):
             return self.serve(ROOT/path[1:])
         if path in ('/legacy','/legacy/'):
             return self.serve(ROOT/'index.html')
-        if path in ('/aec.css','/aec.js','/aec-legacy.css','/aec-ensemble.js','/aec-ensemble.css','/studio-lyrics.css','/studio-lyrics.js','/assets/brand/aec-crew.webp','/assets/brand/aec-hero.webp','/assets/brand/aec-sleeves.webp',
+        if path in ('/aec.css','/aec.js','/aec-legacy.css','/music-model.js','/aec-ensemble.js','/aec-ensemble.css','/studio-lyrics.css','/studio-lyrics.js','/assets/brand/aec-crew.webp','/assets/brand/aec-hero.webp','/assets/brand/aec-sleeves.webp',
                     '/assets/brand/aec-film.webp','/assets/brand/aec-mark.svg','/record-studio.css','/record-studio.js','/record-views.css','/record-views.js',
                     '/record-tools.css','/record-tools.js',
                     '/assets/brand/amber.webp','/assets/brand/lilac.webp','/assets/brand/mint.webp'):
@@ -701,10 +746,20 @@ class Handler(VisualizerHandler):
         if urlparse(self.path).path.startswith('/mv/'):return proxy_mv(self,MV_PORT)
         try:
             length=int(self.headers.get('Content-Length',0))
+            if urlparse(self.path).path=='/api/staff/upload':
+                try:
+                    filename=unquote(self.headers.get('X-Staff-Name',''))
+                    query=parse_qs(urlparse(self.path).query,max_num_fields=10)
+                    options={k:query[k][0] for k in ('title','mode','meter','transpose','bpm') if k in query}
+                    return self.json(202,{'job':STAFF.upload(self.rfile,length,filename,options)})
+                except Exception:
+                    self.close_connection=True
+                    raise
             if urlparse(self.path).path=='/api/creation/reference':
                 try:
                     filename=unquote(self.headers.get('X-Reference-Name',''))
-                    return self.json(201,reference_audio.stage(STREAM.ROOT,self.rfile,length,filename))
+                    provider=parse_qs(urlparse(self.path).query).get('provider',['yinchao'])[0]
+                    return self.json(201,reference_audio.stage(STREAM.ROOT,self.rfile,length,filename,provider))
                 except Exception:
                     self.close_connection=True
                     raise
@@ -782,8 +837,23 @@ class Handler(VisualizerHandler):
                 if isinstance(identifier,str) and any(identifier in records for records in (CREATE_FLOW.requests,GENERATION_PAIRS.batches,GENERATION_DRAFTS.drafts)):
                     raise RuntimeError('这条请求已用于其他创作内容')
                 return self.json(202,start_video_score_music(WORKFLOW,body))
+            if path=='/api/music/measure':
+                identifier=body.get('source_id')
+                if not valid_id(identifier) or not WORKFLOW.jobs.get(identifier,{}).get('download_ready'):
+                    raise ValueError('请先选择已下载的歌曲')
+                folder=STREAM.ROOT/'runs'/identifier
+                if folder.is_symlink():raise ValueError('原曲目录不可用')
+                return self.json(200,music_measure.measure(folder/'complete.mp3',body.get('start'),body.get('end')))
+            if path=='/api/music/edits':
+                identifier=music_edits.canonical(body.get('request_id'))
+                with WORKFLOW.lock:
+                    if any(identifier in records for records in (CREATE_FLOW.requests,GENERATION_PAIRS.batches,GENERATION_DRAFTS.drafts)):
+                        raise RuntimeError('这条请求已用于其他创作内容')
+                    return self.json(202,{'job':music_edits.start(WORKFLOW,body)})
             if path=='/api/creation/jobs':
-                if body.get('instrumental') is not True and body.get('request_id') not in CREATE_FLOW.requests:raise ValueError('请先展示并确认歌词，再生成歌曲；请刷新页面使用新的创作流程')
+                automatic=(body.get('provider')=='bailian' and body.get('mode','simple')=='simple'
+                           and not body.get('lyrics') and body.get('confirm_generation') is True)
+                if not automatic and body.get('instrumental') is not True and body.get('request_id') not in CREATE_FLOW.requests:raise ValueError('请先展示并确认歌词，再生成歌曲；请刷新页面使用新的创作流程')
                 return self.json(202,CREATE_FLOW.start(body))
             if path=='/api/creation/inspiration':return self.json(200,generate_inspiration(body))
             if path=='/api/creation/optimize-style':return self.json(200,optimize_style(body))
@@ -831,6 +901,8 @@ class Handler(VisualizerHandler):
                 with LOCK:
                     check_context(body)
                     return self.json(202,VOCALS.start(PROJECT,body))
+            if path=='/api/staff/jobs':
+                return self.json(202,{'job':STAFF.start(body,WORKFLOW,STEM_SPLIT)})
             if path=='/api/scores/jobs':
                 with LOCK:
                     check_context(body)
@@ -876,6 +948,8 @@ class Handler(VisualizerHandler):
             self.json(500,{'error':'处理失败，未返回成功结果；请检查本机服务日志'})
 
 if __name__=='__main__':
+    import happyshrimp
+    happyshrimp.isolate_key()
     WORKFLOW.recover()
     GENERATION_PAIRS.recover()
     GENERATION_DRAFTS.recover()

@@ -8,6 +8,12 @@ try{
  document.title=share.title+' · 桂花音乐';$('share-title').textContent=share.title;
  if(share.quote){$('share-quote').textContent=share.quote;$('share-quote').hidden=false;}
  if(share.creator){$('share-creator').textContent='创作：'+share.creator;$('share-creator').hidden=false;}
+ let hash=0;
+ for(const c of String(share.project_id||token))hash=(hash*31+c.codePointAt(0))>>>0;
+ const pos=['.35%','50%','99.65%'];
+ const fallback=$('cover-empty');
+ fallback.style.backgroundPosition=pos[hash%3]+' '+pos[Math.floor(hash%9/3)];
+ fallback.classList.add('album-sleeve');
  const audio=$('share-audio');
  audio.addEventListener('error',()=>status('音频暂时无法播放，请重新打开分享链接。'));
  audio.src=share.audio_url;audio.hidden=false;
@@ -15,7 +21,7 @@ try{
  $('share-download').href=share.audio_url;$('share-download').download=share.title.replace(/[\\/:*?"<>|]/g,'_')+'.mp3';$('share-download').hidden=false;
  if(share.cover_url){$('share-cover').src=share.cover_url;$('share-cover').hidden=false;$('cover-empty').hidden=true;$('cover-download').href=share.cover_url;$('cover-download').hidden=false;}
  if(share.poster_url){$('poster-download').href=share.poster_url;$('poster-download').hidden=false;}
- $('share-scope').textContent=share.scope_note;$('share-copy').disabled=false;$('share-send').disabled=false;
+ $('share-scope').textContent='仅限本机预览';$('share-copy').disabled=false;$('share-send').disabled=false;
 }catch(error){
  $('share-title').textContent='暂时无法打开作品';
  document.querySelector('.actions').hidden=true;

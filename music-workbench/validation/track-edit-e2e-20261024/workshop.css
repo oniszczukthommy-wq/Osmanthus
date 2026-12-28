@@ -277,6 +277,17 @@ main {
 .cue button {
   padding: 5px 9px;
 }
+.cue button[data-step] {
+  min-height: 38px;
+  min-width: 38px;
+}
+.cue [data-step=up], .cue [data-step=down] {
+  padding: 0;
+}
+.cue [data-step=remove]:enabled:hover {
+  background: #ff747419;
+  color: #ffa9a9;
+}
 #takes .inUse,
 #takes .onAir strong,
 #changes h3 {
@@ -466,3 +477,23 @@ main {
   .tabs { gap: 0; justify-content: space-between; }
   .tabs button { font-size: 13px; }
 }
+
+#record,#import {min-height:40px;min-width:42px;font-size:14px}
+#refine {display:inline-flex;align-items:center;padding-inline:8px;min-height:40px;font-size:14px;border-radius:10px}
+#refine:hover {color:var(--gold);background:#ffffff09}
+.editor :is(select,input[type=number]),.playbar input[type=number] {min-height:38px}
+.editor .properties label {font-variant-numeric:tabular-nums}
+#totalTime {font-size:14px;white-space:nowrap}
+@media(max-width:650px) {
+  #record {padding-inline:9px}
+  #import {width:42px;padding:0}
+  #refine {font-size:13px;padding-inline:5px}
+  .title {flex-wrap:wrap}
+}
+
+#gain {height:38px;background:none;box-shadow:none}
+#diff a.text-link {display:inline-flex;align-items:center;min-height:38px;padding-inline:8px;border-radius:10px;color:var(--rt-spot)}
+#diff a.text-link:hover {background:#ffffff0b}
+#diff summary {display:list-item;min-height:38px}
+#order .cue:focus-within {background:#d4ff590a;box-shadow:inset 2px 0 var(--rt-spot)}
+#order .cue :is([data-step=down],[data-step=up]):hover:enabled {color:var(--rt-spot)}

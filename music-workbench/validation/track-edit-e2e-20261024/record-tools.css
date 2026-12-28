@@ -7,7 +7,12 @@
   --panel: #191c24;
   --line: #ffffff18;
   --text: #f8f9fd;
-  --muted: #abb4c6;
+  --muted: #b0bace;
+  --rt-secondary: #252b38;
+  --rt-rim: #ffffff1b;
+  --rt-edge: inset 0 1px #ffffff0a,0 2px 4px #05081724;
+  --rt-body: 14px;
+  --rt-meta: 13px;
   --gold: var(--rt-spot);
   --mint: #75dfc3;
   --shade: color-mix(in srgb, var(--rt-spot) 13%, var(--panel));
@@ -15,6 +20,7 @@
   color: var(--text);
   font-family: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   font-synthesis: none;
+  font-kerning: normal;
   accent-color: var(--rt-spot);
 }
 [hidden] { display: none !important }
@@ -33,8 +39,13 @@ body :is(a,button,input,select,textarea,canvas,summary,[tabindex]):focus-visible
   outline: 2px solid var(--rt-spot); outline-offset: 4px;
 }
 button, a, select, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation }
-button, a, select { transition: color .16s,background-color .16s,border-color .16s,box-shadow .16s,transform .16s }
-body button:enabled:active { transform: translateY(1px) }
+button, a, select, summary { transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s,filter .15s,scale .15s }
+body :is(button:enabled,a[href],summary):active {filter:brightness(.86)}
+@media(prefers-reduced-motion:no-preference) {
+  body :is(button:enabled,a.button[href],.rt-actions a[href]):not(:where(#points *,#parts *,#captionMarks *,[draggable=true])):active {
+    scale:.972;transition-duration:65ms
+  }
+}
 body button:is(.light,.primary),body button:is(.round,#play):not(.quiet) {
   background: var(--rt-spot); border-color: transparent; color: var(--rt-ink); font-weight: 700
 }
@@ -48,7 +59,7 @@ body .version { color: var(--rt-spot); background: var(--shade); border-radius: 
 body :is(.tabs,.tools nav) button:is(.chosen,.selected,.on) {
   color: var(--rt-spot); border-color: var(--rt-spot);
 }
-body .title h1,.heading h1 { font-weight: 720; letter-spacing: -.035em }
+body .title h1,.heading h1 { font-weight: 690; letter-spacing: -.015em }
 body :is(#elapsed,#clock,#totalTime,#times) { font-variant-numeric: tabular-nums }
 body dialog { color: var(--text); border-color: var(--line); background: var(--panel); box-shadow: 0 35px 110px #0008 }
 body dialog::backdrop { background: #08080bd4; backdrop-filter: blur(5px) }
@@ -71,7 +82,7 @@ body .brand .os-logo,body .brand .os-logo svg { display:block; width:35px; heigh
 body header #library,body button:is(.light,.primary),body .button { border-radius:100px }
 body header #library { padding:9px 14px; border:1px solid #ffffff23; background:#ffffff0d }
 body header #library:hover { border-color:#ffffff47 }
-body :is(.light,.primary,.round):enabled:hover { filter:brightness(1.05); box-shadow:0 0 26px color-mix(in srgb,var(--rt-spot) 14%,transparent) }
+body :is(.light,.primary,.round):enabled:hover:not(:active) { box-shadow:inset 0 1px #ffffff55,0 3px 12px #080c1c4d }
 body :is(button,input,select,textarea):disabled { cursor:not-allowed }
 body button:is(.light,.primary):disabled { background:#343946; color:#a8b2c4; opacity:.85 }
 body :is(input[type=number],textarea,select):not(.lyric *) { background:#11151e; color:var(--text); border-color:#ffffff1e; border-radius:10px }
@@ -85,8 +96,7 @@ body :is(.tabs,.tools nav) button { flex-shrink:0; white-space:nowrap }
 body :is(.tabs,.tools nav) button:focus-visible { outline-offset:-2px }
 body :is(.tabs,.tools nav) button:hover:enabled { color:#fff; background:transparent }
 body :is(.tabs,.tools nav) button:is(.chosen,.selected,.on) { color:var(--text); border-bottom:3px solid var(--rt-spot) }
-body #parts button { background:#2d3955; color:#d7e4ff }
-body #parts button.chorus,body .lyric.sel,body .control [aria-pressed=true] { background:var(--shade); color:var(--rt-spot); border-color:var(--rt-spot) }
+body .lyric.sel,body .control [aria-pressed=true] { background:var(--shade); color:var(--rt-spot); border-color:var(--rt-spot) }
 body .lyric:not(#lineHeader):hover { box-shadow:inset 0 0 0 1px #ffffff20 }
 body #lineHeader { background:#222732 }
 body :is(#guide,#keys) { background-color:#11151e; color:#c1c8d7; border-color:var(--line) }
@@ -99,13 +109,11 @@ body dialog:modal input[type=number] { max-width:100px }
 body :is(#empty,#welcome) .rt-copy button,.rt-fallback :is(a:not(.brand,.return),button),.copy .actions :is(a,button) { display:inline-flex; align-items:center; justify-content:center; border-radius:40px; padding:0 23px; min-height:46px; margin:0; font-size:15px; font-weight:630; gap:10px }
 body :is(#empty,#welcome) .rt-copy button:not(.light,.primary),.rt-fallback button { border:1px solid #ffffff40; background:#ffffff0c; color:white }
 body :is(#empty,#welcome) .rt-copy button:not(.light,.primary):hover,.rt-fallback button:hover { background:#ffffff18; border-color:#ffffff66 }
-body :is(#empty,#welcome) .rt-copy button::before {
-  content:""; width:19px; height:19px; background:currentColor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V2m-5 5 5-5 5 5M3 12v4q0 2 2 2h10q2 0 2-2v-4'/%3E%3C/svg%3E") center/contain
-}
-body #welcome .rt-copy button[data-trigger=record]::before {
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='7' y='1' width='6' height='11' rx='3'/%3E%3Cpath d='M4 9a6 6 0 0 0 12 0M10 15v4'/%3E%3C/svg%3E") center/contain
-}
+.tool-icon {flex:none;stroke-width:1.8;vertical-align:middle;pointer-events:none;width:17px;height:17px}
+.tool-icon[width="15"] {width:15px;height:15px}
+.tool-icon[width="18"] {width:18px;height:18px}
+.tool-icon[width="19"] {width:19px;height:19px}
+:is(button,a):not([hidden]):has(>.tool-icon) {display:inline-flex;align-items:center;justify-content:center;gap:7px}
 body:has(#empty:not([hidden]),#welcome:not([hidden])) header :is([data-pick=audioFile],#import,#record) { display:none }
 body main :is(#empty,#welcome),[data-record-tool=workshop] main:has(#session[hidden]) .tabs {
   width:100%; margin:clamp(36px,8vh,96px) auto 0; padding:0; max-width:1140px; text-align:left
@@ -120,15 +128,13 @@ body main .emptyState { width:100%; margin:0; padding:0; text-align:left }
 }
 body:is(.drag,.over) .rt-start { outline:2px dashed var(--rt-spot); outline-offset:-6px }
 .rt-copy { min-width:0; align-self:center; padding:clamp(28px,4.65vw,68px) 0 clamp(28px,4.65vw,68px) clamp(32px,4.65vw,68px) }
-.rt-kicker { display:flex; gap:10px; align-items:center; font-size:14px; font-weight:600; color:var(--rt-spot) }
-.rt-kicker::before { content:""; width:23px; height:3px; border-radius:10px; background:currentColor }
 body main :is(#empty,#welcome) .rt-copy h1 {
-  font-size:clamp(32px,3.45vw,49px); font-weight:720; line-height:1.26; letter-spacing:-.036em; text-wrap:balance;
+  font-size:clamp(32px,3.45vw,49px); font-weight:710; line-height:1.28; letter-spacing:-.022em; text-wrap:balance;
   margin:16px 0 14px; color:var(--text); overflow:visible; white-space:normal; max-width:none
 }
 body main :is(#empty,#welcome) .rt-copy p { max-width:25em; margin:0 0 30px; line-height:1.85; color:#c4cfe3; font-size:clamp(14px,1.2vw,16px); text-wrap:pretty }
 .rt-actions { display:flex; gap:12px; flex-wrap:wrap }
-body main :is(#empty,#welcome) .rt-copy small { display:block; margin-top:17px; font-size:12px; font-weight:400; line-height:1.8; color:#aebad1 }
+body main :is(#empty,#welcome) .rt-copy small { display:block; margin-top:14px; font-size:var(--rt-meta); font-weight:460; line-height:1.6; color:var(--muted) }
 .rt-art { position:relative; display:flex; justify-content:center; align-items:center; pointer-events:none; margin:0; overflow:hidden }
 .rt-vocal {
   z-index:-1; position:absolute; inset:0;
@@ -156,16 +162,32 @@ body main :is(#empty,#welcome) .rt-copy small { display:block; margin-top:17px; 
 body main :is(#recent,#recents) { width:100%; margin:34px 0 0 }
 body main :is(#recent,#recents):empty { display:none }
 body main :is(#recent,#recents):not(:empty)::before { content:"最近编辑"; display:block; margin-bottom:10px; font-size:17px; font-weight:650 }
-body main :is(#recent,#recents) button { display:flex; align-items:center; justify-content:start; padding:15px 16px; gap:14px; width:100%; border:none; border-bottom:1px solid var(--line); border-radius:0; background:transparent; margin:0; font-size:14px; text-align:left; white-space:normal; overflow-wrap:anywhere }
+body main :is(#recent,#recents) button { display:flex; align-items:center; justify-content:start; padding:15px 16px; gap:14px; width:100%; border:none; border-bottom:1px solid var(--line); border-radius:0; background:transparent; margin:0; font-size:15px; font-weight:550; text-align:left; white-space:normal; overflow-wrap:anywhere }
 body main :is(#recent,#recents) button::before { content:""; width:28px; height:28px; flex:none; border-radius:7px; background:url('/assets/brand/aec-sleeves.webp') 50% 0/303% }
 body main :is(#recent,#recents) button:nth-child(even)::before { background-position:0 50% }
 body main :is(#recent,#recents) button:hover { background:var(--panel); color:var(--rt-spot) }
-body :is(#recent,#recents) button :is(small,span) { margin:0 0 0 auto; font:13px/1.4 ui-monospace,monospace; color:var(--muted) }
+body :is(#recent,#recents) button :is(small,span) { margin:0 0 0 auto; font-size:var(--rt-meta);font-weight:480;font-variant-numeric:tabular-nums; color:var(--muted) }
+
+body dialog.music-confirm {
+  width:min(430px,calc(100vw - 32px)); padding:24px; margin:auto; text-align:left;
+}
+.music-confirm h2 {font-size:21px;line-height:1.4;font-weight:660;letter-spacing:-.01em;margin:0}
+.music-confirm p {white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.7;color:#c9d1e2;margin:14px 0 24px}
+.music-confirm-controls {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px}
+.music-confirm-controls button {padding:0 19px;min-height:44px;border-radius:24px;min-width:88px;font-size:15px;font-weight:600}
+.music-confirm button.music-danger {border-color:#ffad9933;background:#ffc0b5;color:#391d1b}
+.music-confirm button.music-danger:hover {background:#ffdbd2;color:#351816}
+body dialog.music-confirm [autofocus]:focus-visible {outline-offset:2px}
+.music-confirm button[value=cancel] {border:1px solid #ffffff21;color:#dfe5f2;background:#ffffff09;font-weight:540}
+.music-confirm button[value=cancel]:hover {background:#ffffff14}
+@media (max-width:460px) {
+  body dialog.music-confirm {padding:19px}
+  .music-confirm-controls button {flex:auto;min-height:44px}
+}
 
 /* Video scoring */
 [data-record-tool=classic] main { padding-top:30px }
 [data-record-tool=classic] .work { gap:22px }
-[data-record-tool=classic] .lead { color:#b7bfd0; margin:12px 0 22px }
 [data-record-tool=classic] .work > section { padding:clamp(16px,2vw,25px); background:var(--panel); border:1px solid var(--line); border-radius:20px }
 [data-record-tool=classic] .home { color:#d4d9e8; border:1px solid #ffffff29; border-radius:32px; padding:7px 14px }
 [data-record-tool=classic] .home:hover { background:#ffffff14 }
@@ -227,8 +249,7 @@ body .rt-fallback { margin:auto; padding:clamp(25px,5vw,55px); width:min(550px,9
   body main :is(#empty,#welcome) .rt-copy h1 { margin:13px 0 10px; font-size:clamp(26px,7vw,36px) }
   body main :is(#empty,#welcome) .rt-copy p { margin:0 0 21px; line-height:1.75; font-size:14px; max-width:none }
   body :is(#empty,#welcome) .rt-copy button,.rt-fallback :is(.rt-actions a,button) { padding-inline:16px; font-size:14px; min-height:44px }
-  body main :is(#empty,#welcome) .rt-copy small { font-size:12px; margin:12px 0 0 }
-  .rt-kicker { font-size:12px }
+  body main :is(#empty,#welcome) .rt-copy small { font-size:var(--rt-meta); margin:12px 0 0 }
   .rt-actions { gap:8px }
   .rt-sleeve { max-width:310px; width:100%; margin:auto }
   [data-record-tool=share] .work { gap:22px; padding-top:32px }
@@ -250,14 +271,14 @@ body .rt-fallback { margin:auto; padding:clamp(25px,5vw,55px); width:min(550px,9
   body .dropzone { gap:4px }
   body .dropzone .scoring-still { padding:9px; width:44px; height:44px }
   body .dropzone strong { font-size:15px }
-  body .dropzone small { font-size:12px }
+  body .dropzone small { font-size:13px }
   body .rt-fallback .rt-actions :is(a,button) { padding-inline:12px; font-size:13px }
   .copy .actions :is(a,button) { padding:0 14px; font-size:13px }
 }
 @media(max-width:370px) {
   body #welcome .rt-copy button { padding-inline:11px; gap:5px }
   body .tabs { gap:10px }
-  body .tabs button { font-size:12px }
+  body .tabs button { font-size:13px }
 }
 @media(prefers-reduced-motion:reduce) {
   body *,body *::before,body *::after { transition:none!important; animation:none!important }
@@ -275,7 +296,7 @@ body .lyric.sel:not(.now) input:not([type=number]) { color:var(--text) }
 }
 @media(max-width:540px) {
   [data-record-tool=soundtrack] .stage aside .tabs { gap:12px; justify-content:space-between }
-  [data-record-tool=soundtrack] .stage aside .tabs button { font-size:12px }
+  [data-record-tool=soundtrack] .stage aside .tabs button { font-size:13px }
   [data-record-tool=share] .actions { display:grid; grid-template-columns:1fr 1fr }
   [data-record-tool=share] .actions :is(a,button) { padding-inline:7px }
 }
@@ -283,4 +304,78 @@ body .lyric.sel:not(.now) input:not([type=number]) { color:var(--text) }
   [data-record-tool=soundtrack] .stage aside .tabs { gap:6px }
   [data-record-tool=soundtrack] .deck { padding-inline:10px }
   [data-record-tool=soundtrack] .control input { min-width:0 }
+}
+
+:root[data-record-tool] :is(a.brand,a.home,#cloudLink,#local-score) {
+  display:inline-flex;align-items:center;min-height:40px
+}
+:root[data-record-tool] :is(#cloudLink,#local-score):is(:hover,:focus-visible) {color:var(--rt-spot)}
+
+
+body :is(.title,.heading,.panel,.tools,.sheet,.stage aside,.editor,.work,dialog) h2 {
+  font-size:18px;font-weight:650;letter-spacing:-.01em;line-height:1.4
+}
+body :is(.editor,.tools,.sheet) h3,body #auditions h3 {font-size:16px;line-height:1.5;font-weight:620}
+body :is(.tools,.editor,.sheet,.panel) :is(p,small,.note):not(:empty),body #auditions :is(p,small,.note):not(:empty),
+body :is(#modeHelp,#stats,#saveState,#total,#count,.version,.tempo,.range) {font-size:var(--rt-meta);line-height:1.6}
+body :is(#clock,#times,#ticks,#elapsed,#totalTime,.version,#gainText,#gain-value,.tempo) {font-variant-numeric:tabular-nums}
+body :is(#ticks,#times) {font-size:12px;color:var(--muted)}
+body .tools label,body .panel label {font-size:var(--rt-body);font-weight:560}
+body :is(select,input[type=number],textarea) {font-size:var(--rt-body);font-variant-numeric:tabular-nums}
+body textarea {line-height:1.65}
+body button:is(.light,.primary,.round):enabled,body #share-copy,
+body :is(#vocal .vc-primary,#singers .sg-primary):enabled {
+  box-shadow:inset 0 1px #ffffff4d,0 2px 5px #03071038;font-weight:650
+}
+body :is(button.light,button.primary,.button):not([hidden]),body header #library:not([hidden]) {
+  min-height:40px;font-size:var(--rt-body)
+}
+body .music-confirm-controls button:not([hidden]) {min-height:44px;font-size:15px}
+body :is(.title,.transport,.controls,.editor,.cue,.takeRow,.pin-time,.action,.heading,.slot,.event,
+         .sg-actions,.sg-head,.vc-head,.vc-link,.vc-job,dialog .row)
+  button:where(:not(.light,.primary,.quiet,.round,.link,.sg-primary,.sg-revoke,.ghost,
+                    [data-tab],#play,#loop,[aria-pressed=true],[data-step=remove])),
+body button.secondary {
+  border-radius:10px;min-height:37px;font-size:var(--rt-body);font-weight:540;
+  background:var(--rt-secondary);border-color:var(--rt-rim);color:#e6ebf6;box-shadow:var(--rt-edge);
+  &:hover:enabled {background:#30394a;border-color:#ffffff34;color:white}
+}
+body button:is(.quiet,.link):not(.lyric *,[data-step],[data-close]) {min-height:38px;font-size:var(--rt-meta);border-radius:9px;color:#c3ccde}
+body button:is(.quiet,.link):hover:enabled {background:#ffffff0b;color:white;text-decoration:none}
+body :is(#deleteNote,#removeLine,#reloadLatest,.sg-revoke,[data-step=remove]):enabled:is(:hover,:focus-visible) {color:#ffb4ae;background:#ff8c7b14;border-color:#ffab972e}
+body button:is(.light,.primary,.round,.vc-primary,.sg-primary):disabled {
+  opacity:1;color:#9ba6ba;background:#2a303e;border-color:#ffffff0a;box-shadow:none
+}
+body :is([aria-busy=true] button:disabled,[inert]) {cursor:progress}
+body .tabs button,body .tools nav button {min-height:41px;font-weight:520}
+body :is(.tabs,.tools nav) button[aria-pressed=true] {font-weight:640}
+body :is(.take,.job,.asset,.session,.takeRow) a[href] {
+  display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:44px;
+  padding-inline:8px;border-radius:9px;font-size:13px;line-height:1.45
+}
+body :is(.take,.job,.asset,.session,.takeRow) a[href]:is(:hover,:focus-visible) {background:#ffffff0b;color:var(--rt-spot)}
+body .transport button:is(.round,#play,#loop) {height:40px;width:40px;border-radius:50%;flex:none}
+body #loop[aria-pressed=true],body #bypass[aria-pressed=true] {background:var(--shade);color:var(--rt-spot);border-color:#d4ff5936}
+body .transport #seek {min-width:0;height:30px}
+body dialog [data-close].link {width:38px;min-height:38px;padding:0;border-radius:50%;background:#ffffff09}
+[data-record-tool=classic] .work .panel label span {font-size:13px;color:var(--muted)}
+[data-record-tool=classic] .work .panel textarea {font-size:15px;line-height:1.65;letter-spacing:.012em}
+[data-record-tool=classic] #generate {font-size:15px;min-height:46px}
+[data-record-tool=classic] #analyze {min-height:42px}
+[data-record-tool=classic] #cues button {min-height:42px}
+[data-record-tool=classic] #cues time {font:500 13px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
+[data-record-tool=classic] #cues button:is(:hover,:focus-visible) {color:var(--rt-spot)}
+[data-record-tool=soundtrack] .control button {font-size:13px;min-height:34px;border-radius:9px}
+[data-record-tool=soundtrack] #captions :is(button,select):not(.captionRow) {min-height:36px}
+[data-record-tool=soundtrack] .control output {font-size:13px;font-weight:550}
+@media (max-width:650px) {
+  body :is(.music-confirm-controls,.rt-actions,.title,.heading,.action,.takeRow) :is(button,.button) {min-height:42px}
+  body :is(.title,.heading,.action,.takeRow) button {padding-inline:10px;font-size:13px}
+  body .cue :is([data-step=up],[data-step=down]) {min-width:38px;min-height:38px}
+  body .transport button:is(.round,#play,#loop) {width:38px;height:38px}
+  body :is(.panel,dialog) textarea,[data-record-tool=classic] .work .panel textarea {font-size:16px}
+  body :is(.music-confirm-controls,.action) button {white-space:normal;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce) {
+  .brand:hover .os-logo,body #drop.over .scoring-still,body .dropzone:enabled:hover .scoring-still {transform:none}
 }

@@ -7,21 +7,47 @@
   <meta name="color-scheme" content="dark">
   <title>视频配乐 · 桂花音乐</title>
   <link rel="stylesheet" href="/styles.css">
+  <style>
+    .tool-icon {flex:none;vertical-align:middle;stroke-width:1.8}
+    :is(button,a):not([hidden]):has(>.tool-icon) {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+    :is(button,a,summary,select,textarea,input):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+    .manual summary {display:flex;gap:10px;align-items:center;min-height:35px;list-style:none}
+    .manual summary::-webkit-details-marker {display:none}
+    .manual summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin-left:auto;margin-top:-4px}
+    .manual[open] summary::after {transform:rotate(225deg);margin-top:4px}
+    .panel .source-actions {flex-wrap:wrap;justify-content:flex-end}
+    .panel .text-button {min-height:34px}
+    .panel .note:empty {display:none}
+    body:has(dialog[open]) {overflow:hidden}
+    dialog {width:min(424px,calc(100vw - 32px));max-height:90dvh;overscroll-behavior:contain}
+    dialog p {font-size:15px;line-height:1.7}
+    dialog .export-row {justify-content:flex-end;gap:10px}
+    dialog button {min-height:42px;padding-inline:18px}
+    @media (max-width:480px) {
+      .mast-inner .nav-back svg {display:none}
+      .panel .source-actions {justify-content:flex-start}
+      .patch-actions,.manual-actions {flex-wrap:wrap}
+      .mast-inner .nav-back {white-space:nowrap}
+      .panel :is(button,a):has(>.tool-icon) {gap:5px}
+    }
+    .mast-inner :is(a.brand,a.nav-back,a.nav-classic) {display:inline-flex;align-items:center;min-height:40px}
+    .panel .source-actions button,.panel details.manual summary {min-height:40px}
+  </style>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <header class="mast"><div class="mast-inner">
     <a class="brand" target="_top" href="http://127.0.0.1:{{EDITOR_PORT}}/" aria-label="返回桂花音乐首页"><span class="os-logo" aria-hidden="true"><svg viewBox="0 0 40 40" fill="currentColor"><g transform="translate(5,0) skewX(-14)"><rect x="1" y="15" width="6.5" height="15" rx="3.25"/><rect x="10.8" y="6" width="6.5" height="31" rx="3.25"/><rect x="20.6" y="3" width="6.5" height="27" rx="3.25"/><rect x="30.4" y="9" width="6.5" height="14" rx="3.25"/></g></svg></span>桂花音乐</a>
-    <a class="nav-classic" href="http://127.0.0.1:{{EDITOR_PORT}}/video-scoring/classic" target="_top" title="音潮与文字配乐">经典版</a>
-    <a class="nav-back" href="http://127.0.0.1:{{EDITOR_PORT}}/" target="_top">← 返回桂花</a>
+    <a class="nav-classic" href="http://127.0.0.1:{{EDITOR_PORT}}/video-scoring/classic" target="_top" title="百炼与音潮文字配乐">百炼配乐</a>
+    <a class="nav-back" href="http://127.0.0.1:{{EDITOR_PORT}}/" target="_top"><svg class="tool-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M21 12H3m7-7-7 7 7 7"/></svg>返回桂花</a>
   </div></header>
   <main>
-    <div class="page-heading"><h1>视频配乐</h1><p>从一段短片或一张照片开始，让音乐跟着画面走。</p></div>
+    <div class="page-heading"><h1>视频配乐</h1><p>为短片或照片配乐</p></div>
     <div class="workspace">
       <section class="panel player-panel" aria-labelledby="video-title" id="drop-zone">
         <div class="panel-head">
           <h2 id="video-title">视频预览</h2>
-          <div class="source-actions"><button type="button" class="text-button" id="sample" hidden>原示例</button><button type="button" class="text-button" id="station" hidden>有对白示例</button><button type="button" class="outline" id="upload">上传视频 / 图片</button></div>
+          <div class="source-actions"><button type="button" class="text-button" id="sample" hidden>原示例</button><button type="button" class="text-button" id="station" hidden>有对白示例</button><button type="button" class="outline" id="upload"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>上传视频或图片</button></div>
         </div>
         <input id="video-file" type="file" accept="video/*,.mov,.m4v,.mkv,.jpg,.jpeg,.png,.webp" hidden>
         <div id="photo-options" hidden>
@@ -32,15 +58,15 @@
         <div class="screen">
           <video id="video" playsinline controls preload="metadata" aria-label="视频与配乐同步预览"></video>
           <button type="button" class="empty-screen" id="empty-screen" aria-label="选择短片或照片">
-            <svg class="scoring-still" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21V5m-6 6 6-6 6 6M5 19v5a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3v-5"/></svg>
+            <svg class="scoring-still" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
             <strong>选择或拖入短片、照片</strong>
           </button>
         </div>
         <div class="clip-info"><strong id="clip-name">待选择视频</strong><span id="clip-time"></span></div>
-        <div class="file-line"><p class="note file-formats">4–60 秒短片或 JPG、PNG、WebP · 最大 80 MB</p>
-        <a id="source-download" class="source-download" download="待配乐视频.mp4" hidden>下载参考视频 ↓</a></div>
+        <div class="file-line"><p class="note file-formats">4–60 秒短片或 JPG、PNG、WebP，最大 80 MB</p>
+        <a id="source-download" class="source-download" download="待配乐视频.mp4" hidden><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载参考视频</a></div>
         <div class="section-rule"></div>
-        <div class="mix-heading"><h2>混音试听</h2><div class="source-actions"><button class="outline" id="scenes" type="button" disabled>场景曲库</button><button class="text-button" id="import" type="button" disabled>＋ 导入配乐</button></div></div>
+        <div class="mix-heading"><h2>混音试听</h2><div class="source-actions"><button class="outline" id="scenes" type="button" disabled><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M9 17V5l12-2v12M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>场景曲库</button><button class="text-button" id="import" type="button" disabled><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>导入配乐</button></div></div>
         <div class="versions" id="versions" aria-label="切换配乐版本，保留播放位置"></div>
         <details class="manual" id="track-source" hidden><summary>样曲来源与使用说明</summary>
           <p id="track-credit"></p><button class="text-button" id="copy-credit" type="button">复制署名</button>
@@ -50,7 +76,7 @@
         </div>
         <p class="note" id="speech-note" hidden></p>
         <div class="mix-control"><label for="volume">配乐音量</label><input id="volume" type="range" min="0" max="100" value="45"><output id="volume-text" for="volume">45%</output></div>
-        <p id="mix-state" class="note">配乐就绪后，播放上方视频即可试听混音。</p>
+        <p id="mix-state" class="note">播放视频即可试听混音。</p>
         <details class="manual patch-panel" id="smart-panel" hidden>
           <summary>智能卡点与时长适配</summary>
           <div class="smart-tools">
@@ -59,13 +85,18 @@
             <button type="button" class="text-button" id="fit-return" hidden>返回原片</button>
           </div>
           <p id="fit-note"></p>
+          <div id="cut-transport">
+            <button type="button" aria-label="播放卡点预览" id="cut-play"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+            <div id="cut-rail"><div id="cut-marks" aria-hidden="true"></div><input type="range" step="0.01" min="0" id="cut-cursor" aria-label="卡点定位"></div>
+            <output id="cut-now" for="cut-cursor"></output>
+          </div>
           <div class="smart-tools">
-            <button type="button" id="pin-accent" class="outline">＋ 标记播放位置</button>
+            <button type="button" id="pin-accent" class="outline"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 12h14M12 5v14"/></svg>标记播放位置</button>
             <button type="button" id="auto-accents" class="text-button">选择转场</button>
             <button type="button" id="clear-accents" class="text-button">清空</button>
           </div>
           <div id="accent-list" aria-label="已选卡点"></div>
-          <p>最多标记 8 处，优先使用附近的重音。留空只适配时长。试听版在本机处理，可随时切回旧版。</p>
+          <p>最多 8 处，留空只调整时长。</p>
           <div class="smart-tools">
             <button type="button" class="export" id="smart-cut">制作试听版</button>
             <button type="button" class="outline" id="listen-fit" hidden>试听卡点</button>
@@ -81,13 +112,13 @@
           </div>
           <input id="patch-file" type="file" accept="audio/*,video/*" hidden>
           <textarea id="patch-prompt" rows="2" maxlength="1200" placeholder="选区需要怎样的变化？如加入紧凑的鼓点，在转场时停一拍。" aria-label="选区配乐描述"></textarea>
-          <div class="patch-actions"><button class="outline" id="replace">从文件替换</button><button class="outline" id="remake">生成选区配乐</button></div>
-          <p class="note">替换时从文件开头取音并淡化接缝。生成选区需至少 4 秒，会单独提交参考画面和选区描述并计费。保留原版，选区音色与前后句可能不同。</p>
+          <div class="patch-actions"><button class="outline" id="replace"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M4 8h16l-4-4 M20 16H4l4 4"/></svg>从文件替换</button><button class="outline" id="remake"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-7v4"/></svg>生成选区配乐</button></div>
+          <p class="note">导入从文件开头取音。生成至少 4 秒，会发送画面与描述，单独计费。</p>
         </details>
         <div class="export-row">
-          <button class="export" id="export" type="button" disabled>导出 MP4</button>
+          <button class="export" id="export" type="button" disabled><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 5h18v14H3zM7 5v14M17 5v14M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>导出 MP4</button>
           <a id="to-soundtrack" class="download" href="http://127.0.0.1:{{EDITOR_PORT}}/soundtrack" target="_blank" rel="noopener" hidden>分轨、音效与字幕</a>
-          <a id="download" class="download" download="桂花-视频配乐.mp4" hidden>下载成片 ↓</a>
+          <a id="download" class="download" download="桂花-视频配乐.mp4" hidden><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>下载成片</a>
         </div>
         <audio id="music" preload="auto"></audio>
       </section>
@@ -103,18 +134,18 @@
         <textarea id="prompt" aria-describedby="prompt-count" rows="7" maxlength="1800" placeholder="上传短片后，可编辑每段的场景、情绪、节拍和乐器。"></textarea>
         <p class="note" id="analysis-note"></p>
         <p id="ark-status" class="note">正在检查方舟连接设置…</p>
-        <button class="primary" id="generate" type="button" disabled aria-describedby="ark-status">生成配乐</button>
+        <button class="primary" id="generate" type="button" disabled aria-describedby="ark-status"><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M3 11v2m4-6v10m5-14v18m5-14v10m4-7v4"/></svg>生成配乐</button>
         <p class="note" id="score-context" hidden></p>
         <details class="manual">
-          <summary>使用即梦网页或导入已有配乐</summary>
+          <summary>即梦与本地导入</summary>
           <p>在即梦的「音频生成」中选择 Seed Audio 1.5，上传视频并粘贴描述。</p>
-          <div class="manual-actions"><button class="outline" id="copy-prompt" type="button" disabled>复制配乐描述</button><a href="https://jimeng.jianying.com/ai-tool/generate?type=audio" target="_blank" rel="noopener noreferrer">打开即梦 ↗</a></div>
+          <div class="manual-actions"><button class="outline" id="copy-prompt" type="button" disabled><svg class="tool-icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M9 9h11v12H9ZM5 15H3V3h11v2"/></svg>复制配乐描述</button><a href="https://jimeng.jianying.com/ai-tool/generate?type=audio" target="_blank" rel="noopener noreferrer">打开即梦<svg class="tool-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path d="M5 19 19 5H7m12 0v12"/></svg></a></div>
           <p>可导入音频文件，也可以从有声视频中提取音轨。</p>
           <input id="audio-file" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.mp4,.mov,.mkv" hidden>
         </details>
         <div class="manual" id="official-example" hidden>
           <p>Seed Audio 1.5 官方公开样音，用于演示混音，与《末班列车》独立创作。<a class="credit" href="https://console.volcengine.com/ark/region:cn-beijing/docs/seed-audio-1-5-prompt-guide" target="_blank" rel="noopener noreferrer">火山方舟样音出处 ↗</a></p>
-          <button class="outline sample-score" id="example-score" type="button">用官方样音试混 · 免费</button>
+          <button class="outline sample-score" id="example-score" type="button">免费试听官方样音</button>
         </div>
       </section>
     </div>

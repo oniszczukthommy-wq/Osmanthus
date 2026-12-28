@@ -6,6 +6,9 @@ import urllib.error, urllib.request
 from math import isfinite
 from pathlib import Path
 from project import ROOT, save_json
+import happyshrimp
+import native_lyrics
+import music_providers as music
 from provider_errors import lyrics_curl_failure, split_curl_response
 
 spec=importlib.util.spec_from_file_location('workbench_song_stream',ROOT.parent/'yinchao-streaming-20261024/server.py')
@@ -145,12 +148,17 @@ class Workflow:
         with STREAM.LOCK:
             result=STREAM.public(job)
             result.update({k:job.get(k) for k in ('stage','brief','style','voice','voice_control','voice_exact_identity','lyrics','prompt','origin','project_id','pipeline_error','preparation_seconds')})
-            result.update({k:job.get(k) for k in ('batch_id','candidate_slot','selected_for_preparation','instrumental')})
+            result.update({k:job.get(k) for k in ('batch_id','candidate_slot','selected_for_preparation','instrumental','provider','requested_duration_seconds','music_usage','music_edit')})
+            if job.get('download_ready'):
+                media='/api/generation/media/'+job['id']
+                result['media']={'complete':media+'/complete','stream':None,'preview_complete':None}
+                if music.is_bailian(job) and (RUNS/job['id']/'original.wav').is_file():
+                    result['wav_url']=media+'/wav'
             video_score=job.get('origin')=='video_score'
             result['project_ready']=job.get('stage')=='ready' and not video_score
             result.update(voice_listening_acceptance(job))
             duration=job.get('duration_seconds')
-            result['duration_check']=None if video_score else {'target_min_seconds':150,'target_max_seconds':210,
+            result['duration_check']=None if video_score or music.is_bailian(job) else {'target_min_seconds':150,'target_max_seconds':210,
                 'actual_seconds':duration,'measurement':job.get('duration_measurement',('decoded_audio_frames' if job.get('stage')=='ready' else 'provider_reported') if duration else None),
                 'status':('pass' if 150<=duration<=210 else 'outside_target') if isinstance(duration,(int,float)) and job.get('download_ready') else 'pending'}
             result['ready_seconds']=round(job['finished_at']-job['created_at'],3) if job.get('finished_at') else None
@@ -162,7 +170,9 @@ class Workflow:
             result['stem_preparation_seconds']=round(ready[-1]-separating[-1],3) if separating and ready and ready[-1]>=separating[-1] else None
             if job.get('finished_at'):result['elapsed_seconds']=round(job['finished_at']-job['created_at'],1)
             result['can_resume']=job.get('stage')=='error' and (not job.get('submission_started') or bool(job.get('task_id')) or job.get('download_ready'))
-            if video_score:
+            if job.get('music_edit'):
+                result['music_edit']={**job['music_edit'],'transcript_check':native_lyrics.revision_check(job)}
+            if video_score or job.get('music_edit'):
                 failed=any(e.get('type')=='provider_status' and e.get('status') in ('fail','cancelled') for e in job['events'])
                 result['submission_uncertain']=bool(job.get('stage')=='error' and job.get('submission_started') and not job.get('task_id') and not job.get('download_ready') and not failed)
                 result['can_resume']=bool(job.get('stage')=='error' and job.get('task_id') and not failed)
@@ -293,31 +303,32 @@ class Workflow:
                 if not source:raise ValueError('已有成品文件暂不可用，未提交付费生成')
                 shutil.copy2(source['path'],RUNS/job['id']/'complete.mp3')
             if not job.get('download_ready'):
-                if not job.get('instrumental') and not job.get('lyrics'):self.stage(job,'lyrics');self.lyrics(job)
+                if not music.is_bailian(job) and not job.get('instrumental') and not job.get('lyrics'):self.stage(job,'lyrics');self.lyrics(job)
                 if job.get('submission_started') and not job.get('task_id'):
                     raise RuntimeError('上次提交结果不确定，已停止自动重发以避免重复扣费')
                 self.stage(job,'generating',error=None,generation_error=None,pipeline_error=None)
-                if self.artwork and not video_score:
+                if self.artwork and not video_score and not music.is_bailian(job):
                     try:
                         art=self.artwork.ensure({'project_id':job['id'],'title':job['title'],'lyrics':job.get('lyrics',''),'style':job.get('style','中文流行')[:240],'source_sha256':''})
                         job['artwork_job_id']=art['id'];STREAM.persist(job)
                     except Exception:
                         STREAM.event(job,'artwork_unavailable',message='封面暂未准备好，歌曲生成继续')
-                STREAM.worker(job)
+                if music.is_bailian(job):happyshrimp.worker(job,STREAM)
+                else:STREAM.worker(job)
                 if video_score and job.get('submission_started') and not job.get('task_id') and not job.get('download_ready'):
-                    raise RuntimeError('音潮没有返回任务编号，暂时无法确认是否生成，已停止自动重试')
+                    raise RuntimeError('服务未返回任务编号，暂时无法确认是否生成，已停止自动重试')
                 if not job.get('download_ready'):raise RuntimeError(job.get('error') or '完整歌曲尚未取得，可恢复已有任务')
             if video_score:
                 self.stage(job,'ready',finished_at=time.time(),error=None,pipeline_error=None)
                 return
-            if self.artwork:
+            if self.artwork and not music.is_bailian(job):
                 try:
                     art=self.artwork.ensure({'project_id':job['id'],'title':job['title'],'lyrics':job.get('lyrics',''),'style':job.get('style','中文流行')[:240],
                         'source_sha256':hashlib.sha256((RUNS/job['id']/'complete.mp3').read_bytes()).hexdigest()})
                     job['artwork_job_id']=art['id'];STREAM.persist(job)
                 except Exception:
                     STREAM.event(job,'artwork_unavailable',message='封面暂未准备好，歌曲播放和编辑继续可用')
-            if job.get('batch_id') and not job.get('selected_for_preparation'):
+            if (job.get('batch_id') or job.get('music_edit')) and not job.get('selected_for_preparation'):
                 self.stage(job,'awaiting_selection',error=None,pipeline_error=None)
                 return
             self.stage(job,'separating',error=None,pipeline_error=None)
@@ -343,7 +354,7 @@ class Workflow:
                 self.running.discard(job['id'])
                 # Selection can arrive just as a generation worker enters its
                 # final awaiting-selection state. Do not lose that selection.
-                if job.get('batch_id') and job.get('selected_for_preparation') and job.get('stage')=='awaiting_selection':
+                if (job.get('batch_id') or job.get('music_edit')) and job.get('selected_for_preparation') and job.get('stage')=='awaiting_selection':
                     self.launch(job)
 
     def resume(self,identifier):
@@ -357,7 +368,10 @@ class Workflow:
             if job.get('submission_started') and not job.get('task_id') and not job.get('download_ready'):
                 raise ValueError('提交状态不确定，不能安全自动重发；已保留原请求记录')
             if job.get('origin')=='video_score' and job.get('stage')=='error' and not self.public(job)['can_resume']:
-                raise ValueError('没有可以继续查询或下载的音潮配乐任务')
+                raise ValueError('没有可以继续查询或下载的配乐任务')
+            if job.get('music_edit') and job.get('download_ready'):
+                job['selected_for_preparation']=True
+                STREAM.persist(job)
             self.launch(job);return self.public(job)
 
     def recover(self):

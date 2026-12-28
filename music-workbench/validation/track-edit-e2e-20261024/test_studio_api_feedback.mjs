@@ -36,7 +36,7 @@ test('invalid 404 never authorizes continuing or cancelling an uncertain request
 
 test('invalid 422 does not discard an uncertain lyric request identity',async()=>{
  const fn=source.slice(source.indexOf('async function generate('),source.indexOf('async function writeLyrics(')),values=new Map(),calls=[],id='11111111-1111-4111-8111-111111111111';
- const context={creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>({mode:'advanced',lyrics:'测试歌词'}),updateGenerateButton:()=>{},$:()=>({}),crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
+ const context={window:{OsmanthusMusic:{fields:()=>({provider:'yinchao'})}},creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>({mode:'advanced',lyrics:'测试歌词'}),updateGenerateButton:()=>{},$:()=>({}),crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
   localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},api:async(path,body)=>{calls.push({path,body});throw Object.assign(new Error('服务返回异常'),{status:422,responseInvalid:true});},showDraftReview:()=>{},renderHomeCreation:()=>{}};
  vm.runInNewContext(fn+';globalThis.result=generate();',context);await assert.rejects(context.result,/服务返回异常/);
  const saved=JSON.parse(values.get('osmanthus-pending-lyric-start'));assert.equal(saved.request_id,id);assert.equal(calls.length,1);

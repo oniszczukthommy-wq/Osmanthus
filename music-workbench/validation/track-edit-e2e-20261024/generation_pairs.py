@@ -3,7 +3,8 @@ from __future__ import annotations
 import copy, hashlib, json, os, re, threading, time, uuid
 from pathlib import Path
 import workflow as w
-import reference_audio
+import music_providers as music
+import happyshrimp
 
 BATCHES=w.ROOT/'workflow'/'batches'
 POLICY='dual-song-minimal-style-v1'
@@ -21,9 +22,7 @@ def request_fields(body):
     if not isinstance(instrumental,bool):raise ValueError('纯音乐选项需为布尔值')
     if not instrumental and not 1<=len(voice)<=240:raise ValueError('人声描述需1至240字')
     fields={'request_id':identifier,'brief':brief,'style':style,'voice':voice}
-    if 'reference' in body:
-        if instrumental:raise ValueError('参考曲仅支持有人声的歌曲，请关闭纯音乐')
-        fields['reference']=reference_audio.validate(body['reference'])
+    music.validate(body,fields,instrumental)
     if instrumental:
         if body.get('lyrics'):raise ValueError('纯音乐不接受歌词，请关闭纯音乐后使用自填歌词')
         fields.update(instrumental=True,voice='',lyrics='')
@@ -31,11 +30,12 @@ def request_fields(body):
         lyrics=body['lyrics']
         if not isinstance(lyrics,str) or not 1<=len(lyrics.strip())<=5000:raise ValueError('自填歌词需1至5000字')
         fields['lyrics']=lyrics.strip()
-        if 'reference' in fields and len(fields['lyrics'])>3000:
+        if not music.is_bailian(fields) and 'reference' in fields and len(fields['lyrics'])>3000:
             raise ValueError('参考曲模式下歌词最多 3000 字，请精简后再试')
     if 'title' in body:
         title=body['title']
         if not isinstance(title,str) or not 1<=len(title.strip())<=120:raise ValueError('歌名需1至120字')
+        if music.is_bailian(fields) and len(title.strip())>50:raise ValueError('百炼歌名不超过 50 字')
         fields['title']=title.strip()
     return fields
 
@@ -60,6 +60,7 @@ def style_traits(brief,style):
     return '用简短可记忆的器乐动机呼应人声；配器有疏密变化，突出歌词与主旋律。','mc-arrangement-arch'
 
 def prompts(batch):
+    if music.is_bailian(batch):return music.prompts(batch)
     if batch.get('instrumental'):
         base=f"纯器乐音乐，不含人声、演唱、说唱或哼唱。用户创作要求：{batch['brief']}\n用户指定风格：{batch['style']}。目标150至210秒，旋律有发展，配器层次清楚，自然收尾。"
         enhanced=base+'\n编曲建议：围绕简短器乐主题组织段落，旋律与伴奏交替呼应，节奏和配器有疏密变化；保留用户所有配器限制。'
@@ -127,7 +128,7 @@ class GenerationPairs:
 
     def public(self,batch):
         with self.lock:
-            result={k:copy.deepcopy(batch.get(k)) for k in ('id','title','brief','style','voice','lyrics','instrumental','created_at','policy','error','selected_candidate_id','creation_request_id','creation_mode')}
+            result={k:copy.deepcopy(batch.get(k)) for k in ('id','title','brief','style','voice','lyrics','instrumental','created_at','policy','error','provider','model','duration_seconds','selected_candidate_id','creation_request_id','creation_mode')}
             first=self.workflow.jobs.get(batch.get('candidate_ids',{}).get('A'),{})
             second=self.workflow.jobs.get(batch.get('candidate_ids',{}).get('B'),{})
             second_blocked=bool(first and second and first.get('stage')=='error' and second_waits_for_first_result(first,second))
@@ -188,12 +189,18 @@ class GenerationPairs:
                 return self.public(batch)
             if identifier in self.workflow.jobs:raise RuntimeError('request_id 已用于其他任务')
             if self.workflow.creation_busy() or self.drafting:raise RuntimeError('已有生成或分轨任务，请等待完成')
-            if not os.environ.get('YINCHAO_API_KEY') or (not fields.get('instrumental') and not fields.get('lyrics') and not os.environ.get('DEEPSEEK_API_KEY')):raise ValueError('本机生成服务尚未配置')
+            music.require(fields)
+            music.check_files(w.STREAM.ROOT,fields)
             batch={**fields,'id':identifier,'request_fingerprint':digest(fields),'created_at':time.time(),
-                'title':fields.get('title','器乐小景' if fields.get('instrumental') else '新歌曲'),'stage':'generating' if fields.get('instrumental') else 'lyrics','policy':POLICY,'schedule':SCHEDULE,'model':'v4.5','events':[],
+                'title':fields.get('title','器乐小景' if fields.get('instrumental') else '新歌曲'),'stage':'generating' if fields.get('instrumental') or music.is_bailian(fields) else 'lyrics','policy':POLICY,'schedule':SCHEDULE,'model':'v4.5','events':[],
                 'candidate_ids':{},'attempts':{'A':[],'B':[]},'retry_requests':{},'selected_candidate_id':None,'error':None,
                 'requested_title':fields.get('title')}
-            if 'reference' in fields:batch['model']='v3.5'
+            if music.is_bailian(fields):
+                batch.update(model=happyshrimp.MODEL,policy='dual-song-bailian-v1')
+                if not fields.get('title'):
+                    named=re.search(r'《([^《》\n]{1,50})》',fields['brief'])
+                    batch['title']=named[1].strip() if named and named[1].strip() else re.split(r'[，。！？\n]',fields['brief'])[0][:18] or batch['title']
+            elif 'reference' in fields:batch['model']='v3.5'
             # A failed disk write must not leave a cached, non-durable batch that
             # a replay could mistake for an accepted request.
             self.save(batch);self.batches[identifier]=batch;self.launch_draft(batch)
@@ -227,8 +234,9 @@ class GenerationPairs:
             now=time.time()
             job={'id':identifier,'batch_id':batch['id'],'candidate_slot':slot,'selected_for_preparation':False,
                 'title':batch['title'],'brief':batch['brief'],'style':batch['style'],'voice':batch['voice'],
-                'model':batch['model'],'lyrics':batch['lyrics'],**strategies[slot],
-                **({'reference':copy.deepcopy(batch['reference'])} if 'reference' in batch else {}),
+                'model':batch['model'],'lyrics':batch.get('lyrics',''),**strategies[slot],
+                'provider':batch.get('provider','yinchao'),'requested_duration_seconds':batch.get('duration_seconds'),
+                **{k:copy.deepcopy(batch[k]) for k in ('reference','extra_references') if k in batch},
                 **({'instrumental':True} if batch.get('instrumental') else {}),
                 'voice_control':'text_timbre_prompt','voice_exact_identity':False,'project_id':identifier,
                 'created_at':now,'status':'pending','stage':'queued' if slot=='B' and batch.get('schedule')==SCHEDULE and not batch.get('second_released_at') else 'generating','origin':'dual_generation',
@@ -245,7 +253,7 @@ class GenerationPairs:
 
     def draft(self,batch):
         try:
-            if not batch.get('instrumental') and not batch.get('lyrics'):
+            if not music.is_bailian(batch) and not batch.get('instrumental') and not batch.get('lyrics'):
                 self.workflow.lyrics(batch,folder=self.directory/batch['id'],persist_result=False)
                 if batch.get('requested_title'):batch['title']=batch['requested_title']
             with self.lock:
@@ -275,6 +283,14 @@ class GenerationPairs:
             first_failed=definitely_failed(first) or (first.get('stage')=='error' and first['id'] not in self.workflow.running)
             if not (already_submitted or batch.get('second_released_at') or first_finished or first_failed):return False
             if not batch.get('second_released_at'):
+                # A prompt-only run can supply a shared lyric sheet without a separate LLM call.
+                lyrics=first.get('lyrics')
+                if (music.is_bailian(batch) and not already_submitted and not batch.get('instrumental')
+                        and not batch.get('lyrics') and isinstance(lyrics,str) and 0<len(lyrics.strip())<=5000):
+                    batch['lyrics']=second['lyrics']=lyrics.strip()
+                    batch['strategies']['B']=prompts(batch)['B']
+                    second.update(batch['strategies']['B'])
+                    w.STREAM.persist(second)
                 batch['second_released_at']=time.time();self.save(batch)
             self.launch_candidate(second)
             return True

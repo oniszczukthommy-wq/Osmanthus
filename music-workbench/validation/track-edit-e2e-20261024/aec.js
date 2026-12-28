@@ -42,7 +42,7 @@ function render(){
  root.innerHTML=`<div class="stageArt" aria-hidden="true"></div>
  <header class="navWrap shell">
   ${brand()}
-  <nav class="navMenu"><button aria-current="page" data-act="home">创作首页</button><button data-act="library">我的作品</button><button data-act="ideas">灵感曲库</button><button data-act="drafts">我的草稿</button></nav>
+  <nav class="navMenu"><button aria-current="page" data-act="home">创作首页</button><button data-act="library">我的作品</button><button data-act="ideas">灵感曲库</button><button data-act="drafts">我的草稿</button><button data-act="staff">音频转谱</button></nav>
   <div class="topActions uiRow">${ball('搜索作品','search','search',20)}${ball('工作台','help','layout-grid',20,'helpBtn')}<i></i>${btn('写新歌','plus','new','newSong',18)}${avatar()}${ball('导航菜单','menu','menu',22,'hamburger')}</div>
  </header>
  <div class="shell maker">
@@ -86,6 +86,9 @@ function render(){
  <dialog aria-labelledby="aec-caption" id="aec-popup"></dialog>
  <div id="aec-note" role="status"></div><div class="os-announcement" id="rack-announcement" aria-live="polite"></div>`
  hero.before(root)
+ window.OsmanthusMusic?.mount($('.utils'))
+ $('[data-act=random]').title='换个灵感'
+ $('[data-act=save]').title='存草稿'
  $('#idea').replaceWith(input)
  const tools=document.createElement('div')
  tools.className='aec-quick'
@@ -227,6 +230,7 @@ const voices=['女声','男声','男女对唱','自动','纯音乐']
 const studio=()=>window.osmanthusStudio
 const icons=()=>window.lucide?.createIcons({attrs:{'stroke-width':1.8}})
 const reference=()=>find('.reference-track')
+const ali=()=>window.OsmanthusMusic?.fields().provider==='bailian'
 const attached=()=>!!reference()?.querySelector('[data-remove]:not([hidden])')
 let dismissTimer,returnReference=null,lastChoice=0,backup=null
 const notify=(text,undo)=>{
@@ -270,7 +274,7 @@ function setIdea(text){
  })
 }
 const selection=()=>({style:aStyle,voice:aVoice,advanced,tempo,tones:[...tones],lines:lines.value})
-const snapshot=()=>({...selection(),sheet:team?.sheet()})
+const snapshot=()=>({...selection(),music:window.OsmanthusMusic?.fields(),sheet:team?.sheet()})
 const capture=()=>({...snapshot(),idea:input.value})
 function persist(){write(key,snapshot());updateSaved()}
 function restore(d,replaceText=false){
@@ -287,6 +291,7 @@ function restore(d,replaceText=false){
    reference()?.querySelector('[data-remove]')?.click()
    persist()
  }
+ if(d.music)window.OsmanthusMusic?.restore(d.music)
  refresh()
 }
 function refresh(){
@@ -297,10 +302,11 @@ function refresh(){
  $('[data-act=simple]').setAttribute('aria-pressed',!advanced)
  $('[data-style]').textContent=aStyle
  $('[data-voice]').textContent=aVoice
- $('.refLabel').textContent=attached()?'参考曲':'参考音频'
+ const refCount=Number(reference()?.dataset.count||0)
+ $('.refLabel').textContent=refCount>1?'参考 ×'+refCount:refCount?'参考曲':'参考音频'
  $('[data-act=ref]').classList.toggle('attached',attached())
- $('[data-act=ref]').disabled=instrumental&&!attached()
- $('[data-act=ref]').title=instrumental?'参考曲仅支持人声歌曲':'选取或试听本地音频'
+ $('[data-act=ref]').disabled=instrumental&&!ali()&&!attached()
+ $('[data-act=ref]').title=instrumental&&!ali()?'音潮参考曲仅支持人声歌曲':'选取或试听本地音频'
  $('.addText').textContent=lines.value.trim()?'歌词':'加歌词'
  $('.lyricLink').classList.toggle('attached',!!lines.value.trim())
  $('.bpmValue').textContent=tempo?tempo+' BPM':'自动速度'
@@ -312,13 +318,26 @@ function refresh(){
  create.disabled=busy
  create.setAttribute('aria-busy',busy)
  create.lastChild.textContent=recovery?'检查上次任务':busy?'处理中…':instrumental?'生成纯音乐':'生成歌曲'
- create.title=recovery?'查看上次未完成的创作请求':instrumental?'生成前会再次确认':'核对歌词'
+ create.title=recovery?'查看上次未完成的创作请求':instrumental||(ali()&&!lines.value.trim())?'生成前会再次确认':'核对歌词'
  syncDeck()
  team?.sync()
 }
 let anchor=null,escapeLyrics=false
+// Store the return action rather than a detached DOM node. Rebuild on back
+// so draft dates and the current model stay accurate.
+const parents=[]
+function backToParent(){
+ const prior=parents.pop()
+ if(!prior)return false
+ prior.open()
+ box.querySelector('[data-act="'+prior.action+'"]')?.focus({preventScroll:true})
+ return true
+}
 function close(force=false){
+ if(!force&&box.open&&parents.length&&backToParent())return
+ parents.length=0
  if(!force&&box.open&&$('#editLyrics')&&$('#editLyrics').value!==lines.value){
+   if(escapeLyrics){box.querySelector('.aec-foot [data-resume]')?.click();return}
    if(!escapeLyrics){
      escapeLyrics=true
      $('#aec-caption').textContent='保留这次修改吗？'
@@ -327,7 +346,7 @@ function close(force=false){
      cancel.dataset.act='discard'
      cancel.classList.add('discard')
      const resume=document.createElement('button')
-     resume.className='uiBtn';resume.textContent='继续编辑'
+     resume.className='uiBtn';resume.dataset.resume='';resume.textContent='继续编辑'
      resume.onclick=()=>{resume.remove();escapeLyrics=false;cancel.textContent='取消';cancel.dataset.act='close';cancel.classList.remove('discard');$('#aec-caption').textContent='编辑歌词';$('#editLyrics').focus()}
      cancel.after(resume);resume.focus()
    }
@@ -335,7 +354,7 @@ function close(force=false){
  }
  if(returnReference){
    const section=reference()
-   section.querySelector('audio').pause()
+   section.querySelectorAll('audio').forEach(audio=>audio.pause())
    returnReference.replaceWith(section)
    returnReference=null
  }
@@ -363,25 +382,26 @@ function show(title,body,actions='',kind='',origin=null){
  anchor=origin
  if(anchor)anchor.setAttribute('aria-expanded','true')
  box.dataset.kind=kind
- box.innerHTML=`<header><h2 id="aec-caption">${title}</h2>${ball('关闭','close','x',20)}</header><div class="aec-body">${body}</div>${actions?`<div class="aec-foot">${actions}</div>`:''}`
+ const previous=parents.at(-1)
+ box.innerHTML=`<header>${previous?ball('返回'+previous.title,'back','arrow-left',19):''}<h2 id="aec-caption">${title}</h2>${ball('关闭','dismiss','x',19)}</header><div class="aec-body">${body}</div>${actions?`<div class="aec-foot">${actions}</div>`:''}`
  if(!box.open)box.showModal()
  icons()
  position()
  box.scrollTop=0
- box.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+ box.querySelector('[aria-pressed=true],.tool-grid button,.aec-foot [data-act=close]')?.focus({preventScroll:true})
 }
 box.oncancel=e=>{e.preventDefault();close()}
 box.onclick=e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}
-const primary=(t,a)=>btn(t,'',a,'primary')
+const primary=(t,a)=>btn(t,({store:'bookmark',saveSwitch:'save',append:'list-plus',instrumental:'audio-lines'})[a]||'check',a,'primary')
 function voiceMenu(){
- show('人声偏好',`<div class="voice-options">${voices.map((name,i)=>`<button data-act="sing-${i}" aria-pressed="${name===aVoice}">
- <span class="voice-icon">${icon(['mic-vocal','mic','users','wand-sparkles','piano'][i],18)}</span>
+ show('人声',`<div class="voice-options">${voices.map((name,i)=>`<button data-act="sing-${i}" aria-pressed="${name===aVoice}">
+ <span class="voice-icon">${icon(['mic-vocal','mic','users-round','wand-sparkles','piano'][i],18)}</span>
  <span>${name}</span>${name===aVoice?icon('check',17):''}</button>`).join('')}</div>`,'','voices',$('[data-act=voice]'))
 }
 function styleMenu(){
  const rows=order.filter(i=>genres[i][1])
  show('选择曲风',`<div class="cover-choices">${rows.map(i=>`<button data-act="pick-${i}" aria-pressed="${aStyle===styles[i]}">${art(i)}<span>${styles[i]}</span></button>`).join('')}</div>
- <h3>暂无试听</h3><div class="otherStyles">${order.filter(i=>!genres[i][1]).map(i=>`<button data-act="pick-${i}" aria-pressed="${aStyle===styles[i]}">${styles[i]}</button>`).join('')}</div>`,btn('灵感曲库','headphones','ideas'),'styles',$('[data-act=style]'))
+ <div class="otherStyles">${order.filter(i=>!genres[i][1]).map(i=>`<button data-act="pick-${i}" aria-pressed="${aStyle===styles[i]}">${icon('disc-3',16)}${styles[i]}</button>`).join('')}</div>`,btn('灵感曲库','headphones','ideas'),'styles',$('[data-act=style]'))
 }
 function speedMenu(){
  show('歌曲速度',`<div class="tempoBar">${ball('减一拍','slower','minus')}<div><input type="number" id="bpmNumber" min="50" max="200" aria-label="输入速度" value="${tempo||96}"> BPM</div>${ball('加一拍','faster','plus')}</div>
@@ -419,7 +439,7 @@ function speedMenu(){
  }
 }
 function lyricsEditor(){
- show('编辑歌词',`<div class="song-parts">${['主歌','副歌','桥段','尾声'].map(t=>`<button>${icon('plus',14)}${t}</button>`).join('')}</div>
+ show('编辑歌词',`<div class="song-parts">${['主歌','副歌','桥段','尾声'].map(t=>`<button type="button">${icon('plus',14)}${t}</button>`).join('')}</div>
  <textarea id="editLyrics" maxlength="5000" placeholder="写下歌词…" aria-label="编辑歌词"></textarea><small id="lineCount"></small>`,btn('取消','','close')+primary('采用歌词','accept'),'lyrics')
  const field=$('#editLyrics')
  field.value=lines.value
@@ -442,7 +462,7 @@ function openReference(warning=''){
  if(box.open&&!returnReference)close()
  if(!section){notify('工作台正在加载');return}
  if(returnReference)return
- show('参考音频',`<button class="refDrop">${icon('audio-lines',30)}<b>添加音频</b><small>MP3 / WAV · 最大 10 MB</small></button>
+ show('参考音频',`<button class="refDrop">${icon('file-audio-2',36)}<b>添加参考音频</b><small>${ali()?'MP3 / WAV　10–600 秒　最多 3 段':'MP3 / WAV　最大 10 MB'}</small></button>
  <div id="refMount"></div><p class="refHint" role="alert">${warning}</p>`,primary('完成','close'),'reference')
  returnReference=document.createComment('reference track')
  section.before(returnReference)
@@ -456,21 +476,21 @@ function openReference(warning=''){
   active()
   $('.refHint').textContent=''
  })
- ;(attached()?section.querySelector('[data-pick]'):drop).focus()
+ ;(attached()?section.querySelector('[data-pick]:not([hidden]), [data-remove]'):drop).focus()
 }
 function dropAudio(e){
  const file=e.dataTransfer.files[0]
  if(!file)return
- if(aVoice==='纯音乐'){notify('仅人声歌曲支持参考音频，请先选择人声。');return}
+ if(aVoice==='纯音乐'&&!ali()){notify('仅人声歌曲支持参考音频，请先选择人声。');return}
  if(!returnReference)openReference()
  if(!returnReference)return
  const section=reference()
  const alert=$('.refHint')
- if(e.dataTransfer.files.length!==1||!/\.(mp3|wav)$/i.test(file.name)||file.size>10*1024*1024||!file.size||file.name.length>240){
+ if(!ali()&&(e.dataTransfer.files.length!==1||!/\.(mp3|wav)$/i.test(file.name)||file.size>10*1024*1024||!file.size||file.name.length>240)){
    alert.textContent='请拖入单个 MP3 或 WAV，最大 10 MB。';return
  }
  const dt=new DataTransfer()
- dt.items.add(file)
+ for(const item of e.dataTransfer.files)dt.items.add(item)
  const field=section.querySelector('[type=file]')
  field.files=dt.files
  field.dispatchEvent(new Event('change',{bubbles:true}))
@@ -499,7 +519,7 @@ let removed=null
 function songbook(){
  const list=drafts()
  show('我的草稿',`${removed?btn('撤销删除','undo-2','undo'):''}
- ${list.map((d,i)=>`<div class="aec-item">${art(Math.max(0,styles.indexOf(d.style)))}<button class="load" data-act="load-${i}"><b>${esc(d.idea||d.lines||'无标题')}</b><small>${esc(d.style)} · ${esc(d.voice)}　${new Date(d.date).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></button>${ball('删除草稿','delete-'+i,'trash-2')}</div>`).join('')||'<div class="aec-empty">还没有保存的草稿</div>'}`,btn('返回创作','','close')+primary('保存当前内容','store'))
+ ${list.map((d,i)=>`<div class="aec-item">${art(Math.max(0,styles.indexOf(d.style)))}<button class="load" aria-label="恢复草稿 ${i+1} ${esc((d.idea||d.lines||'无标题').trim().slice(0,24))}" data-act="load-${i}"><b>${esc(d.idea||d.lines||'无标题')}</b><small>${esc(d.style)}　${esc(d.voice)}　${new Date(d.date).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small></button>${ball('删除草稿','delete-'+i,'trash-2')}</div>`).join('')||'<div class="aec-empty"><i data-lucide="notebook-pen" aria-hidden="true"></i>还没有草稿</div>'}`,btn('返回创作','','dismiss')+primary('保存当前内容','store'),'drafts')
 }
 const examples=['夏夜散步，电钢琴和吉他，副歌像晚风。','最后一班地铁开走了，两个人沿着高架桥一路唱到天亮。','写给搬家前的房间，第一段只留一把吉他，副歌再进鼓。','沿海公路，带一点切分的贝斯，间奏里想听见海浪。']
 let randomUndo=null
@@ -509,15 +529,46 @@ function setAvatar(id){
  root.dataset.avatar=n
 }
 function profile(){
- show('创作偏好',`<h3>选择头像</h3><div class="aec-avatars">${Array.from({length:9},(_,i)=>`<button aria-label="封面 ${i+1}" aria-pressed="${+root.dataset.avatar===i}" data-act="avatar-${i}">${art(i)}</button>`).join('')}</div>
- `,btn('我的草稿','bookmark','drafts')+primary('完成','close'))
+ show('创作偏好',`<div class="aec-avatars" role="group" aria-label="选择头像">${Array.from({length:9},(_,i)=>`<button aria-label="封面 ${i+1}" aria-pressed="${+root.dataset.avatar===i}" data-act="avatar-${i}">${art(i)}</button>`).join('')}</div>
+ `,btn('我的草稿','bookmark','drafts')+primary('完成','close'),'profile')
 }
 function toolsMenu(){
- const entries=[...host.querySelectorAll('.studio-sidebar-nav button:not([hidden])')]
- show('工作台',`<div class="aec-shortcuts">${btn('我的草稿','bookmark','drafts')+btn('灵感曲库','headphones','ideas')+btn('偏好','settings-2','profile')}</div><div class="aec-options tools">${entries.map((b,i)=>`<button data-act="go-${i}">${b.querySelector('svg')?.outerHTML||icon('arrow-up-right')}${esc(b.textContent.trim()||b.title)}</button>`).join('')}</div>
- `)
- box.querySelectorAll('[data-act^="go-"]').forEach((b,i)=>{b.onclick=()=>{close();entries[i].click()}})
+ const entries=[...host.querySelectorAll('.studio-sidebar-nav button:not([hidden])')].filter(b=>b.dataset.studioNav!=='home')
+ const commands=entries.map((b,i)=>({id:'go-'+i,name:b.textContent.trim()||b.title,button:b}))
+ const labels=['创作','制作','视听']
+ const kit={
+   '创作':['pen-line',0],'Studio':['sliders-horizontal',0],'作品库':['library',0],
+   '场景曲库':['headphones',0],'MV 工作台':['clapperboard',2],'音轨分离':['split',1],
+   '音频转谱':['file-music',1],'音乐可视化':['audio-lines',2],'视频配乐':['film',2],
+   '分轨与音效':['audio-waveform',1],'修歌与短片':['scissors',2],'编曲与歌手':['mic-vocal',1]
+ }
+ const group=(c)=>kit[c.name]?.[1]??1
+ const item=c=>`<button type="button" data-act="${c.id}">${icon(kit[c.name]?.[0]||'music-2',20)}<span>${esc(c.name)}</span></button>`
+ show('工作台',`<div class="tool-grid">${labels.map((label,i)=>`<div class="tool-group" role="group" aria-label="${label}">${commands.filter(c=>group(c)===i).map(item).join('')}</div>`).join('')}</div>
+  <div class="aec-shortcuts">${btn('我的草稿','bookmark','drafts')+btn('灵感曲库','disc-3','ideas')+btn('偏好','settings-2','profile')}</div>`,'','tools')
+ for(const cmd of commands){
+   const b=box.querySelector('[data-act="'+cmd.id+'"]')
+   b.onclick=()=>{close(true);cmd.button.click()}
+ }
 }
+function navigateOptions(event){
+ if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return
+ const group=event.target.closest('.tool-grid,.voice-options,.cover-choices,.otherStyles,.aec-avatars,.tempoChoices,.song-parts,.song-action-group,#studio-mv-path,.layerChoice,.editKinds')
+ if(!group||!event.target.matches('button'))return
+ const list=[...group.querySelectorAll('button:not([disabled])')].filter(item=>item.getClientRects().length)
+ const index=list.indexOf(event.target)
+ if(index<0)return
+ const x=b=>b.getBoundingClientRect().left+b.offsetWidth/2
+ const y=b=>b.getBoundingClientRect().top+b.offsetHeight/2
+ const vertical=['ArrowDown','ArrowUp'].includes(event.key)
+ const along=vertical?y:x,across=vertical?x:y
+ const sign=['ArrowDown','ArrowRight'].includes(event.key)?1:-1
+ const score=b=>Math.abs(across(b)-across(event.target))*3+Math.abs(along(b)-along(event.target))
+ const next=event.key==='Home'?list[0]:event.key==='End'?list.at(-1):
+   list.filter(b=>(along(b)-along(event.target))*sign>5).sort((a,b)=>score(a)-score(b))[0]
+ if(next){event.preventDefault();next.focus()}
+}
+host.addEventListener('keydown',navigateOptions)
 function start(){
  const instrumental=aVoice==='纯音乐'
  const lyrics=instrumental?'':lines.value.trim()
@@ -528,11 +579,11 @@ function start(){
    return
  }
  if(!studio()){notify('正在连接工作台，请稍后重试。');return}
- if(attached()&&(instrumental||!reference().querySelector('[type=checkbox]').checked||reference().querySelector('.error'))){
-   openReference('请先授权使用参考音频');return
+ if(attached()&&((instrumental&&!ali())||!reference().querySelector('[type=checkbox]').checked||reference().querySelector('.error'))){
+   openReference(reference().querySelector('.error')?'':'请先授权使用参考音频');return
  }
- if(lyrics.length>3000&&attached()){notify('带参考曲时歌词最多 3000 字，请缩短歌词或移除音频。');return}
- if(instrumental){
+ if(lyrics.length>3000&&attached()&&!ali()){notify('带参考曲时歌词最多 3000 字，请缩短歌词或移除音频。');return}
+ if(instrumental&&!window.OsmanthusMusic){
    show('生成纯音乐',`<p>${esc(prompt)}</p><p>${esc([aStyle,...tones,tempo?tempo+' BPM':''].filter(Boolean).join(' · '))}</p><p>生成可能消耗额度。${lines.value.trim()?'本次不使用歌词。':''}</p>`,btn('返回编辑','','close')+primary('确认生成','instrumental'))
  }else submit()
 }
@@ -547,22 +598,23 @@ function submit(){
 }
 function replace(song){
  if(input.value||lines.value||attached()||tones.size||tempo){
-   if(song.date&&!attached()&&Object.entries(capture()).every(([k,v])=>JSON.stringify(song[k])===JSON.stringify(v))){close();input.focus();return}
+   if(song.date&&!attached()&&Object.entries(capture()).every(([k,v])=>JSON.stringify(song[k])===JSON.stringify(v))){close(true);input.focus();return}
    backup=song
-   show(song.date?'打开草稿？':'开始写新歌？',`<p>${song.date?'打开草稿将替换当前内容。':'新歌会从空白描述开始。'}${attached()?'参考音频需要重新选择。':''}</p>`,btn('取消','','close')+btn(song.date?'直接切换':'直接新建','','replace')+((input.value.trim()||lines.value.trim())?primary('先保存再切换','saveSwitch'):''))
+   show(song.date?'打开草稿？':'开始写新歌？',`<p>${song.date?'打开草稿将替换当前内容。':'新歌会从空白描述开始。'}${attached()?'参考音频需要重新选择。':''}</p>`,btn('取消','','close')+btn(song.date?'直接切换':'直接新建','','replace','discard')+((input.value.trim()||lines.value.trim())?primary(song.date?'保存并切换':'保存并新建','saveSwitch'):''),'replace')
  }else{close();restore(song,true);input.focus()}
 }
 function act(action){
  const [cmd,value]=action.split('-')
  switch(cmd){
- case 'close':close();break
+ case 'close':case 'back':close();break
+ case 'dismiss':parents.length=0;close();break
  case 'simple':case 'advanced':advanced=cmd==='advanced';refresh();persist();if(advanced&&matchMedia('(max-width:700px)').matches) $('.composer').scrollIntoView({block:'start'});break
  case 'prevStyle':case 'nextStyle':slide(cmd==='nextStyle'?1:-1);break
  case 'style':styleMenu();break
  case 'pick':selectDisc(+value);close();break
  case 'voice':voiceMenu();break
  case 'sing':
-   if(voices[+value]==='纯音乐'&&attached()){
+   if(voices[+value]==='纯音乐'&&attached()&&!ali()){
      show('切换到纯音乐？','<p>切换后将移除参考音频，保留歌词。</p>',btn('取消','','close')+primary('移除音频并切换','detach'))
      break
    }
@@ -578,20 +630,24 @@ function act(action){
  case 'coProduce':team.launch('producer');break
  case 'help':case 'menu':toolsMenu();break
  case 'profile':profile();break
- case 'avatar':setAvatar(+value);write('osmanthus:avatar:v1',+value);profile();break
+ case 'avatar':setAvatar(+value);write('osmanthus:avatar:v1',+value);$$('.aec-avatars button').forEach((b,i)=>b.setAttribute('aria-pressed',i===+value));break
  case 'clearIdea':setIdea('');break
  case 'save':save();break
- case 'store':if(save())close();else if(!input.value.trim()&&!lines.value.trim())close();break
+ case 'store':if(save()||(!input.value.trim()&&!lines.value.trim()))close(true);break
+ case 'staff':window.OsmanthusStaff.open();break
  case 'drafts':removed=null;songbook();break
  case 'undo':if(removed&&write(listKey,[removed,...drafts()])){removed=null;songbook()}break
  case 'delete':{const data=drafts();removed=data.splice(+value,1)[0];if(write(listKey,data)){lastSaved='';updateSaved();songbook()}break}
- case 'load':{const d=drafts()[+value];if(d)replace(d);else songbook();break}
+ case 'load':{const d=drafts()[+value];if(d){
+   if(input.value||lines.value||attached()||tones.size||tempo)parents.push({title:'我的草稿',open:songbook,action})
+   replace(d)
+ }else songbook();break}
  case 'new':replace({});break
  case 'saveSwitch':if((input.value||lines.value)&&!save())break
  // fall through
- case 'replace':close();restore(backup,true);input.focus();break
+ case 'replace':close(true);restore(backup,true);input.focus();break
  case 'ideas':
-   close()
+   close(true)
    if(find('[data-style-library]'))find('[data-style-library]').scrollIntoView({block:'start'})
    else notify('曲库尚未就绪，请稍后重试。')
    break
@@ -615,6 +671,10 @@ function act(action){
 }
 root.addEventListener('click',e=>{
  const action=e.target.closest('[data-act]')?.dataset.act
+ if(box.open&&box.contains(e.target)&&['profile','drafts'].includes(action)){
+   if(box.dataset.kind==='tools')parents.push({title:'工作台',open:toolsMenu,action})
+   else if(box.dataset.kind==='profile')parents.push({title:'创作偏好',open:profile,action})
+ }
  if(action)act(action)
  if(e.target.closest('[data-layer]'))persist()
 })
@@ -712,6 +772,7 @@ team=window.initAecEnsemble({
  }
 })
 setAvatar(read('osmanthus:avatar:v1',4))
+window.addEventListener('osmanthus:music-model-change',()=>{refresh();persist()})
 restore(read(key,{}))
 updateCount()
 window.addEventListener('load',updateCount,{once:true})

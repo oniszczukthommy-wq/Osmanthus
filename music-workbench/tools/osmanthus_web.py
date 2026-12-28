@@ -127,6 +127,9 @@ def start_service(kind, state):
     env = dict(os.environ, MUSIC_EDITOR_PORT=str(MUSIC_PORT), MUSIC_MV_PORT=str(MV_PORT),
                PORT=str(MV_PORT), MUSIC_BASE_URL=BASE, PYTHONUTF8='1', PYTHONIOENCODING='utf-8',
                FFMPEG_BIN=str(media_binary('ffmpeg')), FFPROBE_BIN=str(media_binary('ffprobe')))
+    if kind != 'music':
+        for private_key in ('BAILIAN_MUSIC_API_KEY', 'BAILIAN_MUSIC_WORKSPACE_ID'):
+            env.pop(private_key, None)
     if kind != 'mv':
         for private_key in ('MV_SCORE_ARK_KEY', 'MV_SCORE_BAILIAN_KEY'):
             env.pop(private_key, None)
@@ -136,6 +139,7 @@ def start_service(kind, state):
     env.update(PYTHONDONTWRITEBYTECODE='1', TEMP=str(RUNTIME), TMP=str(RUNTIME))
     if kind == 'score':
         # The independent media worker loads its own local settings.
+        env.pop('MV_CREW_BAILIAN_KEY', None)
         env['MUSIC_SCORE_PORT'] = str(SCORE_PORT)
         env['OSMANTHUS_SCENE_LIBRARY'] = str(MUSIC)
         for key in ('DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY'):
@@ -209,7 +213,7 @@ def doctor():
         print('Python 基础依赖: OK')
     except (RuntimeError, OSError, subprocess.SubprocessError):
         issues.append('Python 基础依赖不完整，请运行 Setup-Windows.cmd 或 bash scripts/osmanthus.sh setup')
-    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY']))
+    print('模型配置: '+', '.join(f'{key}='+('已配置' if os.environ.get(key) else '未配置') for key in ['DEEPSEEK_API_KEY','BAILIAN_MUSIC_API_KEY','BAILIAN_MUSIC_WORKSPACE_ID','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY']))
     for issue in issues:print(issue,file=sys.stderr)
     return 1 if issues else 0
 

@@ -24,13 +24,12 @@ export function selectMusicRange(project, selection) {
   return {mode: selection.mode, start: round(start), end: round(end), duration: round(end - start), ...(selection.mode === 'lyrics' ? {from: selection.from, to: selection.to} : {})};
 }
 
-// Phrase endings take precedence over detected acoustic accents. These are
-// editing suggestions, not a claim of precise beat/downbeat transcription.
-export function musicSlots(project, range, analysis = {}) {
-  const lyrics = timedLyrics(project);
+// Keep the existing phrase / energy fallback for sparse, short or unsteady
+// excerpts. Evenly distributed manual lyrics are captions, not acoustic evidence.
+function phraseCuts(lyrics, range, analysis) {
   const candidates = [...lyrics.map(l => ({time: l.end + .12, weight: 1.4})), ...(analysis.accents || []).map(time => ({time, weight: .25}))];
   const cuts = [range.start];
-  while (range.end - cuts.at(-1) > 10) {
+  while (round(range.end - cuts.at(-1)) > 10) {
     const last = cuts.at(-1), energy = (analysis.energy || []).filter(x => x.time >= last && x.time < last + 8);
     const mean = energy.reduce((n, x) => n + x.value, 0) / Math.max(1, energy.length);
     const target = last + (mean > .6 ? 5 : 7);
@@ -39,9 +38,78 @@ export function musicSlots(project, range, analysis = {}) {
     cuts.push(round(valid[0]?.time ?? Math.min(last + 7, range.end - 2)));
   }
   cuts.push(range.end);
-  return cuts.slice(0, -1).map((start, i) => {
-    const end = cuts[i + 1];
-    return {id: `shot-${i + 1}`, start, end, duration: round(end - start), lyrics: lyrics.filter(l => l.end > start && l.start < end).map(l => ({start: l.start, end: l.end, text: l.text}))};
+  return cuts.map(time=>({time}));
+}
+
+function averageEnergy(blocks, start, end) {
+  const inside = blocks.filter(x=>x.time >= start && x.time < end);
+  return round(inside.reduce((sum,x)=>sum+x.value,0) / Math.max(1,inside.length));
+}
+
+// Pick a path through actual beats. A whole-excerpt search avoids leaving a tiny
+// final shot after a greedy cut. Endpoints always remain exactly as selected.
+function rhythmCuts(lines, range, rhythm, energy) {
+  const period=60/rhythm.bpm;
+  const marks=lines.flatMap(l=>[l.start,l.end]);
+  // Repeated, similarly spaced lines often indicate a hook. Favour matching
+  // its natural line length over interrupting one line to hit a generic pace.
+  const gaps=lines.slice(1).map((l,i)=>l.start-lines[i].start).filter(v=>v>=4 && v<=8).sort((a,b)=>a-b);
+  const typical=gaps[Math.floor(gaps.length/2)];
+  const regular=gaps.length>=2 && gaps.filter(v=>Math.abs(v-typical)<.72).length>=Math.max(2,(lines.length-1)*.55);
+  const accents=new Set(rhythm.accents);
+  const nodes=[{time:range.start, cost:0}, ...rhythm.beats
+    .filter(time=>time >= range.start+2 && time <= range.end-2)
+    .map(time=>{
+      const phrase=marks.some(t=>Math.abs(t-time)<=Math.min(.3,period*.5));
+      const inside=!phrase && lines.some(l=>l.start<time && l.end>time);
+      return {time,phrase,strong:accents.has(time),inside};
+    }), {time:range.end}];
+  if (range.end-range.start<=10) return [nodes[0],nodes.at(-1)];
+  const mean=averageEnergy(energy,range.start,range.end);
+  for (let i=1; i<nodes.length; ++i) {
+    const node=nodes[i];
+    const local=averageEnergy(energy,node.time-6,node.time);
+    const base=local>Math.max(.01, Math.min(.55,mean*1.08)) ? 5 : 6.5;
+    const target=regular ? .32*base+.68*typical : base;
+    const alignment=(node.phrase ? .78 : 0)+(node.strong ? .47 : 0)-(node.inside ? .5 : 0);
+    node.cost=Infinity;
+    for (let j=i-1; j>=0; --j) {
+      const length=round(node.time-nodes[j].time);
+      if (length>10) break;
+      if (length<2) continue;
+      const short=Math.max(0,4-length);
+      const cost=nodes[j].cost + 1 + ((length-target)/2.25)**2 + short**2 - alignment;
+      if (cost<node.cost) {node.cost=cost;node.from=j;}
+    }
+  }
+  if (!Number.isFinite(nodes.at(-1).cost)) return null;
+  const cuts=[];
+  for (let i=nodes.length-1; i!=null; i=nodes[i].from) cuts.push(nodes[i]);
+  return cuts.reverse();
+}
+
+export function musicSlots(project, range, analysis = {}) {
+  const lyrics=timedLyrics(project);
+  const lines=project.lyricsSource==='manual-even' ? [] :
+    lyrics.filter(l=>l.text.trim() && l.start<range.end && l.end>range.start && l.end-l.start>=.3);
+  const {rhythm,energy=[]}=analysis;
+  const grid=rhythm?.confidence>=.46 && rhythm.bpm>=45 && rhythm.bpm<=205 &&
+    Array.isArray(rhythm.beats) && rhythm.beats.length>=5 && Array.isArray(rhythm.accents) &&
+    rhythm.beats.every((v,i,a)=>Number.isFinite(v) && v>=range.start && v<=range.end && (!i || v>a[i-1]));
+  const aligned=grid && rhythmCuts(lines,range,rhythm,energy);
+  const cuts=aligned || phraseCuts(lines,range,analysis);
+  return cuts.slice(0,-1).map((node,i)=>{
+    const start=node.time,end=cuts[i+1].time,duration=round(end-start);
+    const slot={id:`shot-${i+1}`,start,end,duration,
+      lyrics:lyrics.filter(l=>l.end>start && l.start<end).map(l=>({start:l.start,end:l.end,text:l.text}))};
+    if (aligned) {
+      const impact=rhythm.accents.filter(t=>t>=start+.45 && t<=end-.45)
+        .sort((a,b)=>Math.abs(a-start-duration*.55)-Math.abs(b-start-duration*.55))[0];
+      slot.musicCue={bpm:rhythm.bpm,energy:averageEnergy(energy,start,end),
+        entry:i===0?'选段起点':(node.phrase?'乐句':'')+(node.strong?'重拍':'拍点'),
+        ...(impact!=null ? {impactAt:round(impact-start)} : {})};
+    }
+    return slot;
   });
 }
 function text(value, max, label) {
@@ -67,7 +135,7 @@ export function affectedShots(plan, target) {
 }
 export function applyCreativeEdit(plan, target, response) {
   const result = clone(plan); affectedShots(result, target);
-  if (target === 'all') return validateCreativePlan(response, result.shots.map(({id, start, end, duration, lyrics}) => ({id, start, end, duration, lyrics})));
+  if (target === 'all') return validateCreativePlan(response, result.shots.map(({id, start, end, duration, lyrics, musicCue}) => ({id, start, end, duration, lyrics, ...(musicCue ? {musicCue} : {})})));
   const item = [...result.characters, ...result.scenes, ...result.shots].find(x => x.id === target);
   item.name = text(response.name, 60, '名称'); item.description = text(response.description, 650, '修改描述');
   return result;
@@ -98,5 +166,10 @@ export function previewRecipe(plan, item, ratio, references = []) {
   return {prompt, ratio, dependencies, references: isShot ? [] : references};
 }
 export function videoRecipe(shot, image, ratio) {
-  return {prompt: `${shot.description}。保持首帧的主体外貌、服装、场景和画风。自然连续运动，画面不添加文字。`, ratio, duration: Math.max(2, Math.ceil(shot.duration)), image: {material_id: image.materialId}};
+  // A single time in shot-local seconds is actionable without passing a dense
+  // beat grid. Leave all pre-existing shots without a cue byte-for-byte intact.
+  const at=shot.musicCue?.impactAt;
+  const timing=Number.isFinite(at) && at>0 && at<shot.duration
+    ? `约第${round(at)}秒让主要动作或运镜落到重拍，镜内保持连续。` : '';
+  return {prompt: `${shot.description}。${timing}保持首帧的主体外貌、服装、场景和画风。自然连续运动，画面不添加文字。`, ratio, duration: Math.max(2, Math.ceil(shot.duration)), image: {material_id: image.materialId}};
 }

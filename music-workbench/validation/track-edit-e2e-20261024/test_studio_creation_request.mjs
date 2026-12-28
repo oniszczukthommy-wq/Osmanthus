@@ -107,7 +107,7 @@ await test('waiting stages show progress while playable results and errors take 
 });
 await test('real generate action persists one draft request and never submits music before approval',async()=>{
  const values=new Map(),calls=[],shown=[],draft={id,stage:'ready'},nodes={'studio-create-status':{}};
- const context={creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
+ const context={window:{OsmanthusMusic:{fields:()=>({provider:'yinchao'})}},creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
  localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},
  api:async(path,body)=>{assert.ok(values.has('osmanthus-pending-lyric-start'));calls.push({path,body});return draft;},showDraftReview:d=>shown.push(d),renderHomeCreation:()=>{}};
  const fn=source.slice(source.indexOf('async function generate('),source.indexOf('async function writeLyrics('));
@@ -116,9 +116,9 @@ await test('real generate action persists one draft request and never submits mu
 });
 await test('instrumental directly starts one recoverable pair and never creates a lyric draft',async()=>{
  const calls=[],accepted=[],nodes={'studio-create-status':{}},values=new Map(),flow={id,batch_id:id,stage:'generating',batch:{instrumental:true,candidates:[]}};
- const context={creating:false,lyricsRequest:null,instrumental:true,mode:'simple',creationBody:()=>({prompt:'安静的钢琴',mode:'simple',instrumental:true}),updateGenerateButton:()=>{},$:k=>nodes[k],
+ const context={window:{OsmanthusMusic:{fields:()=>({provider:'bailian'}),confirm:async()=>true}},creating:false,lyricsRequest:null,instrumental:true,mode:'simple',creationBody:()=>({prompt:'安静的钢琴',mode:'simple',instrumental:true}),updateGenerateButton:()=>{},$:k=>nodes[k],
   creationRecovery:{state:{pending:null},start:async body=>{calls.push(body);return{kind:'accepted',flow};}},acceptCreationFlow:value=>accepted.push(value),refresh:async()=>{},creationProgress,
-  localStorage:{removeItem:key=>values.delete(key)},api:()=>{throw Error('instrumental must not call lyric draft API');},lyricDraftId:'old'};
+  localStorage:{getItem:key=>values.get(key)||null,removeItem:key=>values.delete(key)},api:()=>{throw Error('instrumental must not call lyric draft API');},lyricDraftId:'old'};
  const fn=source.slice(source.indexOf('async function generate('),source.indexOf('async function writeLyrics('));
  vm.runInNewContext(fn,context);await context.generate();assert.equal(calls.length,1);assert.equal(calls[0].instrumental,true);assert.equal(accepted.length,1);assert.equal(context.lyricDraftId,null);assert.equal(context.creating,false);
 });
@@ -143,7 +143,7 @@ await test('rejected lyric request can be corrected while uncertain requests ret
  const fn=source.slice(source.indexOf('async function generate('),source.indexOf('async function writeLyrics('));
  for(const status of [422,500,undefined]){
   const values=new Map(),calls=[],nodes={'studio-create-status':{}},draft={id,stage:'ready'};let reject=true;
-  const context={creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
+  const context={window:{OsmanthusMusic:{fields:()=>({provider:'yinchao'})}},creationRecovery:{state:{pending:null}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
    localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},api:async(path,body)=>{calls.push(body);if(reject)throw error(status);return draft;},showDraftReview:()=>{},renderHomeCreation:()=>{}};
   vm.runInNewContext(fn+';globalThis.result=generate();',context);await assert.rejects(context.result);
   assert.equal(values.has('osmanthus-pending-lyric-start'),status!==422);
@@ -209,7 +209,7 @@ await test('hidden legacy recovery still resolves before a new lyric draft and n
  const fn=source.slice(source.indexOf('async function generate('),source.indexOf('async function writeLyrics('));
  for(const outcome of ['accepted','cancelled','unknown']){
   const calls=[],values=new Map(),nodes={'studio-create-status':{}};
-  const context={creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
+  const context={window:{OsmanthusMusic:{fields:()=>({provider:'yinchao'})}},creating:false,lyricsRequest:null,instrumental:false,mode:'advanced',creationBody:()=>payload,updateGenerateButton:()=>{},$:key=>nodes[key],crypto:{randomUUID:()=>id},drafts:[],lyricDraftId:null,
    localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},
    creationRecovery:{state:{pending:{id}},inspect:async()=>{calls.push('inspect');if(outcome==='unknown')throw error(500);return{kind:outcome==='accepted'?'accepted':'missing'};},cancel:async()=>{calls.push('cancel');return{kind:'cancelled'};}},
    api:async(path)=>{calls.push(path);return{id,stage:'ready'};},showDraftReview:()=>{},renderHomeCreation:()=>{},refresh:async()=>{calls.push('refresh');}};
@@ -220,3 +220,15 @@ await test('hidden legacy recovery still resolves before a new lyric draft and n
  }
 });
 process.stdout.write(passed+' tests passed\n');
+await test('a missing provider leaves lyrics editable but prevents submission',async()=>{
+ const f=reviewFixture(),d={id,stage:'ready',version:1,title:'title',lyrics:'original',provider:'yinchao',can_confirm:true};
+ f.context.window={OsmanthusMusic:{configured:()=>false}};
+ f.show(d);
+ assert.equal(f.fields['studio-confirm-lyrics'].disabled,true);
+ assert.equal(f.fields['studio-review-lyrics'].disabled,false);
+ f.fields['studio-review-lyrics'].value='unsaved edit';
+ f.context.window.OsmanthusMusic.configured=()=>true;
+ f.show(d);
+ assert.equal(f.fields['studio-confirm-lyrics'].disabled,false);
+ assert.equal(f.fields['studio-review-lyrics'].value,'unsaved edit');
+});

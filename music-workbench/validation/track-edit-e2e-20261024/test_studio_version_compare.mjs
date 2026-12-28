@@ -51,3 +51,28 @@ test('version card has separate existing listening and selection actions',()=>{
  assert.match(render,/disabled=!view\.canPlay/);assert.match(render,/choose\.disabled=!view\.canChoose/);
  assert.match(render,/currentIds\.has\(oldCard\.dataset\.candidateCard\)/);
 });
+
+const factsContext={};
+vm.runInNewContext(section('const esc=', 'const clock=')+
+ source.split('\n').find(line=>line.startsWith('const clock='))+'\n'+
+ section('function songFacts(', 'function detailMarkup('),factsContext);
+
+test('song detail keeps the full description under a native disclosure with song timing',()=>{
+ const body=factsContext.songFacts({duration:107.224,style:'当代华语流行，都市 R&B，约 102 BPM。'});
+ assert.match(body,/<details class="song-brief">/);
+ const heading=body.split('</summary>')[0];
+ assert.match(heading,/当代华语流行/);
+ assert.match(heading,/约 102 BPM/);
+ assert.match(heading,/1:47/);
+ assert.doesNotMatch(heading,/都市/);
+ assert.match(body,/都市 R&amp;B/);
+});
+
+test('song detail does not invent tempo, duration or an empty disclosure',()=>{
+ const body=factsContext.songFacts({instrumental:true,style:''});
+ assert.match(body,/纯音乐/);
+ assert.doesNotMatch(body,/BPM|<details|clock-3/);
+ const hostile=factsContext.songFacts({style:'<img src=x>,<script>unsafe</script>'});
+ assert.doesNotMatch(hostile,/<img|<script/);
+ assert.match(hostile,/&lt;script&gt;/);
+});

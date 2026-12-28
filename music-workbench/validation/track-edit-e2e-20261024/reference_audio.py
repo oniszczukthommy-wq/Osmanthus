@@ -1,4 +1,4 @@
-"""Stage an authorized local recording and prepare one YinChao reference per pair."""
+"""Stage local audio. Bind each upload authorization to its selected provider."""
 
 import hashlib
 import io
@@ -7,20 +7,37 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import threading
 import urllib.error
 import urllib.request
 import uuid
 
 import soundfile as sf
 
+# libsndfile can crash during simultaneous first-time MPEG initialization
+# on macOS arm64. Share one guard across uploads, generation and analysis.
+DECODE_LOCK = threading.Lock()
 MAX_BYTES = 10 * 1024 * 1024
 SIMILARITIES = (0.2, 0.8, 1.3, 1.5)
 UPLOAD = 'https://open.yinchaoyongxian.com/api/v1/file/upload'
 
 
-def stage(root, stream, length, filename):
+BAILIAN_MAX = 25 * 1024 * 1024
+
+
+def bailian_limits(length, rate, duration):
+    if not 320 * 1024 <= length <= BAILIAN_MAX or not 16000 <= rate <= 48000 or not 10 <= duration <= 600:
+        raise ValueError('百炼参考音频需 10～600 秒、16～48 kHz、320 KiB～25 MiB')
+
+
+def stage(root, stream, length, filename, provider='yinchao'):
     """No provider request. Only decoded MP3/WAV data enters the local store."""
-    if not 0 < length <= MAX_BYTES:
+    if provider == 'bailian':
+        if not 320 * 1024 <= length <= BAILIAN_MAX:
+            raise ValueError('百炼参考音频需 320 KiB～25 MiB')
+    elif provider != 'yinchao':
+        raise ValueError('请选择音乐模型')
+    elif not 0 < length <= MAX_BYTES:
         raise ValueError('请选择不超过 10 MB 的非空 MP3 或 WAV 文件')
     name = ''.join(c for c in filename.replace('\\', '/').split('/')[-1] if c.isprintable()).strip()
     ext = Path(name).suffix.lower()
@@ -30,7 +47,7 @@ def stage(root, stream, length, filename):
     if len(data) != length:
         raise ValueError('参考曲未完整传输，请重新选择')
     try:
-        with sf.SoundFile(io.BytesIO(data)) as audio:
+        with DECODE_LOCK, sf.SoundFile(io.BytesIO(data)) as audio:
             if (
                 ext == '.mp3'
                 and (audio.format != 'MP3' or audio.subtype != 'MPEG_LAYER_III')
@@ -41,6 +58,8 @@ def stage(root, stream, length, filename):
             ):
                 raise ValueError('参考曲内容与格式不符，请选择可播放的 MP3 或 WAV')
             duration = audio.frames / audio.samplerate
+            if provider == 'bailian':
+                bailian_limits(length, audio.samplerate, duration)
     except (RuntimeError, OSError, TypeError):
         raise ValueError('无法读取这段参考曲，请检查文件是否损坏') from None
     identifier = hashlib.sha256(data).hexdigest() + ext
@@ -59,9 +78,12 @@ def stage(root, stream, length, filename):
     return {'id': identifier, 'name': name, 'duration': round(duration, 3)}
 
 
-def validate(value):
+def validate(value, provider=None):
     if not isinstance(value, dict) or value.get('authorized') is not True:
-        raise ValueError('请确认有权使用参考曲并同意提交给音潮')
+        raise ValueError('请确认有权使用参考曲并同意提交给' + ('百炼' if provider == 'bailian' else '音潮'))
+    target = value.get('provider', 'yinchao')
+    if target not in ('yinchao', 'bailian') or (provider is not None and provider != target):
+        raise ValueError('音乐模型已变化，请重新授权参考音频')
     name = value.get('name')
     if (
         not isinstance(name, str)
@@ -74,6 +96,10 @@ def validate(value):
     identifier = value.get('id')
     if not isinstance(identifier, str) or not re.fullmatch(r'[a-f0-9]{64}\.(mp3|wav)', identifier):
         raise ValueError('请重新选择本地参考曲')
+    if target == 'bailian':
+        if value.get('mode') not in ('vocal', 'style', 'melody', 'arrange'):
+            raise ValueError('请选择参考音频的用途')
+        return {'id': identifier, 'name': name, 'mode': value['mode'], 'authorized': True, 'provider': target}
     strength = value.get('similarity')
     if type(strength) not in (float, int) or strength not in SIMILARITIES:
         raise ValueError('请选择有效的参考曲相似度')
@@ -82,15 +108,19 @@ def validate(value):
 
 def read_audio(root, reference):
     identifier = validate(reference)['id']
+    limit = BAILIAN_MAX if reference.get('provider') == 'bailian' else MAX_BYTES
     path = Path(root) / 'references' / identifier
     try:
-        if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_BYTES:
+        if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
             raise ValueError('本机参考曲已失效，请重新选择')
         data = path.read_bytes()
     except OSError:
         raise ValueError('本机参考曲暂不可读，请重新选择') from None
     if hashlib.sha256(data).hexdigest() != identifier.split('.')[0]:
         raise ValueError('参考曲内容已变化，请重新选择')
+    if reference.get('provider') == 'bailian':
+        with DECODE_LOCK, sf.SoundFile(io.BytesIO(data)) as audio:
+            bailian_limits(len(data), audio.samplerate, audio.frames / audio.samplerate)
     return data
 
 
@@ -101,7 +131,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def upload(root, job, key):
     """Use one provider upload for A and B. No filename or local path goes upstream."""
-    reference = validate(job['reference'])
+    reference = validate(job['reference'], 'yinchao')
     identifier = str(uuid.UUID(job['batch_id']))
     cache = Path(root) / 'references' / (identifier + '.json')
     if cache.is_file():
