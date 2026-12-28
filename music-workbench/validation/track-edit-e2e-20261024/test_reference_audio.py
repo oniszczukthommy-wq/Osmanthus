@@ -1,5 +1,6 @@
 """Offline end-to-end proof from signed-off lyrics to two reference submissions."""
 
+from contextlib import closing
 import io
 import json
 import os
@@ -161,7 +162,7 @@ class ReferenceTests(unittest.TestCase):
             self.assertEqual(body['reference_audio'], {'audio_type': 'upload_id', 'audio_content': upload_id})
             self.assertEqual(body['n'], 1)
         self.assertNotEqual(bodies[0]['prompt'], bodies[1]['prompt'])
-        with sqlite3.connect(self.root / 'usage.db') as db:
+        with closing(sqlite3.connect(self.root / 'usage.db')) as db:
             self.assertEqual(
                 db.execute("SELECT COUNT(*) FROM attempts WHERE category='song'").fetchone()[0], 2
             )
