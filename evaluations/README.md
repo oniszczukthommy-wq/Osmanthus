@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 展示材料 | `python evaluations/check_public.py` | 相对链接、源码入口、试听起点、MP3 与 MP4 音视频轨、演示页资源 |
 | 本地工作台 | `python tests/test_portable_startup.py` | 空白启动、静态资源、样曲、临时工程、混音导出、字幕、重启恢复与停止 |
-| 工作区隔离 | `python services/music/test_workbench_root.py` | 默认数据根、复制安装、自定义作品库与子进程传递 |
+| 工作区隔离 | `python services/music/test_workbench_root.py` | 默认数据根、复制安装、自定义作品库、引擎位置与子进程传递 |
+| 演唱谱任务 | `python music-workbench/validation/vocal-score-20261024/test_score_jobs.py` | 用临时生成的歌曲检查重复提交、任务恢复与谱面文件校验 |
 | 音乐、分析和审片 | `python -m unittest discover -s services/music -p "test_*.py"` | 先装 [requirements-test.txt](../music-workbench/requirements-test.txt)，校验生成、工程、测量、节拍与审片 |
 | 音乐前端 | `node --test apps/music-studio/test*.mjs tests/*.test.mjs services/music/visualizer/test*.mjs` | 播放器、对听、歌词特效、镜头范围与撤销 |
 | MV 画布 | 在 `mv-studio` 中执行 `node --test --test-concurrency=1 test/*.test.mjs` | 模拟供应商、预算、冲突、恢复、本地媒体编码 |

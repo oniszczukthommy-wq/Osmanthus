@@ -1,5 +1,5 @@
 """Local background preparation. No provider calls and no project edits here."""
-from studio_paths import CODE
+from studio_paths import CODE, VALIDATION
 from runtime_support import check_process, venv_python
 from pathlib import Path
 import json, os, subprocess, threading
@@ -34,7 +34,7 @@ class Instruments:
             for other in directories:
                 if other!=directory and (other/'instrument-job.json').exists() and self.status(other)['stage']=='separating':
                     raise ValueError('另一首歌曲正在准备器乐分轨，请等待完成后重试')
-            python=venv_python(ROOT.parent/'audio-separation/.venv', 'OSMANTHUS_SEPARATION_PYTHON', fallback=True)
+            python=venv_python(VALIDATION/'audio-separation/.venv', 'OSMANTHUS_SEPARATION_PYTHON', fallback=True)
             with (directory/'instrument-job.log').open('a') as log:
                 process=subprocess.Popen([str(python),str(CODE/'separate_instruments.py'),'--data-dir',str(directory)],
                                          stdout=log,stderr=log,start_new_session=True)

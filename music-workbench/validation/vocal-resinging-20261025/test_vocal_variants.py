@@ -4,13 +4,18 @@ from copy import deepcopy
 import hashlib,json,sys,tempfile
 import numpy as np
 ROOT=Path(__file__).resolve().parent;sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
-from project import Project
+from project import Project, ROOT as WORKSPACE
 from scores import Scores,source_context
-from vocals import Vocals,reference
-DATA=APP/'projects/c6f722c8-c2da-4fad-879f-e0bde53d80ca/data'
+from vocals import JOBS, Vocals,reference
+DATA=WORKSPACE/'projects/c6f722c8-c2da-4fad-879f-e0bde53d80ca/data'
+
+JOB_ID='5a07a5ca-b01c-4fcd-8c9a-240ae6519761'
 
 def main():
- checks={};original_sha=hashlib.sha256((DATA/'project.json').read_bytes()).hexdigest();manager=Vocals();job=manager.read('5a07a5ca-b01c-4fcd-8c9a-240ae6519761');variant=job['candidate']['id']
+ if not (DATA/'project.json').is_file() or not (JOBS/JOB_ID/'state.json').is_file():
+  print('SKIP: this listening check needs the original local project and vocal candidate.')
+  return
+ checks={};original_sha=hashlib.sha256((DATA/'project.json').read_bytes()).hexdigest();manager=Vocals();job=manager.read(JOB_ID);variant=job['candidate']['id']
  with tempfile.TemporaryDirectory() as tmp:
   directory=Path(tmp)
   for f in DATA.iterdir():

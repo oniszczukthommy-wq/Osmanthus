@@ -2,7 +2,7 @@
 
 在同一首歌里写词、试编曲、对听两个版本，把选中的那一句剪进 MV。
 
-[**看一次完整操作**](docs/SHOWCASE.md)　·　[**播放成片 ↗**](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)　·　[免密钥试听](examples/README.md)　·　[安装](#运行工作台)　·　[架构与源码](docs/ARCHITECTURE.md)　·　[跨平台测试](https://github.com/oniszczukthommy-wq/Osmanthus/actions/workflows/windows.yml)
+[**看一次完整操作**](docs/SHOWCASE.md)　·　[**下载有声成片 ↗**](https://raw.githubusercontent.com/oniszczukthommy-wq/Osmanthus/main/examples/media/beat-mv.mp4)　·　[免密钥试听](examples/README.md)　·　[安装](#运行工作台)　·　[架构与源码](docs/ARCHITECTURE.md)　·　[跨平台测试](https://github.com/oniszczukthommy-wq/Osmanthus/actions/workflows/windows.yml)
 
 [![桂花音乐创作首页，曲风唱片、歌曲想法和创作搭档](examples/media/studio.png)](docs/SHOWCASE.md)
 

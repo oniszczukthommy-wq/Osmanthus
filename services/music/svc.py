@@ -1,5 +1,5 @@
 """Full-song voice conversion candidates, independent of the live project edits."""
-from studio_paths import CODE
+from studio_paths import CODE, VALIDATION
 from json_compat import read_json_text
 from runtime_support import check_process, file_lock as fcntl, venv_python
 from pathlib import Path
@@ -9,8 +9,8 @@ from project import ROOT,save_json,Project
 from scores import valid_id
 from voice_library import VoiceLibrary
 
-BASE=ROOT.parent/'vocal-resinging-20261025';JOBS=ROOT/'svc-jobs'
-PYTHON=venv_python(ROOT.parent/'seed-vc-20261025/.venv')
+BASE=VALIDATION/'vocal-resinging-20261025';JOBS=ROOT/'svc-jobs'
+PYTHON=venv_python(VALIDATION/'seed-vc-20261025/.venv')
 ENGINE='yingmusic-full-hybrid-50-1';VOICE='226869000163476'
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def alive(pid):
@@ -84,7 +84,7 @@ class Conversions:
                    'created_at':time.time(),'stage':'queued','render_dir':str(render.resolve()),'external_pid':external}
             save_json(folder/'state.json',state)
             with (folder/'worker.log').open('a') as log:
-                child=subprocess.Popen([os.path.abspath(venv_python(ROOT.parent/'audio-separation/.venv', 'OSMANTHUS_SEPARATION_PYTHON', fallback=True)),str(CODE/'svc.py'),'--run-job',identifier],stdout=log,stderr=log,start_new_session=True,
+                child=subprocess.Popen([os.path.abspath(venv_python(VALIDATION/'audio-separation/.venv', 'OSMANTHUS_SEPARATION_PYTHON', fallback=True)),str(CODE/'svc.py'),'--run-job',identifier],stdout=log,stderr=log,start_new_session=True,
                     env={**os.environ,'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','VECLIB_MAXIMUM_THREADS':'1'})
             self.children.append(child);return self.public(state)
     def asset(self,identifier,name):
