@@ -12,6 +12,8 @@
 
 ## 从听评到修改
 
+作品库为空时，选择「听评 → 选歌对听 → 试听 A / B 示例」。[本地试听室](../examples/README.md)在单独页面打开，不会创建作品或提交模型任务。
+
 有同步歌词时，听评可以分别定位两版的首段副歌或首句。选择不超过 60 秒的片段后，「测电平」在本机读取音频，显示片段 RMS 和采样峰值。两项数值只描述信号强度。用户听后选版、写听感，再交给制作人或导演。
 
 制作人可以按歌词定位，改词、改旋律或改编曲。每次修订需确认向百炼发送整首原曲并生成一个新版本。原曲保留。回传歌词与目标句不符时提示核听。原版和修订版可从选段前两秒开始对听，选定后再交给导演。当前四个角色共享作品和片段上下文，独立的听评模型仍需另行接入。
@@ -62,4 +64,4 @@
 
 ## 验证
 
-在仓库根目录运行 `python tests/test_assistant_ui.py -v`。该浏览器测试使用合成作品并拦截网络请求，需要 Playwright 和可用的 Chromium 或 Chrome，缺少依赖时会跳过。进入 `music-workbench/validation/track-edit-e2e-20261024` 后运行 `python -m unittest -v test_assistant_routes` 可检查资源路由与打包路径。
+在仓库根目录运行 `python tests/test_assistant_ui.py -v`。该浏览器测试使用合成作品并拦截网络请求，需要 Playwright 和可用的 Chromium 或 Chrome，缺少依赖时会跳过。进入 `services/music` 后运行 `python -m unittest -v test_assistant_routes` 可检查资源路由与打包路径。

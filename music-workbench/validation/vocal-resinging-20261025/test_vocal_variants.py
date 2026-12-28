@@ -3,7 +3,7 @@ from pathlib import Path
 from copy import deepcopy
 import hashlib,json,sys,tempfile
 import numpy as np
-ROOT=Path(__file__).resolve().parent;APP=ROOT.parent/'track-edit-e2e-20261024';sys.path.insert(0,str(APP))
+ROOT=Path(__file__).resolve().parent;sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from project import Project
 from scores import Scores,source_context
 from vocals import Vocals,reference

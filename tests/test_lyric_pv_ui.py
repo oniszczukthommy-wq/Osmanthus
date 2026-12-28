@@ -13,7 +13,7 @@ try:
 except ImportError:
     sync_playwright = None
 
-MUSIC = Path(__file__).resolve().parents[1] / 'music-workbench/validation/track-edit-e2e-20261024'
+MUSIC = Path(__file__).resolve().parents[1] / 'apps/music-studio'
 PAGE = """<!doctype html><meta charset="utf-8"><button>文字 PV</button>
 <script type="module">
 import {openLyricPV} from '/lyric-pv.js';
@@ -47,7 +47,8 @@ class LyricPVUI(unittest.TestCase):
                 if url.path == '/tone.wav':
                     return r.fulfill(body=tone(), content_type='audio/wav')
                 if url.path in ('/lyric-pv.js', '/lyric-pv.css', '/jizura.html'):
-                    return r.fulfill(path=MUSIC / url.path[1:])
+                    base = MUSIC.parents[1] / 'agents/music' if url.path.startswith('/aec-ensemble.') else MUSIC
+                    return r.fulfill(path=base / url.path[1:])
             errors.append(r.request.url)
             return r.abort()
 

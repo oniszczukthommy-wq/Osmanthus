@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 
 ROOT=Path(__file__).resolve().parents[1]
-CODE=ROOT/'music-workbench/validation/track-edit-e2e-20261024'
+CODE=ROOT/'services/music'
 sys.path.insert(0,str(CODE))
 from runtime_support import file_lock,check_process
 
@@ -93,8 +93,9 @@ class PortableTests(unittest.TestCase):
                 'shares', 'artwork', 'mv-handoffs', 'node_modules', 'candidate-reviews', 'qa-data',
                 'vision-model', 'vision-runtime', '.private', 'media', 'before-public', 'reverse-analysis', 'conda-env', 'env', '*.safetensors', '*.ckpt',
             )
-            for name in ['music-workbench','mv-studio','video-score']:
+            for name in ['music-workbench','mv-studio','video-score','services','apps','agents']:
                 shutil.copytree(ROOT/name,workspace/name,ignore=ignore)
+            shutil.copytree(ROOT/'examples', workspace/'examples')
             music=workspace/'music-workbench/validation/track-edit-e2e-20261024'
             launcher=workspace/'music-workbench/tools/osmanthus_web.py'
             music_port,mv_port=port(),port()
@@ -116,13 +117,33 @@ class PortableTests(unittest.TestCase):
                 self.assertIn(b'/api/scoring-health', call(base, '/video-scoring'))
                 self.assertIn(b'<canvas', call(base, '/visualizer/'))
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                # The sample must work before any song, database or model is configured.
+                for name in ('index.html', 'demo.js', 'studio.css', 'media/original.mp3',
+                             'media/radio.mp3', 'media/beat-mv.mp4'):
+                    with self.subTest(example=name):
+                        request = urllib.request.Request(base + '/examples/' + name, headers={'Range': 'bytes=0-127'})
+                        with opener.open(request, timeout=10) as response:
+                            self.assertEqual(response.status, 206)
+                            self.assertEqual(response.read(), (workspace/'examples'/name).read_bytes()[:128])
+                # The three source trees still share the original workbench URLs.
+                for folder, name in [
+                    ('agents/music', 'aec-ensemble.js'), ('agents/music', 'aec-ensemble.css'),
+                    ('apps/music-studio', 'studio.js'), ('apps/music-studio', 'style-library.js'),
+                    ('apps/music-studio', 'refine.js'), ('apps/music-studio', 'soundtrack.js'),
+                    ('apps/music-studio', 'workshop.js'), ('apps/music-studio', 'staff-studio.js'),
+                    ('mv-studio/public', 'guihua-assistant.js'),
+                ]:
+                    with self.subTest(resource=name):
+                        with opener.open(base + '/' + name, timeout=10) as response:
+                            self.assertEqual(response.read(), (workspace / folder / name).read_bytes())
+                self.assertIn('chinese-pop', call(base, '/api/style-previews')['ids'])
                 for name, mime in [('lyric-pv.js', 'text/javascript'), ('lyric-pv.css', 'text/css'),
                                    ('jizura.html', 'text/html'), ('jizura-LICENSE.txt', 'text/plain')]:
                     with self.subTest(asset=name):
                         request = urllib.request.Request(base + '/' + name + '?v=1')
                         with opener.open(request, timeout=10) as response:
                             self.assertEqual(response.headers.get_content_type(), mime)
-                            self.assertEqual(response.read(), (music / name).read_bytes())
+                            self.assertEqual(response.read(), (workspace / 'apps/music-studio' / name).read_bytes())
                             if name == 'jizura.html':
                                 policy = response.headers['Content-Security-Policy']
                                 self.assertIn("default-src 'none'", policy)

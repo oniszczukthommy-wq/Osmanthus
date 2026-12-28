@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const source=await readFile(new URL('../music-workbench/validation/track-edit-e2e-20261024/style-library.js',import.meta.url),'utf8');
+const source=await readFile(new URL('../apps/music-studio/style-library.js',import.meta.url),'utf8');
 const {initStyleLibrary,STYLE_LIBRARY}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 class FakeAudio {
  constructor(){this.paused=true;this.events={};}

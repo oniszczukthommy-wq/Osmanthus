@@ -345,3 +345,10 @@ body>.top .gh-mv-main,body>.top + #app button.gh-launch {
 #gh-assistant .gh-body .gh-handoff:has(.gh-handoff-note:enabled):not(:has(.gh-handoff-versions)) .gh-handoff-scope {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #gh-assistant .gh-body .gh-question-draft summary {font-size:15px;min-height:46px}
 #gh-assistant .gh-body.gh-composer .gh-card[hidden] {display:none}
+
+#gh-assistant .gh-listen-demo {
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+ padding:0 18px;border-radius:24px;border:1px solid currentColor;text-decoration:none;
+ color:inherit;font-size:15px;font-weight:600;transition:color .15s,background .15s;
+}
+#gh-assistant .gh-listen-demo:is(:hover,:focus-visible) {color:var(--accent);background:#ffffff09}

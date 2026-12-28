@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib,json,sys
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from scores import JOBS,valid_id
 
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()

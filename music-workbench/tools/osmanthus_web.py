@@ -13,7 +13,7 @@ import urllib.request
 import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
-MUSIC = ROOT / 'validation/track-edit-e2e-20261024'
+MUSIC = ROOT.parent / 'services/music'
 sys.path.insert(0, str(MUSIC))
 from runtime_support import load_env, media_binary, venv_python
 
@@ -72,7 +72,7 @@ def listening(port):
 
 def node_binary():
     candidates = [os.environ.get('OSMANTHUS_NODE'), shutil.which('node'),
-        str(Path.home() / '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node')]
+        '/opt/homebrew/bin/node', '/usr/local/bin/node']
     for candidate in candidates:
         if not candidate or not Path(candidate).is_file():
             continue
@@ -141,7 +141,7 @@ def start_service(kind, state):
         # The independent media worker loads its own local settings.
         env.pop('MV_CREW_BAILIAN_KEY', None)
         env['MUSIC_SCORE_PORT'] = str(SCORE_PORT)
-        env['OSMANTHUS_SCENE_LIBRARY'] = str(MUSIC)
+        env['OSMANTHUS_SCENE_LIBRARY'] = str(ROOT.parent / 'apps/music-studio')
         for key in ('DEEPSEEK_API_KEY','YINCHAO_API_KEY','MUREKA_API_KEY','MUREKA_CN_API_KEY','DASHSCOPE_API_KEY'):
             env.pop(key, None)
     process_options = {'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS} if os.name == 'nt' else {'start_new_session':True}

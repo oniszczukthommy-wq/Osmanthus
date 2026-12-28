@@ -1,0 +1,72 @@
+:root {
+  --accent: #d6fc58;
+  --quiet: #a9b2c3;
+  --line: #ffffff20;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #f6f7fc;
+  background: #0a0c10;
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; width: min(1150px, 90%); min-height: 100svh; display: flex; flex-direction: column }
+p, h1 { margin: 0 }
+a { color: inherit; text-underline-offset: 4px }
+button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px }
+header, header strong, footer, .caption, .transport, .steps, .switch, nav { display: flex; align-items: center }
+header, footer { justify-content: space-between; padding: 24px 0; gap: 16px }
+header { border-bottom: 1px solid var(--line) }
+header strong { font-size: 21px; gap: 6px }
+header svg, .tag, .caption a { color: var(--accent) }
+nav { gap: clamp(18px,4vw,50px) }
+nav a { position: relative; text-decoration: none; padding: 8px 0; color: var(--quiet); font-weight: 550 }
+nav a[aria-current], nav a:hover, footer a:hover { color: white }
+nav a[aria-current]::after { content: ""; background: var(--accent); height: 3px; border-radius: 2px; position: absolute; left: 15%; right: 15%; bottom: -4px }
+main { flex: 1; display: grid; align-items: center; padding: 32px 0 }
+[hidden] { display: none !important }
+#listen { display: grid; grid-template-columns: .93fr 1fr; align-items: center; gap: clamp(40px,7vw,100px) }
+.art { position: relative; aspect-ratio: 1; max-height: 62vh; width: 100%; border-radius: 18px; overflow: hidden; background: #171922 }
+.art video { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0 }
+.art span { position: absolute; left: 6%; top: 6%; font: bold 12px/1.5 monospace; letter-spacing: .17em; color: #fff }
+.tag { font-weight: 680; letter-spacing: .16em; font-size: 14px }
+h1 { font-size: clamp(40px,5.15vw,74px); letter-spacing: -.04em; line-height: 1.2; margin: 12px 0 8px }
+h1 + p { font-size: 18px }
+h1 + p span, .hint, .caption span, footer { color: var(--quiet) }
+.switch { gap: 12px; margin: 44px 0 32px }
+.switch button, .steps button { border: 1px solid var(--line); border-radius: 12px; transition: background .18s, color .18s, border-color .18s }
+.switch button { flex: 1; padding: 14px 4px; font-weight: 550 }
+.switch b { margin-right: 7px; font-size: 18px; font-style: italic }
+button:hover { background: #ffffff0d }
+button[aria-pressed=true] { color: var(--accent); background: #d6fc5812; border-color: #d6fc5870 }
+.transport { gap: 20px }
+#toggle { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: #101204 }
+#toggle:hover { background: #e3ff8c }
+#toggle:active { transform: scale(.94) }
+#toggle:not(.playing) #pause, #toggle.playing #play { display: none }
+.seek { position: relative; flex: 1; height: 48px; color: #49505b }
+.seek svg, .seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0 }
+.seek input { cursor: pointer; opacity: 0 }
+.seek:focus-within { outline: 2px solid var(--accent); outline-offset: 4px }
+#time { font-variant-numeric: tabular-nums }
+.hint { margin-top: 22px; font-size: 14px }
+#studio img, #film video { width: 100%; height: min(60vh,49vw); object-fit: contain; display: block; border-radius: 12px; background: #090b10 }
+.steps, .caption { justify-content: center; gap: 12px; margin-top: 20px; flex-wrap: wrap }
+.steps button { padding: 8px 22px; border-radius: 50px; font-size: 15px }
+.caption a { margin-left: 15px; text-decoration: none }
+footer { font-size: 13px; border-top: 1px solid var(--line) }
+@media (max-width: 760px) {
+  header strong { font-size: 17px }
+  header svg { width: 29px }
+  header, footer { padding: 18px 0; gap: 10px }
+  nav { font-size: 14px; gap: 14px }
+  main { padding: 24px 0 }
+  #listen { grid-template-columns: 1fr; gap: 24px }
+  .art { aspect-ratio: 16 / 9 }
+  h1 { margin-top: 5px }
+  h1 + p { font-size: 16px }
+  .switch { margin: 24px 0 20px }
+  .switch button { font-size: 14px; padding: 10px 0 }
+  .steps { gap: 7px }
+  .steps button { padding: 7px 10px; font-size: 13px }
+  footer { display: block; font-size: 12px }
+  footer p + p { margin-top: 8px }
+}

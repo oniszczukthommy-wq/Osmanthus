@@ -11,7 +11,7 @@ except ImportError:
     sync_playwright = None
 
 ROOT = Path(__file__).resolve().parents[1]
-MUSIC = ROOT / 'music-workbench/validation/track-edit-e2e-20261024'
+MUSIC = ROOT / 'apps/music-studio'
 MV = ROOT / 'mv-studio/public'
 
 
@@ -60,7 +60,7 @@ class ComposerUI(unittest.TestCase):
                 return r.abort()
             if url.path.startswith('/api/'):
                 return r.fulfill(json=data.get(url.path, {}))
-            base = MV if url.path.startswith('/guihua-assistant.') else MUSIC
+            base = MV if url.path.startswith('/guihua-assistant.') else (ROOT / 'agents/music' if url.path.startswith('/aec-ensemble.') else MUSIC)
             path = (base / (url.path.lstrip('/') or 'studio.html')).resolve()
             if base in path.parents and path.is_file():
                 return r.fulfill(path=path)

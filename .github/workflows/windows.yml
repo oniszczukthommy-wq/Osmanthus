@@ -44,11 +44,17 @@ jobs:
           $tokens=$null; $parseErrors=$null
           [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/windows.ps1'),[ref]$tokens,[ref]$parseErrors) | Out-Null
           if ($parseErrors.Count) { $parseErrors | Out-String | Write-Error; exit 1 }
+      - name: Check public documentation, source entry points and listening room media
+        run: python evaluations/check_public.py
+      - name: Verify existing workspace paths and child process configuration
+        run: python services/music/test_workbench_root.py
+      - name: Music UI, A/B listening, lyrics and local MV editing
+        run: node --test apps/music-studio/test*.mjs tests/*.test.mjs services/music/visualizer/test*.mjs
       - name: Fresh checkout, file locks, music edit and WAV / MP3 export
         run: python -X utf8 tests/test_portable_startup.py
       - name: Paid music limits, task recovery and confined media downloads
-        working-directory: music-workbench/validation/track-edit-e2e-20261024
-        run: python -X utf8 -m unittest -v test_assistant_routes test_happyshrimp test_music_measure test_native_lyrics test_bailian_workflow test_reference_audio test_generation_pairs test_workflow_recovery test_generation_drafts test_create_flow test_creation_http_routes test_generated_lyrics test_lyric_retry test_paid_usage test_artwork test_artwork_workflow test_inspiration test_stream_transport test_media_paths test_local_access test_project_storage test_project
+        working-directory: services/music
+        run: python -X utf8 -m unittest -v test_assistant_routes test_style_preview_routes test_style_cover_routes test_staff_jobs test_stem_availability test_happyshrimp test_music_measure test_native_lyrics test_bailian_workflow test_reference_audio test_generation_pairs test_workflow_recovery test_generation_drafts test_create_flow test_creation_http_routes test_generated_lyrics test_lyric_retry test_paid_usage test_artwork test_artwork_workflow test_inspiration test_stream_transport test_media_paths test_local_access test_project_storage test_project
       - name: MV core, budgets, recovery, conflicts, HTTP and real media regression (mocked providers)
         working-directory: mv-studio
         run: node --test --test-concurrency=1 test/*.test.mjs

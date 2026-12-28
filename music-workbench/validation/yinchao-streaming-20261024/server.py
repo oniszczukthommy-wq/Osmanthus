@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from provider_http import load_env,request_json,download
 from paid_usage import PaidUsageError
 import reference_audio

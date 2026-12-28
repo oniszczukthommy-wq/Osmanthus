@@ -2,7 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch,MagicMock
 import tempfile,sys,json,uuid,time,hashlib
-ROOT=Path(__file__).resolve().parent;sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+ROOT=Path(__file__).resolve().parent;sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 import scores
 from project import save_json
 source=scores.ROOT/'projects/c6f722c8-c2da-4fad-879f-e0bde53d80ca/data';project=SimpleNamespace(directory=source,state={'id':'c6f722c8-c2da-4fad-879f-e0bde53d80ca'})

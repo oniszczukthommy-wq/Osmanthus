@@ -1171,6 +1171,13 @@
     const review = role === 'critic';
     body.append(el('h3', entries.size ? '选择一首作品' : '还没有可用的作品'));
     if (!entries.size) {
+      if (review) {
+        const demo = el('a', '试听 A / B 示例 ↗', 'gh-listen-demo');
+        demo.href = '/examples/index.html';
+        demo.target = '_blank';
+        demo.rel = 'noopener';
+        body.append(demo);
+      }
       body.append(button('去创作音乐', () => { close(); one('[data-studio-nav="create"]', root).click(); }, 'gh-apply'));
       return;
     }
