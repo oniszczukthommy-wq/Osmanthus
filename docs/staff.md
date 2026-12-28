@@ -35,4 +35,10 @@ python3.12 music-workbench/tools/setup_staff.py --check
 
 在工作台网址后加 `#staff` 可直达新建转谱，`#staff/library` 打开谱库，`#staff/<任务编号>` 打开本机已有的谱面。链接本身不会提交转谱。
 
-在 `music-workbench/validation/track-edit-e2e-20261024` 下，用主环境运行 `python -m unittest test_staff_jobs`，再用转谱环境运行 `python -m unittest test_staff_pipeline test_staff_harmonics test_staff_engrave`。测试使用本地合成音频，覆盖单声部音高、复音和弦、移调、谱面分页、小节定位、队列恢复、导出与路径检查。
+在 `services/music` 中用主环境运行 `python -m unittest test_staff_jobs`，再到 `services/transcription` 用转谱环境运行 `python -m unittest test_staff_pipeline test_staff_harmonics test_staff_engrave`。测试使用本地合成音频，覆盖单声部音高、复音和弦、移调、谱面分页、小节定位、队列恢复、导出与路径检查。
+
+## 识别与工程实现
+
+主唱分离与音符识别复用 UVR 和 Basic Pitch 的预训练权重。仓库提供[音频分析和音符筛选](../services/transcription/staff_transcribe.py)、[节奏与时值处理](../services/transcription/staff_rhythm.py)、[记谱与排版](../services/transcription/staff_engrave.py)以及[任务管理与版本复用](../services/music/staff_jobs.py)。
+
+输出是可试听、可修订的谱面初稿。混响、和声、密集伴奏、自由速度都会影响结果。单声部模式只取一条旋律，钢琴模式也无法保证还原复杂混音里的每件乐器。建议先检查节拍、连音与小节边界，再用 MusicXML 继续校订。

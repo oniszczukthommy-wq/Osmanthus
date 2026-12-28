@@ -4,7 +4,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly,find_peaks
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from vocal_sources import lead_vocal_source
 parser=argparse.ArgumentParser();parser.add_argument('--data-dir',type=Path,default=ROOT.parent/'track-edit-e2e-20261024/projects/c6f722c8-c2da-4fad-879f-e0bde53d80ca/data');parser.add_argument('--analysis-dir',type=Path,default=ROOT);args=parser.parse_args();p=args.data_dir;analysis_dir=args.analysis_dir
 y,sr=sf.read(p/'drums.wav',dtype='float32',always_2d=True);mono=np.mean(y,axis=1);step=round(sr/100)

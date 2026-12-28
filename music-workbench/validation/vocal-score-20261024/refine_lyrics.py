@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,copy,hashlib,json,os,shutil,subprocess,sys
 import numpy as np,soundfile as sf,textgrid
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from scores import source_context
 from vocal_sources import lead_vocal_source
 from build_review_score import align_lyrics

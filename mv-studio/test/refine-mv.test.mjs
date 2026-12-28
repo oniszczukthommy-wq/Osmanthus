@@ -7,7 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {createMVDirector} from '../mv-director.mjs';
 
-const source = fs.readFileSync(new URL('../../music-workbench/validation/track-edit-e2e-20261024/refine-mv.js',
+const source = fs.readFileSync(new URL('../../apps/music-studio/refine-mv.js',
                                        import.meta.url), 'utf8');
 function client(fetch) {
   const window = {};

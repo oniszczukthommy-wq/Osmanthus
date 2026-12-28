@@ -63,9 +63,10 @@ macOS / Linux 在仓库根目录运行以下命令。
 bash scripts/osmanthus.sh setup
 .venv/bin/python -m pip install -r music-workbench/requirements-test.txt
 .venv/bin/python -m pip check
-.venv/bin/python -X utf8 -m unittest discover -s music-workbench/validation/track-edit-e2e-20261024 -p 'test_*.py'
+.venv/bin/python -X utf8 -m unittest discover -s services/music -p 'test_*.py'
+python3 evaluations/check_public.py
 node --test tests/*.test.mjs music-workbench/tools/test_osmanthus_share_gateway.mjs
-(cd music-workbench/validation/track-edit-e2e-20261024 && node --test test*.mjs)
+(cd apps/music-studio && node --test test*.mjs ../../services/music/visualizer/test*.mjs)
 (cd mv-studio && node --test --test-concurrency=1 test/*.test.mjs)
 ```
 

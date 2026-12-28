@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
-const p=new URL('../music-workbench/validation/track-edit-e2e-20261024/studio.js',import.meta.url);
+const p=new URL('../apps/music-studio/studio.js',import.meta.url);
 const src=await readFile(p,'utf8');
 const body=src.slice(src.indexOf('function initStyleOptimization(){'),src.indexOf('\ninitStyleOptimization();'));
 function fixture(){

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>心跳的声音 · 桂花音乐试听室</title>
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <strong><svg width="39" height="32" viewBox="0 0 39 32" fill="none" stroke="currentColor"
+      stroke-linecap="round" stroke-width="5" aria-hidden="true"><path d="M4 21l2-8m5 14 5-21m4 17 5-19m4 13 2-9"/></svg>桂花音乐</strong>
+    <nav aria-label="项目演示">
+      <a href="#listen">对听</a><a href="#studio">创作过程</a><a href="#film">看成片</a>
+    </nav>
+  </header>
+  <main>
+    <section id="listen" aria-labelledby="song">
+      <div class="art">
+        <video muted playsinline preload="auto" aria-hidden="true" tabindex="-1" src="media/beat-mv.mp4#t=0.3"></video>
+        <span>OSMANTHUS　/　01</span>
+      </div>
+      <div class="deck">
+        <p class="tag">A / B　试听室</p>
+        <h1 id="song">心跳的声音</h1>
+        <p>Adeline Yeo (HP)　<span>·　华语流行</span></p>
+        <div class="switch" role="group" aria-label="同一段音乐的两个版本">
+          <button type="button" data-mix="0" aria-pressed="true"><b>A</b> 原曲片段</button>
+          <button type="button" data-mix="1" aria-pressed="false"><b>B</b> 收音机音色</button>
+        </div>
+        <div class="transport">
+          <button id="toggle" type="button" aria-label="播放">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+              <path id="play" d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z"/>
+              <path id="pause" d="M6 4h4v16H6zm9 0h4v16h-4z"/>
+            </svg>
+          </button>
+          <div class="seek">
+            <svg id="wave" viewBox="0 0 480 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <input type="range" min="0" max="13.52" step="0.01" value="0" aria-label="片段进度">
+          </div>
+          <output id="time">0:00</output>
+        </div>
+        <p class="hint" role="status">试着边听边切换，两版会对齐到同一句。</p>
+        <audio preload="auto" src="media/original.mp3"></audio>
+        <audio preload="auto" src="media/radio.mp3"></audio>
+      </div>
+    </section>
+    <section id="studio" hidden aria-label="工作台实拍">
+      <img src="media/studio.png" alt="创作首页" width="1346" height="746">
+      <div class="steps" role="group" aria-label="浏览操作截图">
+        <button aria-pressed="true">创作首页</button><button aria-pressed="false">试听编曲</button>
+        <button aria-pressed="false">按拍切镜</button><button aria-pressed="false">单镜修改</button>
+      </div>
+    </section>
+    <section id="film" hidden aria-label="节拍 MV 成片">
+      <video controls playsinline preload="metadata" src="media/beat-mv.mp4"></video>
+      <div class="caption"><b>节拍 MV</b><span>142 BPM　/　8 镜　/　13.52 秒</span>
+        <a href="media/beat-mv.mp4" download="osmanthus-beat-mv.mp4">下载 MP4 ↓</a>
+      </div>
+    </section>
+    <noscript>请启用 JavaScript，或直接<a href="media/beat-mv.mp4">播放成片</a>。</noscript>
+  </main>
+  <footer>
+    <p>本地示例　·　同一首歌的两种处理，试听不会写入作品库。</p>
+    <p><a href="https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/">心跳的声音</a> · Adeline Yeo (HP) ·
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 节选、调音及配画</p>
+  </footer>
+</body>
+</html>

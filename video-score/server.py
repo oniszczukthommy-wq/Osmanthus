@@ -23,7 +23,7 @@ import smart_cut
 
 ROOT = Path(__file__).resolve().parent
 WORKBENCH = Path(os.environ.get('OSMANTHUS_SCENE_LIBRARY',
-    ROOT.parent/'music-workbench'/'validation'/'track-edit-e2e-20261024')).resolve()
+    ROOT.parent/'apps/music-studio')).resolve()
 MEDIA = ROOT / 'media'
 LIMIT = 80 * 1024 * 1024
 PORT = int(os.environ.get('MUSIC_SCORE_PORT', '8626'))

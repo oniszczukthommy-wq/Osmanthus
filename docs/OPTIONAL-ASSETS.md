@@ -132,3 +132,13 @@ powershell -File scripts/install-audio.ps1
 `requirements-authoring.txt` 把 `numpy` 钉在 1.26.4。`music21` 会试图升级到
 numpy 2.x，而 Demucs 4.0.1 与 torch 2.5.1+cpu 依赖 1.x —— 升级会同时破坏
 分轨和 torch 音频路径。
+
+## 分轨
+
+标准模式使用 htdemucs。精细模式使用 htdemucs_ft，需要额外约 337 MB 的四份官方权重。安装[分轨依赖](../music-workbench/requirements-separation.txt)后，从仓库根目录执行以下命令，可显式下载并按官方文件名中的 SHA-256 前缀核对模型。
+
+```sh
+python services/music/install_demucs_ft.py --download
+```
+
+也可用 `--source-dir` 指定已有权重目录。默认保存到 `music-workbench/validation/track-edit-e2e-20261024/.local/models/htdemucs-ft/`。安装器不覆盖已有的冲突文件。处理时长和声部分离效果依素材而异。

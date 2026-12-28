@@ -5,7 +5,7 @@ import numpy as np
 import soundfile as sf
 import textgrid
 ROOT=Path(__file__).resolve().parent
-sys.path.insert(0,str(ROOT.parent/'track-edit-e2e-20261024'))
+sys.path.insert(0,str(ROOT.parents[2]/'services/music'))
 from vocal_sources import lead_vocal_source
 from runtime_support import media_tool
 from note_listening import confirmed_pitches

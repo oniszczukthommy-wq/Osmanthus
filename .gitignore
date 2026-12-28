@@ -11,7 +11,7 @@
 *.zip
 *.part
 
-# The original showcase videos are distributed as a private Release asset.
+# Unpublished MV source media.
 /mv-studio/public/assets/showcase-mv/*.mp4
 
 # Future browser captures and temporary QA artifacts stay local.
