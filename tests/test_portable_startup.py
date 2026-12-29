@@ -119,7 +119,7 @@ class PortableTests(unittest.TestCase):
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 # The sample must work before any song, database or model is configured.
                 for name in ('index.html', 'demo.js', 'studio.css', 'media/original.mp3',
-                             'media/radio.mp3', 'media/beat-mv.mp4'):
+                             'media/radio.mp3', 'media/studio.png', 'media/arrange.png'):
                     with self.subTest(example=name):
                         request = urllib.request.Request(base + '/examples/' + name, headers={'Range': 'bytes=0-127'})
                         with opener.open(request, timeout=10) as response:

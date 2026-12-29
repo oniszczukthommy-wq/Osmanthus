@@ -4,13 +4,13 @@ import {localBoard,briefText,retake,changeShot,applyTeam,sampleURL,angles} from 
 const sample={
   slots:[{start:31.44,end:36.101,accent:33.13},{start:36.101,end:40.851,accent:null},
     {start:40.851,end:44.414,accent:43.23},{start:44.414,end:48.96,accent:null}],
-  lines:[{start:29,end:31.73,text:'星空'},{start:31.44,end:36.15,text:'再转一圈'},
-    {start:36.13,end:40.851,text:'让这场小雨下久一点'},{start:41,end:44,text:'你明明带了伞'}]
+  lines:[{start:29,end:31.73,text:'星空'},{start:31.44,end:36.15,text:'落日无声'},
+    {start:36.13,end:40.851,text:'末班地铁刚好经过这里'},{start:41,end:44,text:'雨落在车窗上'}]
 };
 test('副歌按原曲时间取重叠最多的歌词，均分歌词不作演唱定位',()=>{
   const {shots}=localBoard(sample);
   assert.deepEqual(shots.map(s=>s.scene),[0,3,3,0]);
-  assert.equal(shots[0].lyric,'再转一圈');
+  assert.equal(shots[0].lyric,'落日无声');
   assert.equal(shots[1].accent,null);
   assert.ok(localBoard({...sample,manual:true}).shots.every(s=>s.lyric===''));
   assert.equal(briefText('原稿',{shots}).includes('镜内 1.69 秒'),true);

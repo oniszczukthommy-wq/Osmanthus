@@ -6,7 +6,7 @@
 
 | 范围 | 命令 | 核对什么 |
 | --- | --- | --- |
-| 展示材料 | `python evaluations/check_public.py` | 相对链接、源码入口、试听起点、MP3 与 MP4 音视频轨、演示页资源 |
+| 展示材料 | `python evaluations/check_public.py` | 相对链接、源码入口、展示素材清单、试听起点与 MP3 音轨 |
 | 本地工作台 | `python tests/test_portable_startup.py` | 空白启动、静态资源、样曲、临时工程、混音导出、字幕、重启恢复与停止 |
 | 工作区隔离 | `python services/music/test_workbench_root.py` | 默认数据根、复制安装、自定义作品库与子进程传递 |
 | 音乐、分析和审片 | `python -m unittest discover -s services/music -p "test_*.py"` | 先装 [requirements-test.txt](../music-workbench/requirements-test.txt)，校验生成、工程、测量、节拍与审片 |
@@ -17,8 +17,8 @@
 
 ## 用一个例子检查时间与编辑范围
 
-1. 在试听室里播放 A，拖到 4 秒左右，切换 B。B 的文件时间应比 A 多约 0.72 秒，但波形显示的共同进度应连续。切到「看成片」后不应再有试听声。
-2. 按[样曲操作](../docs/SHOWCASE.md)进入节拍 MV，记下第 2、3、4 镜的时间。选择第 3 镜试改，先取消一次，核对原画面不变。
+1. 在试听室里播放 A，拖到 4 秒左右，切换 B。B 的文件时间应比 A 多约 0.72 秒，但波形显示的共同进度应连续。切到「创作过程」后不应再有试听声。
+2. 启动工作台，打开[节拍 MV](http://127.0.0.1:8603/visualizer/beat-mv.html)，导入[公开样曲](../apps/music-studio/assets/style-previews/chinese-pop.mp3)，选「高能片段」与「律动」。记下第 2、3、4 镜的时间。选择第 3 镜试改，先取消一次，核对原画面不变。
 3. 重新打开导演组，应用「仅这镜」。核对其他镜头和切点，撤销后再导出。素材不同、浏览器显示比例不同，像素可以不同。
 4. 人工复核导出视频是否有声音、画面及预期修改。FFprobe 只能确认轨道、时长和编码，不能判定音乐质量。
 
