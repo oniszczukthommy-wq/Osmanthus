@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0a0c10">
+  <meta name="description" content="听《心跳的声音》的同一句人声，在原曲和收音机音色之间随时切换。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230a0c10'/%3E%3Cpath d='M6 24l2-7m5 13 4-20m4 16 4-17m4 14 2-8' stroke='%23d6fc58' stroke-linecap='round' stroke-width='4'/%3E%3C/svg%3E">
+  <title>心跳的声音 · 桂花音乐试听室</title>
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <strong><svg width="39" height="32" viewBox="0 0 39 32" fill="none" stroke="currentColor"
+      stroke-linecap="round" stroke-width="5" aria-hidden="true"><path d="M4 21l2-8m5 14 5-21m4 17 5-19m4 13 2-9"/></svg>桂花音乐</strong>
+    <nav aria-label="项目演示">
+      <a href="#listen">对听</a><a href="#studio">创作过程</a>
+      <a href="https://github.com/oniszczukthommy-wq/Osmanthus" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section id="listen" aria-labelledby="song">
+      <button type="button" class="art" aria-label="播放唱片">
+        <span class="vinyl"></span>
+        <span class="edition">OSMANTHUS　/　01</span>
+      </button>
+      <div class="deck">
+        <p class="tag">A / B　试听室</p>
+        <h1 id="song">心跳的声音</h1>
+        <p>Adeline Yeo (HP)　<span>·　华语流行</span></p>
+        <div class="switch" role="group" aria-label="同一段音乐的两个版本">
+          <button type="button" data-mix="0" aria-pressed="true" aria-keyshortcuts="A"><b>A</b> 原曲片段</button>
+          <button type="button" data-mix="1" aria-pressed="false" aria-keyshortcuts="B"><b>B</b> 收音机音色</button>
+        </div>
+        <div class="transport">
+          <button id="toggle" type="button" aria-label="播放" aria-keyshortcuts="Space">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+              <path id="play" d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z"/>
+              <path id="pause" d="M6 4h4v16H6zm9 0h4v16h-4z"/>
+            </svg>
+          </button>
+          <div class="seek">
+            <svg id="wave" viewBox="0 0 480 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <input type="range" min="0" max="13.52" step="0.01" value="0" aria-label="片段进度">
+          </div>
+          <span id="time" aria-hidden="true">0:00</span>
+          <button type="button" id="repeat" aria-label="循环播放" aria-pressed="false" title="循环播放">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 2 4 4-4 4M19 6H7a4 4 0 0 0-4 4v2m6 10-4-4 4-4m-4 4h12a4 4 0 0 0 4-4v-2"/>
+            </svg>
+          </button>
+        </div>
+        <p class="hint" role="status"></p>
+        <audio preload="auto" src="media/original.mp3"></audio>
+        <audio preload="auto" src="media/radio.mp3"></audio>
+      </div>
+    </section>
+    <section id="studio" hidden aria-label="工作台实拍">
+      <a class="still" href="media/studio.png" target="_blank" rel="noopener noreferrer" title="查看原图">
+        <img src="media/studio.png" alt="创作首页" width="1346" height="746" loading="lazy">
+      </a>
+      <div class="steps" role="group" aria-label="浏览操作截图">
+        <button aria-pressed="true" data-shot="studio">创作首页</button>
+        <button aria-pressed="false" data-shot="arrange">试听编曲</button>
+      </div>
+    </section>
+    <noscript>直接试听　<a href="media/original.mp3">原曲片段</a>　<a href="media/radio.mp3">收音机音色</a></noscript>
+  </main>
+  <footer>
+    <p><a href="https://github.com/oniszczukthommy-wq/Osmanthus/blob/main/docs/DECISIONS.md" target="_blank" rel="noopener noreferrer">两版如何对齐 ↗</a></p>
+    <p><a href="https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/">心跳的声音</a> · Adeline Yeo (HP) ·
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 节选与调音</p>
+  </footer>
+</body>
+</html>
