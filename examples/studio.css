@@ -24,9 +24,14 @@ nav a[aria-current]::after { content: ""; background: var(--accent); height: 3px
 main { flex: 1; display: grid; align-items: center; padding: 32px 0 }
 [hidden] { display: none !important }
 #listen { display: grid; grid-template-columns: .93fr 1fr; align-items: center; gap: clamp(40px,7vw,100px) }
-.art {
+.art, .art:hover {
   position: relative; aspect-ratio: 1; max-height: 62vh; width: 100%; border-radius: 18px; overflow: hidden;
   background: linear-gradient(143deg,#101740 3%,#2846c7 28%,#93bcff 46%,#3750d0 56%,#101333 92%);
+}
+.art { padding: 0 }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .art { transition: transform .22s, filter .22s }
+  .art:hover { transform: translateY(-3px); filter: brightness(1.08) }
 }
 .vinyl {
   position: absolute; top: 17%; left: 9%; width: 108%; aspect-ratio: 1; border-radius: 50%;
@@ -45,7 +50,7 @@ main { flex: 1; display: grid; align-items: center; padding: 32px 0 }
   #listen:has(.playing) .vinyl { animation-play-state: running }
 }
 @keyframes spin { to { transform: rotate(1turn) } }
-.art span { position: absolute; left: 6%; top: 6%; font: bold 12px/1.5 monospace; letter-spacing: .17em; color: #fff }
+.edition { position: absolute; left: 6%; top: 6%; font: bold 12px/1.5 monospace; letter-spacing: .17em; color: #fff }
 .tag { font-weight: 680; letter-spacing: .16em; font-size: 14px }
 h1 { font-size: clamp(40px,5.15vw,74px); letter-spacing: -.04em; line-height: 1.2; margin: 12px 0 8px }
 h1 + p { font-size: 18px }
@@ -56,7 +61,11 @@ h1 + p span, .hint, footer { color: var(--quiet) }
 .switch b { margin-right: 7px; font-size: 18px; font-style: italic }
 button:hover { background: #ffffff0d }
 button[aria-pressed=true] { color: var(--accent); background: #d6fc5812; border-color: #d6fc5870 }
-.transport { gap: 20px }
+.transport { gap: clamp(10px, 1.25vw, 20px) }
+#repeat { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
+#repeat[aria-pressed=false] { color: var(--quiet) }
+#repeat:hover { color: white }
+#repeat[aria-pressed=true]:hover { color: var(--accent) }
 #toggle { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: #101204 }
 #toggle:hover { background: #e3ff8c }
 #toggle:active { transform: scale(.94) }
@@ -65,8 +74,9 @@ button[aria-pressed=true] { color: var(--accent); background: #d6fc5812; border-
 .seek svg, .seek input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0 }
 .seek input { cursor: pointer; opacity: 0 }
 .seek:focus-within { outline: 2px solid var(--accent); outline-offset: 4px }
-#time { font-variant-numeric: tabular-nums }
+#time { font-variant-numeric: tabular-nums; min-width: 3.5ch }
 .hint:not(:empty) { margin-top: 22px; font-size: 14px }
+.still { display: block; cursor: zoom-in }
 #studio img { width: 100%; height: min(60vh,49vw); object-fit: contain; display: block; border-radius: 12px; background: #090b10 }
 .steps { justify-content: center; gap: 12px; margin-top: 20px; flex-wrap: wrap }
 .steps button { padding: 8px 22px; border-radius: 50px; font-size: 15px }
@@ -80,12 +90,18 @@ footer { font-size: 13px; border-top: 1px solid var(--line) }
   #listen { grid-template-columns: 1fr; gap: 24px }
   .art { aspect-ratio: 16 / 9 }
   .vinyl { width: 87%; top: 1%; left: 24% }
+  .edition { font-size: 10px }
   h1 { margin-top: 5px }
   h1 + p { font-size: 16px }
   .switch { margin: 24px 0 20px }
   .switch button { font-size: 14px; padding: 10px 0 }
   .steps { gap: 7px }
-  .steps button { padding: 7px 10px; font-size: 13px }
+  .steps button { padding: 11px 20px; font-size: 14px }
   footer { display: block; font-size: 12px }
   footer p + p { margin-top: 8px }
+}
+@media (max-width: 380px) {
+  header strong { font-size: 15px; gap: 2px }
+  nav { gap: 10px; font-size: 13px }
+  #toggle { width: 46px; height: 46px }
 }

@@ -1,6 +1,6 @@
 # 从两句歌词到两版试听
 
-[返回首页](../README.md)　/　[打开示例说明](../examples/README.md)
+[返回首页](../README.md)　/　[在线试听](https://oniszczukthommy-wq.github.io/Osmanthus/)　/　[素材与处理](../examples/README.md)
 
 先用两句歌词试奏四小节，再用公开样曲对听两种音色。两项练习都可以在本机完成，无需模型密钥。
 
@@ -17,9 +17,9 @@
 
 ## 02　对听同一句
 
-双击解压目录下的 `examples/index.html`。在 A 版听到人声时点 B 版，先听音色，再回切确认节奏。B 版多保留了 0.72 秒前奏，试听室会补上这个差值。
+[打开试听室](https://oniszczukthommy-wq.github.io/Osmanthus/)，点击唱片播放。在 A 版听到人声时点 B 版，先听音色，再回切确认节奏。B 版多保留了 0.72 秒前奏，试听室会补上这个差值。
 
-[![心跳的声音试听室，原曲和收音机音色对照](media/listen.png)](../examples/README.md)
+[![心跳的声音试听室，原曲和收音机音色对照](media/listen.png)](https://oniszczukthommy-wq.github.io/Osmanthus/)
 
 | 已处理的片段 | 有什么区别 |
 | --- | --- |

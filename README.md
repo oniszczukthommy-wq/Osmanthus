@@ -2,15 +2,15 @@
 
 在同一首歌里写词、试编曲、对听两个版本，把选中的那一句剪进 MV。
 
-[**试听两版**](examples/README.md)　·　[操作截图](docs/SHOWCASE.md)　·　[安装](#运行工作台)　·　[架构与源码](docs/ARCHITECTURE.md)　·　[跨平台测试](https://github.com/oniszczukthommy-wq/Osmanthus/actions/workflows/windows.yml)
+[**▶ 在线试听**](https://oniszczukthommy-wq.github.io/Osmanthus/)　·　[操作截图](docs/SHOWCASE.md)　·　[安装](#运行工作台)　·　[架构与源码](docs/ARCHITECTURE.md)　·　[跨平台测试](https://github.com/oniszczukthommy-wq/Osmanthus/actions/workflows/windows.yml)
 
 [![桂花音乐创作首页，曲风唱片、歌曲想法和创作搭档](examples/media/studio.png)](docs/SHOWCASE.md)
 
 ## 听听同一句的两种音色
 
-[下载仓库 ZIP](https://github.com/oniszczukthommy-wq/Osmanthus/archive/refs/heads/main.zip)，解压后双击 `examples/index.html`。播放时切换原曲与收音机音色，两版会对齐到同一句。无需账号、密钥或本地服务。
+[打开试听室](https://oniszczukthommy-wq.github.io/Osmanthus/)，点唱片播放，切换原曲与收音机音色。两版前奏相差 0.72 秒，切换时仍能听到同一句。无需安装或登录。[离线试听](examples/README.md)
 
-[![试听室，选择原曲或收音机音色](docs/media/listen.png)](examples/README.md)
+[![试听室，选择原曲或收音机音色](docs/media/listen.png)](https://oniszczukthommy-wq.github.io/Osmanthus/)
 
 试听使用 Adeline Yeo (HP) 的 [《心跳的声音》](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 节选和调音。[素材与处理](examples/README.md)
 

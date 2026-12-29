@@ -1,6 +1,6 @@
 # 桂花文档
 
-[首页](../README.md)　/　[案例演示](SHOWCASE.md)　/　[试听室](../examples/README.md)　/　[产品决策](DECISIONS.md)
+[首页](../README.md)　/　[案例演示](SHOWCASE.md)　/　[在线试听](https://oniszczukthommy-wq.github.io/Osmanthus/)　/　[产品决策](DECISIONS.md)
 
 | 任务 | 入口 |
 | --- | --- |

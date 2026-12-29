@@ -33,6 +33,7 @@
 !/examples/media/studio.png
 /docs/media/*
 !/docs/media/listen.png
+/listening-site/
 
 # Future browser captures and temporary QA artifacts stay local.
 **/qa-data/
