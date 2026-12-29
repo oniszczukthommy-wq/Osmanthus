@@ -6,15 +6,12 @@ const range = document.querySelector('.seek input');
 const toggle = document.querySelector('#toggle');
 const time = document.querySelector('#time');
 const hint = document.querySelector('.hint');
-const artwork = document.querySelector('.art video');
-const film = document.querySelector('#film video');
 const duration = Number(range.max);
 // B includes 720 ms of lead-in. The scrubber always uses excerpt time.
 const offsets = [0, .72];
 let index = 0;
 let intent = 0;
 let frame;
-const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Peak amplitude of the original excerpt in 120 equal windows.
 const peaks = [8, 24, 24, 27, 18, 21, 21, 16, 24, 19, 16, 17, 16, 14, 15, 12, 7, 14, 13, 21, 18, 15, 14, 14, 11, 12, 10, 8, 8, 32, 38, 32, 34, 27, 34, 23, 44, 35, 46, 37, 35, 27, 36, 35, 40, 41, 31, 31, 30, 29, 25, 25, 28, 30, 25, 25, 33, 30, 26, 25, 35, 34, 17, 21, 23, 20, 22, 26, 24, 13, 11, 12, 11, 13, 17, 18, 12, 11, 20, 11, 12, 12, 12, 11, 9, 8, 10, 7, 21, 17, 33, 24, 31, 21, 23, 23, 23, 31, 29, 26, 21, 18, 18, 25, 36, 31, 26, 25, 31, 36, 29, 31, 31, 27, 21, 9, 12, 22, 24, 18];
@@ -41,7 +38,6 @@ function pause() {
   intent++;
   cancelAnimationFrame(frame);
   tracks.forEach(track => track.pause());
-  artwork.pause();
   toggle.classList.remove('playing');
   toggle.setAttribute('aria-label', '播放');
 }
@@ -68,10 +64,7 @@ async function play() {
     track.currentTime = pos + offsets[index];
     await track.play();
     if (token !== intent) return;
-    if (!motion.matches) {
-      artwork.currentTime = pos;
-      artwork.play().catch(() => {});
-    }
+    hint.textContent = '';
     tick();
   } catch {
     if (token !== intent) return;
@@ -84,7 +77,6 @@ toggle.onclick = () => toggle.classList.contains('playing') ? pause() : play();
 range.oninput = () => {
   const pos = Number(range.value);
   tracks[index].currentTime = pos + offsets[index];
-  artwork.currentTime = pos;
   paint(pos);
 };
 switches.forEach((button, i) => {
@@ -99,12 +91,11 @@ switches.forEach((button, i) => {
   };
 });
 
-const shots = ['studio', 'arrange', 'timeline', 'director'];
 const steps = document.querySelectorAll('.steps button');
 steps.forEach((button, i) => {
   button.onclick = () => {
     const img = document.querySelector('#studio img');
-    img.src = 'media/' + shots[i] + '.png';
+    img.src = 'media/' + button.dataset.shot + '.png';
     img.alt = button.textContent;
     steps.forEach((item, j) => item.setAttribute('aria-pressed', String(i === j)));
   };
@@ -112,8 +103,7 @@ steps.forEach((button, i) => {
 
 function navigate() {
   pause();
-  film.pause();
-  const section = ['#studio', '#film'].includes(location.hash) ? location.hash : '#listen';
+  const section = location.hash === '#studio' ? '#studio' : '#listen';
   document.querySelectorAll('section').forEach(s => { s.hidden = '#' + s.id !== section; });
   document.querySelectorAll('nav a').forEach(link => {
     if (link.hash === section) link.setAttribute('aria-current', 'page');
@@ -122,6 +112,6 @@ function navigate() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', navigate);
-window.addEventListener('pagehide', () => { pause(); film.pause(); });
+window.addEventListener('pagehide', pause);
 paint(0);
 navigate();

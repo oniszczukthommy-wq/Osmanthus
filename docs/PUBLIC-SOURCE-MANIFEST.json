@@ -18,6 +18,7 @@
   "third_party_notices": "THIRD_PARTY_NOTICES.md",
   "excluded": [
     "personal workspaces",
+    "rendered music videos and frame captures",
     "provider credentials",
     "model weights",
     "development environments",

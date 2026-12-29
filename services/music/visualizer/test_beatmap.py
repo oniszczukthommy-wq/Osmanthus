@@ -54,8 +54,8 @@ class CueTests(TestCase):
 
     def test_real_timing_and_tagged_chorus_outrank_power(self):
         lyrics = [dict(start=1,end=7,text='走在路上',section='预副歌'),
-                  dict(start=7.52,end=10,text='再转一圈',section='副歌'),
-                  dict(start=10.32,end=16.18,text='再唱一句',section='副歌'),
+                  dict(start=7.52,end=10,text='落日无声',section='副歌'),
+                  dict(start=10.32,end=16.18,text='风过长桥',section='副歌'),
                   dict(start=19,end=24,text='假的段落',section='副歌',estimated=True)]
         cues = beatmap.analyze(clicks(),25,lyrics)['highlights']
         self.assertEqual(cues,[dict(start=7.52,end=16.18,kind='chorus',label='副歌 1')])
