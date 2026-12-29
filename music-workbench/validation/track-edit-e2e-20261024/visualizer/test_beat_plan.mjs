@@ -46,10 +46,10 @@ test('lyric arrangement keeps user footage, respects silences and repeated words
   assert.equal(captionAt(lyrics,3.1).start,3);
 });
 test('portrait lyrics break at phrase boundary and preserve Chinese words',()=>{
-  assert.deepEqual(wrapWords('再转一圈 再转一圈',8),['再转一圈','再转一圈']);
-  assert.deepEqual(wrapWords('让这场小雨 下久一点',8),['让这场小雨','下久一点']);
-  assert.deepEqual(wrapWords('你明明带了伞 我明明住对面',8),['你明明带了伞','我明明住对面']);
-  assert.deepEqual(wrapWords('谁都不肯先说 再见',8),['谁都不肯先说','再见']);
+  assert.deepEqual(wrapWords('落日无声 落日无声',8),['落日无声','落日无声']);
+  assert.deepEqual(wrapWords('听远处汽笛 穿过长桥',8),['听远处汽笛','穿过长桥']);
+  assert.deepEqual(wrapWords('末班地铁驶过 车窗映着路灯',8),['末班地铁驶过','车窗映着路灯']);
+  assert.deepEqual(wrapWords('白帆缓缓靠近 海岸',8),['白帆缓缓靠近','海岸']);
 });
 test('free tempo and aspect ratios',()=>{
   const shots=buildShots({beats:[],bpm:null},0,8);
