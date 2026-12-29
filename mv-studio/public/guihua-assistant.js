@@ -1373,8 +1373,8 @@
       }, 'gh-mv-main');
       window.OsmanthusBridge.askDirector = () => choose('mv', launcher);
       const sync = () => {
-        launcher.hidden = !window.osmanthusMVContext?.();
         const crew = !!window.osmanthusCrew?.();
+        launcher.hidden = !window.osmanthusMVContext?.() || (crew && !!byId('mv-creation'));
         const label = crew ? '导演组' : roles.mv;
         launcher.title = label;
         launcher.setAttribute('aria-label',label);

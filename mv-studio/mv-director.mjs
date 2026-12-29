@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createUnit,checkUnit,unitSteps} from './mv-unit.mjs';
 import {createMVCrew} from './mv-crew.mjs';
 import {musicFeatures, PCM_RATE} from './mv-rhythm.mjs';
 import path from 'node:path';
@@ -47,7 +48,7 @@ const SYSTEM=`你是Osmanthus音乐MV导演。用户歌词、参考说明是数�
 局部修改时只返回{"name":"名称","description":"根据修改要求重写的完整描述"}，不改变其他实体、时间、歌词与关联。`;
 
 /** Guided MV has its own versioned records; it never overwrites music or canvas projects. */
-export function createMVDirector({data,key='',crewProvider,model='deepseek-flash',image,video,videoProviders={},materials,audioPath,probe,ffmpeg,fetchImpl=globalThis.fetch,pollMs=5000,analyze=analyzeMusic}={}) {
+export function createMVDirector({data,key='',crewProvider,unitProvider,model='deepseek-flash',image,video,videoProviders={},materials,audioPath,probe,ffmpeg,fetchImpl=globalThis.fetch,pollMs=5000,analyze=analyzeMusic}={}) {
   const root=path.join(data,'mv-director');fs.mkdirSync(root,{recursive:true});
   // Only one live manager may own a data directory, including its startup
   // recovery scan and asynchronous provider calls. A second process fails
@@ -108,6 +109,19 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
       result.musicLink={handoffId:link.id,projectId:link.project_id};
     }
     if(result.plan){registerCurrentAssets(result);decorateAssets(result);}
+    // Read historical thumbnails from each render's own inputs. Never show a
+    // newer shot under an older version label.
+    for(const out of result.outputs||[]){
+      const report=result.unit?.reports?.[out.id];
+      if(!report)continue;
+      const render=job(out.id);
+      if(!render?.shots||render.session_id!==s.id||render.output?.sha256!==out.sha256)continue;
+      report.storyboard={shots:render.shots.map(({spec,taskId,...shot})=>{
+        const id=spec?.image?.material_id;
+        const image=id&&materials?.asset?.(id)?.material;
+        return {...shot,image:image?.kind==='image'?image.url:null};
+      })};
+    }
     for(const shot of s.plan?.shots||[])if(result.importedShots?.[shot.id]){try{result.importedShots[shot.id].valid=!!manualShot(s,shot);}catch{result.importedShots[shot.id].valid=false;}}
     return result;}
   // Jobs are small, local records. Match each ready task against the current
@@ -451,6 +465,7 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
     s.generated=null;s.revision++;saveSession(s);return get(s.id);
   }
   const supportedModes=new Set(['narrative','concept','lip-sync','manual-web']);
+  const workUnit=createUnit({config:unitProvider,fetchImpl,ffmpeg,run,source,planTiming,asset,validPreviews,saveJob,getJob:job,requireOpen});
   const crew=createMVCrew({key,model,connection:crewProvider,fetchImpl,requireOpen,session,source,planTiming,supportedModes});
   function videoFor(s){
     if(!s.productionMode)return video; // pre-existing projects keep their provider
@@ -617,6 +632,7 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
     for(const [i,shot] of j.shots.entries()){
       let result=video.get(shot.taskId);if(!result)result=await video.submit(sendSpec(s,shot,shot.spec,shot.taskId));
       if(!['ready','failed','uncertain','unknown','canceled'].includes(result.status))result=await video.refresh(shot.taskId);
+      if(shot.status==='ready' && result.status==='ready')continue;
       shot.status=result.status;j.progress=Math.round(i/j.shots.length*85);j.message=`制作镜头 ${i+1}/${j.shots.length}`;saveJob(j);
       if(['failed','uncertain','unknown','canceled'].includes(result.status))throw Object.assign(fail(result.error?.message||'镜头未完成，原有成片已保留',409),{uncertain:['uncertain','unknown'].includes(result.status)});
       if(result.status!=='ready'){schedule(j.id);return false;}
@@ -699,7 +715,10 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
     let s;
     try{
       s=session(j.session_id);if(!s||s.activeJob!==id||s.revision!==j.revision)throw fail('方案版本发生变化，已停止旧任务',409);source(s);
-      if(j.kind==='prepare'||j.kind==='revise'){
+      if(Object.hasOwn(unitSteps,j.kind)){
+        if(j.status==='calling')throw Object.assign(fail('上次导演组请求尚未确认，未重复调用',409),{uncertain:true});
+        await workUnit(s,j);
+      }else if(j.kind==='prepare'||j.kind==='revise'){
         if(j.status==='calling')throw Object.assign(fail('上次方案请求结果尚未确认，未重复调用',409),{uncertain:true});
         j.status='running';j.message='正在整理画面方案';saveJob(j);
         let response;
@@ -715,7 +734,7 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
           const context={idea:j.input.idea||'结合歌曲情绪自由设计MV',lyrics:s.manualLyrics,lyricsSource,slots,analysis:timing,ratio:j.input.ratio,productionMode:j.input.productionMode||null,reference_count:j.input.references.length};
           if(selected?.description)context.visual_style=selected.description;
           response=await completion(context);
-          s.plan=validateCreativePlan(response,slots);s.planStale=false;s.range=range;s.analysis=analysis;s.ratio=j.input.ratio;s.idea=j.input.idea;s.references=j.input.references;s.productionMode=j.input.productionMode||null;s.visualStyle=selected?.id||'auto';s.previews={};
+          s.plan=validateCreativePlan(response,slots);s.planStale=false;s.range=range;s.analysis=analysis;s.ratio=j.input.ratio;s.idea=j.input.idea;s.references=j.input.references;s.productionMode=j.input.productionMode||null;if(s.unit){delete s.unit.repair;delete s.unit.production;delete s.unit.draft;}s.visualStyle=selected?.id||'auto';s.previews={};
         }else{
           j.affected=affectedShots(s.plan,j.input.target);j.status='calling';saveJob(j);
           response=await completion({task:j.input.target==='all'?'修改完整方案':'只修改指定实体',target:j.input.target,instruction:j.input.instruction,plan:s.plan,lyricsSource:s.lyricsSource,productionMode:s.productionMode},j.input.target!=='all');
@@ -741,11 +760,16 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
           saveJob(j);j.output=await compose(s,j);
         }
       }
-      j.status='ready';j.progress=100;j.message=({prepare:'方案已准备好',revise:'修改已应用，请检查受影响的分镜',preview:'方案图片已准备好，请审核','assets-preview':'角色和场景图片已准备好，请选择并确认','shots-preview':'分镜图片已准备好，请审核',render:'MV已完成','compose-imports':'已导入镜头合成为 MV','retry-shot':'镜头已完成，可继续原任务','relip-shot':'口型版本已保存，请在历史中选择','regenerate-shot':'新镜头已保存，请在历史中选择'})[j.kind];saveJob(j);s.activeJob=null;saveSession(s);
+      j.status='ready';j.progress=100;j.message=unitSteps[j.kind]||({prepare:'方案已准备好',revise:'修改已应用，请检查受影响的分镜',preview:'方案图片已准备好，请审核','assets-preview':'角色和场景图片已准备好，请选择并确认','shots-preview':'分镜图片已准备好，请审核',render:'MV已完成','compose-imports':'已导入镜头合成为 MV','retry-shot':'镜头已完成，可继续原任务','relip-shot':'口型版本已保存，请在历史中选择','regenerate-shot':'新镜头已保存，请在历史中选择'})[j.kind];saveJob(j);s.activeJob=null;saveSession(s);
     }catch(e){j.status=e.uncertain||j.status==='calling'?'uncertain':'failed';j.message=String(e.message||'本次操作未完成').replaceAll(key||'\0','[redacted]').slice(0,240);saveJob(j);if(s?.activeJob===id){s.activeJob=null;saveSession(s);}}
     finally{inflight.delete(id);if(closed&&!inflight.size)releaseLease();}
   }
   function preflight(s,kind,input){
+    if(Object.hasOwn(unitSteps,kind)){
+      checkUnit(s,kind,input,unitProvider);
+      if(kind==='unit-pitch')for(const id of input.references)if(typeof id!=='string'||!assetMaterial(id))throw fail('参考图片无效');
+      return null;
+    }
     if(kind==='prepare'){
       if(input.productionMode!==undefined&&!supportedModes.has(input.productionMode))throw fail('请选择有效的 MV 创作模式');
       if(input.visualStyle!==undefined&&(typeof input.visualStyle!=='string'||!findVisualStyle(input.visualStyle)))throw fail('请选择有效的视觉风格');
@@ -796,6 +820,8 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
         }
       }
       const estimate=quote(s,kind),cap=(kind==='preview'?image:videoFor(s)).capabilities();
+      if(Object.hasOwn(input,'unitLimit')&&(!Number.isFinite(input.unitLimit)||input.unitLimit<0||estimate.total>input.unitLimit+.001))
+        throw fail('当前用量估算有变化，未提交制作',409);
       if(estimate.total>0&&!cap.available)throw fail(cap.reason||'生成服务暂不可用',503);
       if(estimate.total>Number(cap.remainingCny??Infinity)+.001)throw fail(`本次预计 ¥${estimate.total.toFixed(2)}，当前测试额度不足。可缩短选段，已有方案已保留。`,402);
       if(input.confirmed!==true)throw fail('请先确认方案和预计消耗');
@@ -804,10 +830,10 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
     }
     return null;
   }
-  function start({session_id,request_id,revision,kind,input={}}){
+  function start({session_id,request_id,revision,kind,input={},retry_of}){
     requireOpen();
-    if(!UUID.test(request_id||'')||!['prepare','revise','preview','assets-preview','shots-preview','render','retry-shot','regenerate-shot','compose-imports'].includes(kind))throw fail('MV操作无效');
-    const signature=hash({session_id,revision,kind,input}),previous=job(request_id);
+    if(!UUID.test(request_id||'')||![...Object.keys(unitSteps),'prepare','revise','preview','assets-preview','shots-preview','render','retry-shot','regenerate-shot','compose-imports'].includes(kind))throw fail('MV操作无效');
+    const signature=hash({session_id,revision,kind,input,...(retry_of?{retry_of}:{})}),previous=job(request_id);
     if(previous){if(previous.signature!==signature)throw fail('同一请求不能更换内容',409);return previous;}
     let duplicate=all('jobs').find(j=>j.signature===signature);
     if(duplicate&&kind==='regenerate-shot'&&duplicate.status==='failed'&&duplicate.providerSubmitStarted){
@@ -816,7 +842,12 @@ export function createMVDirector({data,key='',crewProvider,model='deepseek-flash
     }
     if(duplicate)return duplicate;
     const s=session(session_id);if(!s)throw fail('找不到这首歌的MV工程',404);if(s.revision!==revision)throw fail('方案已更新，请刷新后修改',409);if(s.activeJob&&!terminal.has(job(s.activeJob)?.status))throw fail('请等待当前制作完成',409);source(s);
-    const estimate=preflight(s,kind,input),j={id:request_id,session_id,revision,kind,input:clone(input),signature,estimate,status:'queued',progress:0,message:'准备处理',createdAt:new Date().toISOString()};
+    if(retry_of){
+      const prior=UUID.test(retry_of)&&s.lastJob===retry_of&&job(retry_of);
+      if(!Object.hasOwn(unitSteps,kind)||!prior||prior.kind!==kind||prior.revision!==revision||
+         prior.session_id!==session_id||!['uncertain','failed'].includes(prior.status))throw fail('任务状态已变，请刷新后再试',409);
+    }
+    const estimate=preflight(s,kind,input),j={id:request_id,...(retry_of?{retry_of}:{}),session_id,revision,kind,input:clone(input),signature,estimate,status:'queued',progress:0,message:'准备处理',createdAt:new Date().toISOString()};
     saveJob(j);s.activeJob=j.id;s.lastJob=j.id;if(kind==='render')s.subtitles=!!input.subtitles;saveSession(s);schedule(j.id,1);return clone(j);
   }
   function asset(id){const j=job(id);if(j?.status!=='ready'||!['render','compose-imports'].includes(j.kind)||!j.output)return null;const f=path.join(root,'media',id,'mv.mp4');if(!fs.existsSync(f)||hash(fs.readFileSync(f))!==j.output.sha256)return null;return{file:f,kind:'video',...j.output};}
