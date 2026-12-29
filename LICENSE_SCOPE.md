@@ -9,4 +9,4 @@ The root MIT license covers original Osmanthus application code, adapters, tests
 - The logo is included for identifying this project; the code license does not grant trademark rights or permission to imply official endorsement.
 - Private research captures, external preset/media catalogs, third-party showcase downloads, book-reference archives, personal uploads and generated-project backup Releases are excluded from this public distribution and its Git history.
 
-公开样曲、试听室和视频中的音乐按[原作者许可](examples/README.md)使用。模型、商标和第三方材料的权利范围请分别核对[署名清单](THIRD_PARTY_NOTICES.md)。
+公开样曲与试听室音频按[原作者许可](examples/README.md)使用。模型、商标和第三方材料的权利范围请分别核对[署名清单](THIRD_PARTY_NOTICES.md)。

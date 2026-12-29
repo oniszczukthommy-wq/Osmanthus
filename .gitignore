@@ -11,8 +11,28 @@
 *.zip
 *.part
 
-# Unpublished MV source media.
-/mv-studio/public/assets/showcase-mv/*.mp4
+# Keep personal footage, renders and project databases out of the source tree.
+**/uploads/
+/mv-studio/public/assets/showcase-mv/
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.mkv
+*.avi
+*.gif
+*.sqlite
+*.sqlite3
+*.db
+
+# Only the reviewed music examples and interface screenshots are public.
+/examples/media/*
+!/examples/media/original.mp3
+!/examples/media/radio.mp3
+!/examples/media/arrange.png
+!/examples/media/studio.png
+/docs/media/*
+!/docs/media/listen.png
 
 # Future browser captures and temporary QA artifacts stay local.
 **/qa-data/

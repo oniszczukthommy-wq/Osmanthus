@@ -12,7 +12,7 @@ The original application code is MIT; the following components retain their upst
 
 ## Demonstration media
 
-See [the style preview credits](apps/music-studio/assets/style-previews/CREDITS.md) for recording-specific terms. The listening room and the demo video use [心跳的声音 by Adeline Yeo (HP)](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpts were trimmed, level adjusted, faded and re-encoded. The radio version includes filtering. The video adds synchronized visuals. See [edit details](examples/README.md).
+See [the style preview credits](apps/music-studio/assets/style-previews/CREDITS.md) for recording-specific terms. The listening room uses [心跳的声音 by Adeline Yeo (HP)](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpts were trimmed, level adjusted, faded and re-encoded. The radio version includes filtering. See [edit details](examples/README.md).
 
 ## Optional integrations, not redistributed models
 
