@@ -1,3 +1,6 @@
+import {createCreationRoom} from './mv-creation.js';
+import {newMvProject} from './mv-create-domain.js';
+import {createUnitRoom} from './mv-unit-room.js';
 import {createCrewRoom} from './mv-crew-room.js';
 import {mountCollection} from './mv-collection.js';
 import {localUrl,musicUrl,mounted} from './integration.js';
@@ -186,6 +189,7 @@ function render(){
   if(!session)return;const disabled=busy()?'disabled':'';
   document.body.classList.add('has-song');$('nav-current-mv').hidden=false;$('nav-current-mv').href=localUrl('/director.html')+'?session='+session.id+'#app';$('nav-current-mv').setAttribute('aria-current','page');$('nav-mv-library').removeAttribute('aria-current');$('view-title').textContent='创作 MV';
   const creativeCanvas=$('nav-mv-canvas');if(creativeCanvas)creativeCanvas.href=localUrl('/mv-workspace.html')+'?session='+encodeURIComponent(session.id);
+  $('unit-open').hidden=false;$('unit-open').disabled=!!busy();
   $('advanced').hidden=false;$('advanced').disabled=!!busy();$('song-bar').hidden=false;$('song-title').textContent=session.title;$('song-info').textContent=`${time(session.source.duration)} · MV 配乐`;player.setDuration(session.source.duration);
   let content='';
   if(step==='range'){
@@ -229,9 +233,66 @@ function render(){
   window.OsmanthusBridge?.shots(session, audio);
   window.dispatchEvent(new Event('osmanthus:mv-context'));
 }
+const unitRoom=createUnitRoom({
+  api, localUrl, ask, audio,
+  state:()=>({session,selection,idea,ratio,references:references.map(r=>r.id),subtitles,step}),
+  update:async (record,job,professional)=>{
+    session=record;
+    if(record.plan){
+      selection=record.range;idea=record.idea;ratio=record.ratio;productionMode=record.productionMode||'legacy';
+      step=professional?'plan':record.generated?'result':'plan';
+    }
+    if(job){currentJob=job;await syncJobChain(job);}
+    cost=null;costKey='';render();
+  }
+});
+// Only the explicit hand-off copies local choices to the production form.
+async function stageCreation(song,draft,brief){
+  if(brief.length>3000)throw Error('制作要求超过 3000 字，请精简描述，或先导出完整分镜');
+  const existing=references.filter(r=>r.id&&song.id===session?.id);
+  if(draft.refs.length+existing.length>3)throw Error('当前工程已有参考图，合计最多 3 张');
+  let record=song;
+  if(song.localFile){
+    if(!song.projectId){
+      const res=await fetch(localUrl('/api/upload'),{method:'POST',headers:{'X-Filename':encodeURIComponent(song.localFile.name)},body:song.localFile});
+      const info=await res.json();
+      if(!res.ok)throw Error(info.error||'音乐导入失败');
+      const project=newMvProject({source:info.source,title:song.title,start:draft.range.start,end:draft.range.end},crypto.randomUUID());
+      song.projectId=(await api('/api/canvas-projects',{project})).project.id;
+    }
+    record=(await api('/api/mv-director/open',{project_id:song.projectId})).session;
+  }else record=(await api('/api/mv-director/'+song.id)).session;
+  if(record.activeJob)throw Error('项目正在制作，完成后再继续');
+  if(record.id!==session?.id&&record.references?.length){
+    const lib=await api('/api/materials');
+    existing.push(...lib.materials.filter(r=>record.references.includes(r.id)));
+  }
+  if(draft.refs.length+existing.length>3)throw Error('当前工程已有参考图，合计最多 3 张');
+  for(const [i,data] of draft.refs.entries()){
+    if(!data.startsWith('data:image/jpeg;base64,'))throw Error('请重新选择参考图');
+    const file=await (await fetch(data)).blob();
+    const res=await fetch(localUrl('/api/materials'),{method:'POST',headers:{'X-Filename':'reference-'+(i+1)+'.jpg'},body:file});
+    const info=await res.json();if(!res.ok)throw Error(info.error||'参考图导入失败');
+    existing.push(info.material);
+  }
+  clearInterval(poll);audio.pause();audio.src=localUrl(record.source.url);
+  session=record;selection={mode:'range',start:draft.range.start,end:draft.range.end};
+  idea=brief;ratio=draft.ratio;references=existing;subtitles=record.subtitles??false;
+  currentJob=null;jobChain=[];jobChainError='';cost=null;costKey='';rehearsal=null;productionMode=record.productionMode||'legacy';step='range';
+  history.replaceState(null,'',localUrl('/director.html')+'?session='+record.id+'&edit=1');
+  render();$('workspace-scroll').scrollTo({top:0});
+}
+const creation=createCreationRoom({
+  state:()=>({session,selection,ratio}),api,localUrl,
+  archive:()=>unitRoom.open(),handoff:stageCreation
+});
+function openCreation(){if(!busy()){audio.pause();creation.open();}}
+$('unit-open').onclick=openCreation;
 async function detectShotRetry(){
   try{
-    const capabilities=await api('/api/capabilities');crewEnabled=capabilities.mvDirectorCrew===true;plannerActive=capabilities.deepseek;videoActive=capabilities.aliyunVideo?.available;shotRetryEnabled=capabilities.mvDirectorShotRetry===true;multimodelEnabled=capabilities.mvDirectorMultimodel===true;if(session&&step==='range'&&!busy())render();
+    const capabilities=await api('/api/capabilities');crewEnabled=capabilities.mvDirectorCrew===true;
+    unitRoom.configure(capabilities.mvDirectorUnit);
+    plannerActive=capabilities.deepseek;videoActive=capabilities.aliyunVideo?.available;shotRetryEnabled=capabilities.mvDirectorShotRetry===true;multimodelEnabled=capabilities.mvDirectorMultimodel===true;if(session&&step==='range'&&!busy())render();
     if(shotRetryEnabled&&session?.plan&&step==='plan'&&!busy()&&!$('confirm').open&&!$('edit').open&&jobChain.some(job=>['render','retry-shot'].includes(job.kind)))render();
   }catch{shotRetryEnabled=false;}
 }
@@ -332,7 +393,7 @@ function openCrew(){
     key:crewKey(),original:idea,base:appliedBrief?.base??idea,lines,
     manual:session.lyricsSource==='manual-even',enabled:crewEnabled});
 }
-window.osmanthusCrew=()=>session&&step==='range'&&field()?openCrew:null;
+window.osmanthusCrew=()=>session&&step==='range'&&field()?openCreation:null;
 
 let previewButton=null;
 function previewState(button,active){
@@ -491,13 +552,15 @@ function sidebar(collapsed){
 try{sidebar(localStorage.getItem('osmanthus-mv-sidebar-collapsed')==='true');}catch{sidebar(false);}
 $('sidebar-toggle').onclick=()=>{const collapsed=!document.body.classList.contains('is-sidebar-collapsed');sidebar(collapsed);try{localStorage.setItem('osmanthus-mv-sidebar-collapsed',String(collapsed));}catch{}};
 let requestedRoom=null;
+const entry=new URLSearchParams(location.search);
+const openUnitOnLoad=entry.get('crew')!=='1'&&entry.get('edit')!=='1'&&(entry.has('session')||entry.get('unit')==='1'||entry.get('create')==='1'||entry.has('music')||entry.has('project'));
 try{
   const params=new URLSearchParams(location.search);
   if(params.get('session'))session=(await api('/api/mv-director/'+params.get('session'))).session;
   else if(params.get('music')){const imported=await api('/api/music-import',{handoff_id:params.get('music')});session=(await api('/api/mv-director/open',{project_id:imported.project.id})).session;}
   else if(params.get('project'))session=(await api('/api/mv-director/open',{project_id:params.get('project')})).session;
   if(session){
-    history.replaceState(null,'',localUrl('/director.html')+'?session='+session.id);audio.src=localUrl(session.source.url);selection=session.range||selection;idea=session.idea||'';ratio=session.ratio||ratio;productionMode=session.productionMode||'legacy';
+    history.replaceState(null,'',localUrl('/director.html')+'?session='+session.id+(entry.get('edit')==='1'?'&edit=1':''));audio.src=localUrl(session.source.url);selection=session.range||selection;idea=session.idea||'';ratio=session.ratio||ratio;productionMode=session.productionMode||'legacy';
     if(params.get('crew')==='1'&&params.has('start')&&params.has('end')&&!session.plan&&!session.activeJob){
       const requested={mode:'range',start:Number(params.get('start')),end:Number(params.get('end'))};
       try{selectMusicRange(project(),requested);selection=requested;requestedRoom=session.id;}catch{}
@@ -517,5 +580,6 @@ try{
 if(!session||!$('app').querySelector('.steps'))window.dispatchEvent(new Event('osmanthus:mv-context'));
 window.APP_READY=true;
 void detectShotRetry().then(()=>{
+  if(openUnitOnLoad&&(session||entry.get('create')==='1'))return openCreation();
   if(requestedRoom&&requestedRoom===session?.id&&field()&&!busy()&&!document.querySelector('dialog[open]'))return openCrew();
 });

@@ -5,13 +5,14 @@ The original application code is MIT; the following components retain their upst
 | Component | Files / reference | License and notice |
 | --- | --- | --- |
 | JIZURA v0.14.2 and mp4-muxer v5.2.2 | apps/music-studio/jizura.html | MIT. Full notices in [jizura-LICENSE.txt](apps/music-studio/jizura-LICENSE.txt). [Upstream engine](https://github.com/852wa/JIZURA/tree/4e308abecd8d0fa0b85d0664218aea473aaed690) adapted for local fonts and the Osmanthus editor. |
+| Mediabunny 1.66.8 | [Browser bundle](mv-studio/public/assets/vendor/mediabunny/README.md) | [MPL 2.0](mv-studio/public/assets/vendor/mediabunny/LICENSE). Copyright Vanilagy and contributors. [Source distribution](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz). |
 | Three.js | mv-studio/public/assets/vendor/three/ | MIT; full LICENSE and PROVENANCE.json are preserved in that directory. |
 | Lucide icons, v1.17.0 | apps/music-studio/studio-icons.js | ISC, including Feather icon attribution under MIT; full upstream notice: licenses/lucide-ISC.txt. Source: https://github.com/lucide-icons/lucide/tree/1.17.0 |
 | chords-db guitar chord data | services/music/resources/chords-db/guitar.json | MIT, Copyright 2016 David Rubert; LICENSE and source-receipt.json are preserved beside the data. Source: https://github.com/tombatossals/chords-db |
 
 ## Demonstration media
 
-See [the style preview credits](apps/music-studio/assets/style-previews/CREDITS.md) for recording-specific terms. The listening room and the demo video use [心跳的声音 by Adeline Yeo (HP)](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpts were trimmed, level adjusted, faded and re-encoded. The radio version includes filtering. The video adds synchronized visuals. See [edit details](examples/README.md).
+See [the style preview credits](apps/music-studio/assets/style-previews/CREDITS.md) for recording-specific terms. The listening room uses [心跳的声音 by Adeline Yeo (HP)](https://freemusicarchive.org/music/adeline-yeo-hp/single/xintiaodeshengyin/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Excerpts were trimmed, level adjusted, faded and re-encoded. The radio version includes filtering. See [edit details](examples/README.md).
 
 ## Optional integrations, not redistributed models
 

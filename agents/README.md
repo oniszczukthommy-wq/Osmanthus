@@ -17,6 +17,12 @@
 
 ## MV 工作台
 
+**MV 工作室** 默认使用[序曲](../mv-studio/public/mv-workflow.js)，也能切换到[画布](../mv-studio/public/mv-creation.js)。桂花负责蓝图与脚本，Nova 负责角色和场景，Sage 负责故事板与合成。这三位界面角色共用[本地工程](../mv-studio/public/mv-workflow-domain.js)，使用既有素材和规则，没有接入新的推理模型。[浏览器合成](../mv-studio/public/mv-workflow-media.js)按镜头读取选定的视频和原曲。
+
+**云端制作与历史审片** 保留原有[六个角色](../mv-studio/mv-unit.mjs)和[复审流程](../mv-studio/mv-unit-review.mjs)。制作前另行确认，多个角色可共享同一模型。详见[操作与配置](../mv-studio/GUIDED-MV.md#mv-工作室)。
+
+### 节拍 MV 及原有试排
+
 - **本地试排**　[节拍分析](../services/music/visualizer/beatmap.py)提供切点。[编排器](../services/music/visualizer/web/beat-crew.js)根据节奏、歌词和相邻场景给出提案。可以试听、锁镜、限定应用范围和撤销。
 - **文字提案**　[分镜导演、摄影美术、剪辑审片](../mv-studio/mv-crew.mjs)依次检查文字方案。由[适配器](../mv-studio/mv-crew-provider.mjs)选择已配置服务。这一步还没有成片可看。
 - **导出后审片**　[本地检测](../services/music/visualizer/film_evidence.py)检查黑帧、静止、近似静音和边界。用户确认后，[云端适配器](../services/music/visualizer/film_cloud.py)发送含声音的视频副本等材料。[审片流程](../services/music/visualizer/film_review.py)将时间点和证据关联到镜头，再给出处理建议。
